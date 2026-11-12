@@ -8,13 +8,16 @@ import AuthModal from './components/AuthModal'
 import ProfilePage from './components/ProfilePage'
 import FriendsBar from './components/FriendsBar'
 import type { GameMode } from './components/GameBoard'
+import RepertoirePicker from './components/RepertoirePicker'
+import type { RepertoireSelection } from './components/RepertoirePicker'
+import RepertoireTrainer from './components/RepertoireTrainer'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
 import { fetchPhoto, logout, restoreSession, saveGame } from './auth'
 import type { UserProfile } from './auth'
 import { useFriends, usePresence } from './useFriends'
 
-type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile'
+type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
 type PlayerColor = 'white' | 'black'
 
 function App() {
@@ -24,6 +27,7 @@ function App() {
   const [pendingPgn, setPendingPgn] = useState<string | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
   const [llmConfig, setLlmConfig] = useState<LLMConfig | null>(loadLLMConfig)
+  const [repertoire, setRepertoire] = useState<RepertoireSelection | null>(null)
   const [user, setUser] = useState<UserProfile | null>(null)
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
@@ -139,6 +143,15 @@ function App() {
     setScreen('home')
   }
 
+  const handleLearnRepertoire = () => {
+    setScreen('repertoire-picker')
+  }
+
+  const handleRepertoireStart = (selection: RepertoireSelection) => {
+    setRepertoire(selection)
+    setScreen('repertoire')
+  }
+
   return (
     <>
       {screen === 'home' && (
@@ -146,7 +159,8 @@ function App() {
           user={user}
           photoUrl={photoUrl}
           onNewGame={handleNewGame} 
-          onLoadPGN={handleLoadPGN} 
+          onLoadPGN={handleLoadPGN}
+          onLearnRepertoire={handleLearnRepertoire}
           onLogin={() => setAuthModalOpen(true)}
           onProfile={() => setScreen('profile')}
         />
@@ -162,6 +176,23 @@ function App() {
           onReviewGame={handlePGNLoaded}
           onLogout={handleLogout}
           onBack={handleBackHome}
+        />
+      )}
+
+      {screen === 'repertoire-picker' && (
+        <RepertoirePicker
+          onStart={handleRepertoireStart}
+          onBack={handleBackHome}
+        />
+      )}
+
+      {screen === 'repertoire' && repertoire && (
+        <RepertoireTrainer
+          // A new selection starts a fresh session.
+          key={`${repertoire.opening.name}|${repertoire.color}`}
+          selection={repertoire}
+          onChangeOpening={handleLearnRepertoire}
+          onBackHome={handleBackHome}
         />
       )}
       

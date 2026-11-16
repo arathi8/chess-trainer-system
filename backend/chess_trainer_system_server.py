@@ -3,11 +3,17 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal, Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from database import init_db
+from models import User
+from routers import auth as auth_router
+from routers import users as users_router
+
 # Import services
+from services.auth_service import get_optional_user
 from services.engine_service import get_move_analysis, get_engine_move
 from services.llm_service import (
     DEFAULT_PROVIDER,
@@ -17,11 +23,13 @@ from services.llm_service import (
     generate_move_evaluation,
     get_provider_options,
 )
+from services.llm_settings_service import resolve_llm_settings
 from services.openings_service import identify_opening, load_openings
 from services.report_service import compute_game_stats
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    init_db()
     # Indexing the openings dataset takes seconds: do it in the background so the server starts
     # at once and the first game report does not pay for it.
     threading.Thread(target=load_openings, name="openings-preload", daemon=True).start()
@@ -38,6 +46,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth_router.router)
+app.include_router(users_router.router)
 
 # --- Request / Response Contracts ---
 class EngineMoveRequest(BaseModel):
@@ -159,15 +170,12 @@ def llm_providers():
 
 
 @app.post("/api/move-evaluation", response_model=MoveEvaluationResponse)
-def move_evaluation(payload: MoveEvaluationRequest):
+def move_evaluation(payload: MoveEvaluationRequest, user: Optional[User] = Depends(get_optional_user)):
     try:
         evaluation = generate_move_evaluation(
             payload.move_analysis.model_dump(),
             mover=payload.mover,
-            provider=payload.provider,
-            api_key=payload.api_key,
-            model=payload.model,
-            base_url=payload.base_url,
+            **resolve_llm_settings(payload, user),
         )
     except LLMNotConfiguredError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -199,7 +207,7 @@ def game_stats(payload: GameStatsRequest):
 
 
 @app.post("/api/game-report", response_model=GameReportResponse)
-def game_report(payload: GameReportRequest):
+def game_report(payload: GameReportRequest, user: Optional[User] = Depends(get_optional_user)):
     """The coach's post-game report, written by the LLM from the stats of /api/game-stats."""
     try:
         report = generate_game_report(
@@ -209,10 +217,7 @@ def game_report(payload: GameReportRequest):
             pgn=payload.pgn,
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
-            provider=payload.provider,
-            api_key=payload.api_key,
-            model=payload.model,
-            base_url=payload.base_url,
+            **resolve_llm_settings(payload, user),
         )
     except KeyError as e:
         raise HTTPException(status_code=400, detail=f"Invalid game stats: missing {e}")

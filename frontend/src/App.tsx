@@ -1,14 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Chess } from 'chess.js'
 import LandingPage from './components/LandingPage'
 import LoadPGNPage from './components/LoadPGNPage'
 import ColorSelector from './components/ColorSelector'
 import GameBoard from './components/GameBoard'
+import AuthModal from './components/AuthModal'
+import ProfilePage from './components/ProfilePage'
 import type { GameMode } from './components/GameBoard'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
+import { fetchPhoto, logout, restoreSession, saveGame } from './auth'
+import type { UserProfile } from './auth'
 
-type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game'
+type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile'
 type PlayerColor = 'white' | 'black'
 
 function App() {
@@ -18,6 +22,64 @@ function App() {
   const [pendingPgn, setPendingPgn] = useState<string | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
   const [llmConfig, setLlmConfig] = useState<LLMConfig | null>(loadLLMConfig)
+  const [user, setUser] = useState<UserProfile | null>(null)
+  const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+
+  // Resume the login kept from a previous visit.
+  useEffect(() => {
+    restoreSession().then(setUser)
+  }, [])
+
+  // The photo is served only to its owner, so it is fetched with the login and shown through an object URL.
+  const handlePhotoChange = (photo: Blob | null) => {
+    setPhotoUrl(previous => {
+      if (previous) URL.revokeObjectURL(previous)
+      return photo ? URL.createObjectURL(photo) : null
+    })
+  }
+
+  const userId = user?.id
+  const userHasPhoto = user?.has_photo
+  useEffect(() => {
+    if (!userId || !userHasPhoto) return
+    let cancelled = false
+    fetchPhoto()
+      .then(photo => {
+        if (!cancelled && photo) handlePhotoChange(photo)
+      })
+      .catch(err => console.error('Could not load the photo:', err))
+    return () => {
+      cancelled = true
+    }
+  }, [userId, userHasPhoto])
+
+  const handleAuthenticated = (authenticated: UserProfile) => {
+    setUser(authenticated)
+    setAuthModalOpen(false)
+  }
+
+  const handleLogout = async () => {
+    await logout()
+    setUser(null)
+    handlePhotoChange(null)
+    setScreen('home')
+  }
+
+  // Games against the engine go to the history of the logged-in user.
+  const handleGameFinished = (pgn: string, result: string) => {
+    if (!user) return
+    const record = new Chess()
+    record.loadPgn(pgn)
+    const today = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    record.setHeader('Event', 'Chess Trainer')
+    record.setHeader('Date', `${today.getFullYear()}.${pad(today.getMonth() + 1)}.${pad(today.getDate())}`)
+    record.setHeader('White', userColor === 'white' ? user.username : 'Stockfish')
+    record.setHeader('Black', userColor === 'black' ? user.username : 'Stockfish')
+    record.setHeader('Result', result)
+    saveGame(record.pgn()).catch(err => console.error('Could not save the game:', err))
+  }
 
   const handleLLMConfigChange = (config: LLMConfig | null) => {
     setLlmConfig(config)
@@ -75,8 +137,24 @@ function App() {
     <>
       {screen === 'home' && (
         <LandingPage 
+          user={user}
+          photoUrl={photoUrl}
           onNewGame={handleNewGame} 
           onLoadPGN={handleLoadPGN} 
+          onLogin={() => setAuthModalOpen(true)}
+          onProfile={() => setScreen('profile')}
+        />
+      )}
+
+      {screen === 'profile' && user && (
+        <ProfilePage
+          user={user}
+          photoUrl={photoUrl}
+          onUserChange={setUser}
+          onPhotoChange={handlePhotoChange}
+          onReviewGame={handlePGNLoaded}
+          onLogout={handleLogout}
+          onBack={handleBackHome}
         />
       )}
       
@@ -102,8 +180,16 @@ function App() {
           mode={gameMode}
           llmConfig={llmConfig}
           onLLMConfigChange={handleLLMConfigChange}
+          onGameFinished={handleGameFinished}
           onNewGame={handleNewGame}
           onBackHome={handleBackHome}
+        />
+      )}
+
+      {authModalOpen && (
+        <AuthModal
+          onAuthenticated={handleAuthenticated}
+          onCancel={() => setAuthModalOpen(false)}
         />
       )}
     </>

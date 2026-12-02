@@ -14,6 +14,7 @@ import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
 import type { CoachReport, GameStats } from './GameReport'
 import { API_BASE_URL } from '../api'
+import { authHeaders } from '../auth'
 import type { LLMConfig } from '../llmConfig'
 import ReactMarkdown from 'react-markdown'
 import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
@@ -34,6 +35,8 @@ interface GameBoardProps {
   mode?: GameMode
   llmConfig: LLMConfig | null
   onLLMConfigChange: (config: LLMConfig | null) => void
+  // Called once when a game played against the engine ends, with its PGN and result (1-0, 0-1, 1/2-1/2).
+  onGameFinished?: (pgn: string, result: string) => void
   onNewGame: () => void
   onBackHome: () => void
 }
@@ -146,6 +149,7 @@ export default function GameBoard({
   mode = 'training',
   llmConfig,
   onLLMConfigChange,
+  onGameFinished,
   onNewGame,
   onBackHome
 }: GameBoardProps) {
@@ -398,7 +402,7 @@ export default function GameBoard({
     try {
       const response = await fetch(`${API_BASE_URL}/move-evaluation`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({
           move_analysis: toAnalysisPayload(node),
           mover: isUserPly(node.ply) ? 'user' : 'opponent',
@@ -454,7 +458,7 @@ export default function GameBoard({
     try {
       const response = await fetch(`${API_BASE_URL}/game-report`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ ...context, ...llmConfig })
       })
       const data = await response.json().catch(() => null)
@@ -543,6 +547,7 @@ export default function GameBoard({
     setResultLabel(label)
     setIsEngineThinking(false)
     setStatsLoading(true)
+    onGameFinished?.(finalGame.pgn(), result)
 
     // Moves were analysed during the game: wait for the last ones, then retry any that failed.
     // The badges appear now, with the stats, while the coach's report is generated.

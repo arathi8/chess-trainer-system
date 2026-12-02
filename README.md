@@ -14,7 +14,7 @@ The system goes beyond raw engine evaluation (centipawns). It classifies the pla
 * **Semantic Coach Feedback:** Generates contextual LLM prompts that compare the user's move with the optimal engine line.
 * **Synchronous Play:** Play as White, Black, or Random against the Stockfish engine, with automated engine responses handling turn management.
 * **History & Review Mode:** Navigate through the algebraic move history (PGN format) to review previous board states.
-* 
+* **User Profiles & Login:** Sign up and log in with email and password. Each user has a player name, real name, age, email, friends and a history of finished games stored as PGN in a SQL database.
 ---
 
 ## 📋 Prerequisites
@@ -58,6 +58,18 @@ python3 chess_trainer_system_server.py
 > **The API will be available at:** `http://localhost:8000`
 > Interactive API documentation (Swagger UI) is available at `http://localhost:8000/docs`.
 
+#### User database
+
+User data lives in a SQL database managed through SQLAlchemy. By default the backend uses a local SQLite file, `backend/data/chess_trainer.db`, created on first start (it is git-ignored). To use another SQL database (PostgreSQL, MySQL, ...), install its driver and set `DATABASE_URL` before starting the server:
+
+```bash
+export DATABASE_URL="postgresql+psycopg://user:password@localhost/chess_trainer"
+```
+
+Users' LLM API keys are encrypted (Fernet) before they are saved. Set `ENCRYPTION_KEY` to a key you generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Without it, the backend creates `backend/data/encryption.key` on first use (git-ignored). Keep this key with the database backups: if it is lost, saved API keys cannot be read and users must enter them again.
+
+Tables are created automatically when missing. There are no migrations, so changing a model later requires altering existing tables by hand.
+
 ### 2. Start the Frontend (React / Vite)
 Open a second terminal window for the web interface:
 
@@ -83,3 +95,25 @@ yarn dev
 4. Each move you make is immediately validated and recorded in the left-hand navigation panel.
 5. The system automatically classifies your move in the background and applies a badge (e.g., `??` for Blunder).
 6. Click the **"Avaliar lance"** button in the right-hand panel. This gathers the calculated data from your last move and hits the `/move-evaluation` endpoint, displaying the detailed coach feedback explaining your position.
+7. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, and review or delete saved games.
+
+### Account API
+
+Authentication uses a random bearer token returned by `POST /api/auth/register` and `POST /api/auth/login`, sent as `Authorization: Bearer <token>`. Tokens last 30 days and `POST /api/auth/logout` ends one at once. Passwords are stored as Argon2 hashes.
+
+| Route | Purpose |
+|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` | Account and session |
+| `GET`, `PATCH /api/users/me` | Read or edit the profile (player name, real name, age) |
+| `GET`, `POST /api/users/me/games`, `GET`, `DELETE /api/users/me/games/{id}` | PGN game history |
+| `GET`, `PUT`, `DELETE /api/users/me/photo` | Profile photo (raw JPEG, PNG or WebP body, up to 1 MB; the web app shrinks it to 256x256) |
+| `GET`, `PUT`, `DELETE /api/users/me/llm-settings` | Saved LLM provider, model, URL and API key. The key is never returned |
+| `GET /api/users/me/friends`, `DELETE /api/users/me/friends/{id}` | Friends, each with `online`; remove a friend |
+| `GET`, `POST /api/users/me/friends/requests` | List pending requests (`received` and `sent`) or send one by player name |
+| `POST /api/users/me/friends/requests/{id}/accept` | Accept a received request: only now the (mutual) friendship is created |
+| `DELETE /api/users/me/friends/requests/{id}` | Decline a received request or cancel a sent one |
+| `POST /api/users/me/presence` | Heartbeat. The web app calls it every 30 s while logged in |
+
+A friend shows as online when their app reported in within the last 90 seconds, and logging out makes the user offline at once. Only friends see this status. The web app shows friends, their status and pending requests in a bar at the bottom-left corner of every screen.
+
+When a logged-in user sends `/api/move-evaluation` or `/api/game-report` without LLM settings in the request, the backend uses the settings saved in the profile. Settings sent in the request (the "Configurar LLM" dialog) take priority.

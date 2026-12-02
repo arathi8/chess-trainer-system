@@ -6,11 +6,13 @@ import ColorSelector from './components/ColorSelector'
 import GameBoard from './components/GameBoard'
 import AuthModal from './components/AuthModal'
 import ProfilePage from './components/ProfilePage'
+import FriendsBar from './components/FriendsBar'
 import type { GameMode } from './components/GameBoard'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
 import { fetchPhoto, logout, restoreSession, saveGame } from './auth'
 import type { UserProfile } from './auth'
+import { useFriends, usePresence } from './useFriends'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile'
 type PlayerColor = 'white' | 'black'
@@ -25,6 +27,10 @@ function App() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+
+  // Friends, their online status and pending requests, shared by the friends bar and the profile page.
+  const friendsState = useFriends(user?.id ?? null)
+  usePresence(user?.id ?? null)
 
   // Resume the login kept from a previous visit.
   useEffect(() => {
@@ -150,6 +156,7 @@ function App() {
         <ProfilePage
           user={user}
           photoUrl={photoUrl}
+          friendsState={friendsState}
           onUserChange={setUser}
           onPhotoChange={handlePhotoChange}
           onReviewGame={handlePGNLoaded}
@@ -185,6 +192,8 @@ function App() {
           onBackHome={handleBackHome}
         />
       )}
+
+      {user && <FriendsBar state={friendsState} />}
 
       {authModalOpen && (
         <AuthModal

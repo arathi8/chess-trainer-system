@@ -95,7 +95,7 @@ yarn dev
 4. Each move you make is immediately validated and recorded in the left-hand navigation panel.
 5. The system automatically classifies your move in the background and applies a badge (e.g., `??` for Blunder).
 6. Click the **"Avaliar lance"** button in the right-hand panel. This gathers the calculated data from your last move and hits the `/move-evaluation` endpoint, displaying the detailed coach feedback explaining your position.
-7. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, add or remove friends by player name (friendship is mutual and immediate), and review or delete saved games.
+7. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, and review or delete saved games.
 
 ### Account API
 
@@ -108,6 +108,12 @@ Authentication uses a random bearer token returned by `POST /api/auth/register` 
 | `GET`, `POST /api/users/me/games`, `GET`, `DELETE /api/users/me/games/{id}` | PGN game history |
 | `GET`, `PUT`, `DELETE /api/users/me/photo` | Profile photo (raw JPEG, PNG or WebP body, up to 1 MB; the web app shrinks it to 256x256) |
 | `GET`, `PUT`, `DELETE /api/users/me/llm-settings` | Saved LLM provider, model, URL and API key. The key is never returned |
-| `GET`, `POST /api/users/me/friends`, `DELETE /api/users/me/friends/{id}` | Friends |
+| `GET /api/users/me/friends`, `DELETE /api/users/me/friends/{id}` | Friends, each with `online`; remove a friend |
+| `GET`, `POST /api/users/me/friends/requests` | List pending requests (`received` and `sent`) or send one by player name |
+| `POST /api/users/me/friends/requests/{id}/accept` | Accept a received request: only now the (mutual) friendship is created |
+| `DELETE /api/users/me/friends/requests/{id}` | Decline a received request or cancel a sent one |
+| `POST /api/users/me/presence` | Heartbeat. The web app calls it every 30 s while logged in |
+
+A friend shows as online when their app reported in within the last 90 seconds, and logging out makes the user offline at once. Only friends see this status. The web app shows friends, their status and pending requests in a bar at the bottom-left corner of every screen.
 
 When a logged-in user sends `/api/move-evaluation` or `/api/game-report` without LLM settings in the request, the backend uses the settings saved in the profile. Settings sent in the request (the "Configurar LLM" dialog) take priority.

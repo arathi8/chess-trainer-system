@@ -71,7 +71,28 @@ class GameOut(BaseModel):
 
 
 class FriendAddRequest(BaseModel):
+    """The player name of the user a friend request is sent to."""
+
     username: str = Field(min_length=1, max_length=32)
+
+
+class FriendOut(UserPublic):
+    """A friend, with whether their app is open right now."""
+
+    online: bool
+
+
+class FriendRequestOut(BaseModel):
+    """A pending request. `user` is the other side: the sender when received, the receiver when sent."""
+
+    id: int
+    user: UserPublic
+    created_at: datetime
+
+
+class FriendRequestsOut(BaseModel):
+    received: list[FriendRequestOut]
+    sent: list[FriendRequestOut]
 
 
 class LLMSettingsRequest(BaseModel):

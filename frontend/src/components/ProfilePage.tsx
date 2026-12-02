@@ -1,16 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  addFriend,
-  deleteGame,
-  deletePhoto,
-  fetchFriends,
-  fetchGames,
-  removeFriend,
-  updateProfile,
-  uploadPhoto
-} from '../auth'
+import { deleteGame, deletePhoto, fetchGames, updateProfile, uploadPhoto } from '../auth'
 import type { Friend, SavedGame, UserProfile } from '../auth'
+import type { FriendsState } from '../useFriends'
 import { resizeToAvatar } from '../imageUtils'
 import Avatar from './Avatar'
 import LLMProfileSettings from './LLMProfileSettings'
@@ -31,6 +23,7 @@ const gameTitle = (game: SavedGame) => `${game.white ?? '?'} vs ${game.black ?? 
 interface ProfilePageProps {
   user: UserProfile
   photoUrl: string | null
+  friendsState: FriendsState
   onUserChange: (user: UserProfile) => void
   onPhotoChange: (photo: Blob | null) => void
   onReviewGame: (pgn: string) => void
@@ -41,6 +34,7 @@ interface ProfilePageProps {
 export default function ProfilePage({
   user,
   photoUrl,
+  friendsState,
   onUserChange,
   onPhotoChange,
   onReviewGame,
@@ -59,19 +53,15 @@ export default function ProfilePage({
   const [photoError, setPhotoError] = useState<string | null>(null)
 
   // --- Friends and games ---
-  const [friends, setFriends] = useState<Friend[] | null>(null)
+  const { friends, requests, sendRequest, acceptRequest, deleteRequest, remove } = friendsState
   const [friendName, setFriendName] = useState('')
+  const [friendNotice, setFriendNotice] = useState<string | null>(null)
+  const hasPendingRequests = (requests?.received.length ?? 0) + (requests?.sent.length ?? 0) > 0
   const [friendError, setFriendError] = useState<string | null>(null)
   const [games, setGames] = useState<SavedGame[] | null>(null)
   const [gamesError, setGamesError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchFriends()
-      .then(setFriends)
-      .catch(err => {
-        setFriends([])
-        setFriendError(errorText(err))
-      })
     fetchGames()
       .then(setGames)
       .catch(err => {
@@ -130,27 +120,33 @@ export default function ProfilePage({
     }
   }
 
-  const handleAddFriend = async (e: FormEvent) => {
+  const handleSendRequest = async (e: FormEvent) => {
     e.preventDefault()
+    const target = friendName.trim()
     setFriendError(null)
+    setFriendNotice(null)
     try {
-      const friend = await addFriend(friendName.trim())
-      setFriends(prev => [...(prev ?? []), friend].sort((a, b) => a.username.localeCompare(b.username)))
+      await sendRequest(target)
       setFriendName('')
+      setFriendNotice(`Solicitação enviada para ${target}. A amizade começa quando ela for aceita.`)
     } catch (err) {
       setFriendError(errorText(err))
     }
   }
 
-  const handleRemoveFriend = async (friend: Friend) => {
-    if (!window.confirm(`Remover ${friend.username} dos seus amigos?`)) return
+  const handleFriendAction = async (action: () => Promise<void>) => {
     setFriendError(null)
+    setFriendNotice(null)
     try {
-      await removeFriend(friend.id)
-      setFriends(prev => (prev ?? []).filter(f => f.id !== friend.id))
+      await action()
     } catch (err) {
       setFriendError(errorText(err))
     }
+  }
+
+  const handleRemoveFriend = (friend: Friend) => {
+    if (!window.confirm(`Remover ${friend.username} dos seus amigos?`)) return
+    return handleFriendAction(() => remove(friend.id))
   }
 
   const handleDeleteGame = async (game: SavedGame) => {
@@ -253,7 +249,7 @@ export default function ProfilePage({
           <span className="eyebrow small">AMIGOS</span>
           <h2>Seus amigos</h2>
 
-          <form className="inline-form" onSubmit={handleAddFriend}>
+          <form className="inline-form" onSubmit={handleSendRequest}>
             <input
               required
               maxLength={32}
@@ -261,20 +257,76 @@ export default function ProfilePage({
               value={friendName}
               onChange={e => setFriendName(e.target.value)}
             />
-            <button type="submit" className="primary-action">Adicionar</button>
+            <button type="submit" className="primary-action">Enviar solicitação</button>
           </form>
           {friendError && <div className="form-error" role="alert">{friendError}</div>}
+          {friendNotice && <div className="form-success" role="status">{friendNotice}</div>}
 
+          {(requests?.received.length ?? 0) > 0 && (
+            <>
+              <h3 className="profile-subtitle">Solicitações recebidas</h3>
+              <ul className="profile-list">
+                {requests?.received.map(request => (
+                  <li key={request.id}>
+                    <span className="avatar">{request.user.username.slice(0, 2).toUpperCase()}</span>
+                    <span className="grow">{request.user.username}</span>
+                    <button
+                      className="primary-action"
+                      onClick={() => handleFriendAction(() => acceptRequest(request.id))}
+                    >
+                      Aceitar
+                    </button>
+                    <button
+                      className="outline-btn"
+                      onClick={() => handleFriendAction(() => deleteRequest(request.id))}
+                    >
+                      Recusar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {(requests?.sent.length ?? 0) > 0 && (
+            <>
+              <h3 className="profile-subtitle">Solicitações enviadas</h3>
+              <ul className="profile-list">
+                {requests?.sent.map(request => (
+                  <li key={request.id}>
+                    <span className="avatar">{request.user.username.slice(0, 2).toUpperCase()}</span>
+                    <span className="grow">
+                      {request.user.username}
+                      <small>Aguardando resposta</small>
+                    </span>
+                    <button
+                      className="outline-btn"
+                      onClick={() => handleFriendAction(() => deleteRequest(request.id))}
+                    >
+                      Cancelar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {hasPendingRequests && <h3 className="profile-subtitle">Amigos</h3>}
           {friends === null ? (
-            <p className="message system">Carregando...</p>
+            <p className="message system">{friendsState.error ?? 'Carregando...'}</p>
           ) : friends.length === 0 ? (
-            <p className="message system">Você ainda não adicionou amigos.</p>
+            <p className="message system">Você ainda não tem amigos. Envie uma solicitação para começar.</p>
           ) : (
             <ul className="profile-list">
               {friends.map(friend => (
                 <li key={friend.id}>
                   <span className="avatar">{friend.username.slice(0, 2).toUpperCase()}</span>
-                  <span className="grow">{friend.username}</span>
+                  <span className="grow">
+                    {friend.username}
+                    <small className={`friend-status ${friend.online ? 'online' : 'offline'}`}>
+                      {friend.online ? 'Online' : 'Offline'}
+                    </small>
+                  </span>
                   <button className="outline-btn" onClick={() => handleRemoveFriend(friend)}>Remover</button>
                 </li>
               ))}

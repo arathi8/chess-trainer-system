@@ -1,14 +1,17 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Game, User, UserLLMSettings, UserPhoto
+from models import FriendRequest, Game, User, UserLLMSettings, UserPhoto
 from schemas import (
     FriendAddRequest,
+    FriendOut,
+    FriendRequestOut,
+    FriendRequestsOut,
     GameCreateRequest,
     GameOut,
     LLMSettingsOut,
@@ -17,7 +20,7 @@ from schemas import (
     UserProfile,
     UserPublic,
 )
-from services import crypto_service
+from services import crypto_service, presence_service
 from services.auth_service import get_current_user
 from services.game_service import InvalidPGNError, read_headers, validate_pgn
 from services.llm_service import get_provider_options
@@ -123,34 +126,30 @@ def delete_game(game_id: int, user: User = Depends(get_current_user), db: Sessio
 
 # --- Friends ---
 
-@router.get("/friends", response_model=list[UserPublic])
-def list_friends(user: User = Depends(get_current_user)):
-    return user.friends
+ALREADY_FRIENDS = "Vocês já são amigos."
 
 
-@router.post("/friends", response_model=UserPublic, status_code=201)
-def add_friend(
-    payload: FriendAddRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Befriends another user by player name. The friendship is mutual and takes effect at once."""
-    friend = db.scalar(select(User).where(func.lower(User.username) == payload.username.lower()))
-    if friend is None:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
-    if friend.id == user.id:
-        raise HTTPException(status_code=400, detail="Você não pode adicionar a si mesmo como amigo.")
-    if friend in user.friends:
-        raise HTTPException(status_code=409, detail="Vocês já são amigos.")
+def _friend_out(friend: User, online: bool) -> FriendOut:
+    return FriendOut(id=friend.id, username=friend.username, online=online)
 
-    user.friends.append(friend)
-    friend.friends.append(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Vocês já são amigos.")
-    return friend
+
+def _request_out(friend_request: FriendRequest, other: User) -> FriendRequestOut:
+    return FriendRequestOut(id=friend_request.id, user=other, created_at=friend_request.created_at)
+
+
+@router.post("/presence", status_code=204)
+def report_presence(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Heartbeat: the web app calls this every 30 seconds while the user is logged in."""
+    presence_service.touch(db, user.id)
+    return Response(status_code=204)
+
+
+@router.get("/friends", response_model=list[FriendOut])
+def list_friends(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The user's friends with their online status, which only friends can see."""
+    friends = user.friends
+    online = presence_service.online_ids(db, (friend.id for friend in friends))
+    return [_friend_out(friend, friend.id in online) for friend in friends]
 
 
 @router.delete("/friends/{friend_id}", status_code=204)
@@ -160,6 +159,106 @@ def remove_friend(friend_id: int, user: User = Depends(get_current_user), db: Se
         raise HTTPException(status_code=404, detail="Amigo não encontrado.")
     user.friends.remove(friend)
     friend.friends.remove(user)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/friends/requests", response_model=FriendRequestsOut)
+def list_friend_requests(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Pending requests: those waiting for the user's answer and those the user sent."""
+    rows = db.scalars(
+        select(FriendRequest)
+        .where(or_(FriendRequest.receiver_id == user.id, FriendRequest.sender_id == user.id))
+        .order_by(FriendRequest.created_at.desc(), FriendRequest.id.desc())
+    ).all()
+    return FriendRequestsOut(
+        received=[_request_out(r, r.sender) for r in rows if r.receiver_id == user.id],
+        sent=[_request_out(r, r.receiver) for r in rows if r.sender_id == user.id],
+    )
+
+
+@router.post("/friends/requests", response_model=FriendRequestOut, status_code=201)
+def send_friend_request(
+    payload: FriendAddRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Asks another user, by player name, to be friends. No friendship exists until they accept."""
+    target = db.scalar(select(User).where(func.lower(User.username) == payload.username.lower()))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    if target.id == user.id:
+        raise HTTPException(status_code=400, detail="Você não pode adicionar a si mesmo como amigo.")
+    if target in user.friends:
+        raise HTTPException(status_code=409, detail=ALREADY_FRIENDS)
+
+    existing = db.scalar(
+        select(FriendRequest).where(
+            or_(
+                (FriendRequest.sender_id == user.id) & (FriendRequest.receiver_id == target.id),
+                (FriendRequest.sender_id == target.id) & (FriendRequest.receiver_id == user.id),
+            )
+        )
+    )
+    if existing is not None:
+        if existing.sender_id == user.id:
+            raise HTTPException(status_code=409, detail="Você já enviou uma solicitação para este usuário.")
+        raise HTTPException(
+            status_code=409,
+            detail=f"{target.username} já enviou uma solicitação para você. Aceite-a nas solicitações recebidas.",
+        )
+
+    friend_request = FriendRequest(sender_id=user.id, receiver_id=target.id)
+    db.add(friend_request)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Você já enviou uma solicitação para este usuário.")
+    return _request_out(friend_request, target)
+
+
+def _get_request_of(db: Session, user: User, request_id: int) -> FriendRequest:
+    """A pending request the user is part of, as sender or receiver; anyone else gets a 404."""
+    friend_request = db.scalar(
+        select(FriendRequest).where(
+            FriendRequest.id == request_id,
+            or_(FriendRequest.sender_id == user.id, FriendRequest.receiver_id == user.id),
+        )
+    )
+    if friend_request is None:
+        raise HTTPException(status_code=404, detail="Solicitação não encontrada.")
+    return friend_request
+
+
+@router.post("/friends/requests/{request_id}/accept", response_model=FriendOut)
+def accept_friend_request(
+    request_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Accepts a request sent to the user. Only now does the (mutual) friendship start."""
+    friend_request = _get_request_of(db, user, request_id)
+    if friend_request.receiver_id != user.id:
+        raise HTTPException(status_code=403, detail="Só quem recebeu a solicitação pode aceitá-la.")
+
+    sender = friend_request.sender
+    db.delete(friend_request)
+    if sender not in user.friends:
+        user.friends.append(sender)
+        sender.friends.append(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=ALREADY_FRIENDS)
+    return _friend_out(sender, sender.id in presence_service.online_ids(db, [sender.id]))
+
+
+@router.delete("/friends/requests/{request_id}", status_code=204)
+def delete_friend_request(
+    request_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Declines a request the user received, or cancels one the user sent."""
+    db.delete(_get_request_of(db, user, request_id))
     db.commit()
     return Response(status_code=204)
 

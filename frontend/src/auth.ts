@@ -26,9 +26,26 @@ export interface LLMSettingsInput {
   base_url: string
 }
 
-export interface Friend {
+export interface FriendUser {
   id: number
   username: string
+}
+
+export interface Friend extends FriendUser {
+  // Whether the friend's app reported in within the last 90 seconds.
+  online: boolean
+}
+
+// A pending friend request. `user` is the other side: the sender when received, the receiver when sent.
+export interface FriendRequest {
+  id: number
+  user: FriendUser
+  created_at: string
+}
+
+export interface FriendRequests {
+  received: FriendRequest[]
+  sent: FriendRequest[]
 }
 
 export interface SavedGame {
@@ -226,7 +243,22 @@ export const deleteGame = (id: number) => request<void>(`/users/me/games/${id}`,
 
 export const fetchFriends = () => request<Friend[]>('/users/me/friends')
 
-export const addFriend = (username: string) =>
-  request<Friend>('/users/me/friends', { method: 'POST', body: { username } })
-
 export const removeFriend = (id: number) => request<void>(`/users/me/friends/${id}`, { method: 'DELETE' })
+
+export const fetchFriendRequests = () => request<FriendRequests>('/users/me/friends/requests')
+
+// Asks the user to be friends. Nothing connects the two until they accept.
+export const sendFriendRequest = (username: string) =>
+  request<FriendRequest>('/users/me/friends/requests', { method: 'POST', body: { username } })
+
+export const acceptFriendRequest = (id: number) =>
+  request<Friend>(`/users/me/friends/requests/${id}/accept`, { method: 'POST' })
+
+// Declines a received request or cancels a sent one.
+export const deleteFriendRequest = (id: number) =>
+  request<void>(`/users/me/friends/requests/${id}`, { method: 'DELETE' })
+
+// --- Presence ---
+
+// Heartbeat that keeps the user online for their friends.
+export const reportPresence = () => request<void>('/users/me/presence', { method: 'POST' })

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import AuthSession, User
 from schemas import AuthResponse, LoginRequest, RegisterRequest
+from services import presence_service
 from services.auth_service import (
     authenticate,
     create_session,
@@ -57,7 +58,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 @router.post("/logout", status_code=204)
 def logout(session: AuthSession = Depends(get_current_session), db: Session = Depends(get_db)):
-    """Ends the login that made the request."""
+    """Ends the login that made the request, and shows the user as offline to their friends."""
+    presence_service.clear(db, session.user_id)
     db.delete(session)
     db.commit()
     return Response(status_code=204)

@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -45,7 +46,7 @@ class UTCDateTime(TypeDecorator):
         return value.astimezone(timezone.utc)
 
 
-# Friendship is mutual: befriending stores one row per direction.
+# Friendship is mutual: accepting a friend request stores one row per direction.
 friendships = Table(
     "friendships",
     Base.metadata,
@@ -98,6 +99,33 @@ class User(Base):
 
 
 Index("uq_users_username_lower", func.lower(User.__table__.c.username), unique=True)
+
+
+class FriendRequest(Base):
+    """A pending friend request. Accepting it creates the friendship; declining or cancelling deletes it."""
+
+    __tablename__ = "friend_requests"
+    __table_args__ = (
+        UniqueConstraint("sender_id", "receiver_id", name="uq_friend_requests_pair"),
+        CheckConstraint("sender_id <> receiver_id", name="ck_friend_requests_not_self"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    receiver_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    sender: Mapped[User] = relationship(foreign_keys=[sender_id])
+    receiver: Mapped[User] = relationship(foreign_keys=[receiver_id])
+
+
+class UserPresence(Base):
+    """When the user's app last reported in. Friends see the user as online while this is recent."""
+
+    __tablename__ = "user_presence"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class Game(Base):

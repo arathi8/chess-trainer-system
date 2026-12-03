@@ -337,10 +337,10 @@ export default function GameBoard({
     setExplainingId(node.id)
     try {
       const text = await fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llmConfig)
-      explain(text || 'Avaliação semântica indisponível.')
+      explain(text || t('game.explanationUnavailable'))
     } catch (err) {
       console.error('Move evaluation error:', err)
-      explain(failureText(err, 'Não foi possível obter a análise no momento.'))
+      explain(failureText(err, t('game.explanationFailed')))
     } finally {
       setExplainingId(null)
     }
@@ -355,7 +355,7 @@ export default function GameBoard({
       return await fetchGameStats({ user_color: userColor, pgn: finalGame.pgn(), moves, total_user_moves: totalUserMoves })
     } catch (err) {
       console.error('Game stats error:', err)
-      setReportMessage(failureText(err, 'Não foi possível calcular as estatísticas no momento.'))
+      setReportMessage(failureText(err, t('game.statsFailed')))
       return null
     }
   }
@@ -370,7 +370,7 @@ export default function GameBoard({
       setCoachReport({ text: await fetchCoachReport(context, llmConfig), error: null, loading: false })
     } catch (err) {
       console.error('Game report error:', err)
-      setCoachReport({ text: null, error: failureText(err, 'Não foi possível gerar o relatório no momento.'), loading: false })
+      setCoachReport({ text: null, error: failureText(err, t('game.reportFailed')), loading: false })
     }
   }
 
@@ -383,7 +383,7 @@ export default function GameBoard({
     if (moves.length < MIN_MOVES_FOR_REPORT) {
       setStatsLoading(false)
       setReportMessage(
-        `Lances insuficientes para avaliar: são necessários pelo menos ${MIN_MOVES_FOR_REPORT} lances analisados.`
+        t('game.notEnoughMoves', { count: MIN_MOVES_FOR_REPORT })
       )
       return
     }
@@ -586,11 +586,11 @@ export default function GameBoard({
   const explanation = coachNode && explanations[coachNode.id]
   const moveCoach = coachNode && (
     <div className={`move-coach${coachLeaving ? ' leaving' : ''}`} ref={moveCoachRef}>
-      <span className="eyebrow small">ANÁLISE POR LANCE</span>
+      <span className="eyebrow small">{t('game.moveCoachEyebrow')}</span>
 
       <p className="move-coach-target">
-        {heldNode ? 'Lance analisado' : 'Lance selecionado'}: <b>{moveNumberLabel(coachNode.ply)} {coachNode.san}</b>
-        {' '}({isUserPly(coachNode.ply) ? 'seu' : 'do oponente'})
+        {t(heldNode ? 'game.analysedMove' : 'game.selectedMove')}: <b>{moveNumberLabel(coachNode.ply)} {coachNode.san}</b>
+        {' '}({t(isUserPly(coachNode.ply) ? 'game.byUser' : 'game.byOpponent')})
       </p>
 
       <button
@@ -598,16 +598,16 @@ export default function GameBoard({
         onClick={() => explainMove(coachNode)}
         disabled={explaining || coachLeaving}
       >
-        {explaining ? 'Analisando...' : 'Avaliar lance selecionado'}
+        {t(explaining ? 'game.analysing' : 'game.explainMove')}
       </button>
 
       {opponentAnalysing && (
-        <p className="message system">Classificando os lances do oponente...</p>
+        <p className="message system">{t('game.classifyingOpponent')}</p>
       )}
 
       {explainingId === coachNode.id && (
         <p className="message system" style={{ color: '#d0af68' }}>
-          🤔 Analisando o lance...
+          {t('game.explaining')}
         </p>
       )}
 
@@ -639,14 +639,14 @@ export default function GameBoard({
         <div className="top-actions">
           {!gameFinished && (
             <button className="outline-btn" onClick={() => setResignOpen(true)}>
-              Encerrar partida
+              {t('game.resign')}
             </button>
           )}
           <button className="outline-btn" onClick={onNewGame}>
-            Novo jogo
+            {t('game.newGame')}
           </button>
           <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>
-            Configurar LLM
+            {t('llm.title')}
           </button>
         </div>
       </header>
@@ -655,8 +655,8 @@ export default function GameBoard({
         <aside className="history-panel">
           <div className="panel-title">
             <div>
-              <span className="eyebrow small">NAVEGAÇÃO</span>
-              <h2>Histórico do jogo</h2>
+              <span className="eyebrow small">{t('game.navigationEyebrow')}</span>
+              <h2>{t('game.history')}</h2>
             </div>
           </div>
 
@@ -667,17 +667,15 @@ export default function GameBoard({
           <div className="stage-head">
             <div>
               <span className="eyebrow small">
-                {viewingPast ? 'MODO DE REVISÃO' : gameFinished ? 'PARTIDA ENCERRADA' : 'PARTIDA DE TREINO'}
+                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : 'game.trainingEyebrow')}
               </span>
 
               <h1>
                 {viewingPast
-                  ? 'Revendo posição'
+                  ? t('game.reviewing')
                   : gameFinished
                     ? resultLabel
-                    : game.turn() === (userColor === 'white' ? 'w' : 'b')
-                      ? 'Sua vez'
-                      : 'Oponente'}
+                    : t(game.turn() === (userColor === 'white' ? 'w' : 'b') ? 'game.yourTurn' : 'game.opponent')}
               </h1>
             </div>
           </div>
@@ -692,9 +690,9 @@ export default function GameBoard({
                 <PlayerPiece color={userColor === 'white' ? 'black' : 'white'} />
 
                 <div>
-                  <b>{isReview ? importedName(game, userColor === 'white' ? 'Black' : 'White', 'Oponente') : 'Stockfish'}</b>
+                  <b>{isReview ? importedName(game, userColor === 'white' ? 'Black' : 'White', t('game.opponent')) : 'Stockfish'}</b>
                   <small className={isEngineThinking && !viewingPast ? 'thinking' : undefined}>
-                    {isReview ? 'Oponente' : isEngineThinking && !viewingPast ? 'Engine pensando...' : 'Engine'}
+                    {t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
                   </small>
                 </div>
               </div>
@@ -743,8 +741,8 @@ export default function GameBoard({
                 <PlayerPiece color={userColor} />
 
                 <div>
-                  <b>{isReview ? importedName(game, userColor === 'white' ? 'White' : 'Black', 'Você') : 'You'}</b>
-                  <small>Jogador</small>
+                  <b>{isReview ? importedName(game, userColor === 'white' ? 'White' : 'Black', t('game.you')) : t('game.you')}</b>
+                  <small>{t('game.player')}</small>
                 </div>
               </div>
             </div>
@@ -763,27 +761,23 @@ export default function GameBoard({
             <div className="bot-avatar">A</div>
 
             <div>
-              <b>{gameFinished ? 'Treinador' : 'Partida de treino'}</b>
+              <b>{t(gameFinished ? 'game.coachTitle' : 'game.trainingTitle')}</b>
 
               <span>
                 <span className="live-dot" />
-                {gameFinished ? 'Relatório e análise por lance' : 'Feedback oculto até o fim da partida'}
+                {t(gameFinished ? 'game.coachSubtitle' : 'game.hiddenFeedback')}
               </span>
             </div>
           </div>
 
           <div className="chat-content">
             {!gameFinished && (
-              <p className="message system">
-                Partida de treino em andamento. Jogue normalmente: o sistema está avaliando
-                seu nível. Os lances, a precisão e as recomendações aparecerão ao final da
-                partida (ou ao clicar em "Encerrar partida").
-              </p>
+              <p className="message system">{t('game.trainingNotice')}</p>
             )}
 
             {importProgress && (
               <p className="message system" style={{ color: '#d0af68' }}>
-                🔍 Analisando seus lances: {importProgress.done} de {importProgress.total}...
+                {t('game.analysingImport', { done: importProgress.done, total: importProgress.total })}
               </p>
             )}
 
@@ -814,10 +808,10 @@ export default function GameBoard({
 
       {resignOpen && (
         <ConfirmDialog
-          eyebrow="ENCERRAR PARTIDA"
-          title="Encerrar a partida?"
-          description="A partida será encerrada como abandono, e o relatório com a análise dos seus lances será gerado."
-          confirmLabel="Encerrar e ver o relatório"
+          eyebrow={t('game.resignEyebrow')}
+          title={t('game.resignTitle')}
+          description={t('game.resignDescription')}
+          confirmLabel={t('game.resignConfirm')}
           onConfirm={confirmResign}
           onCancel={() => setResignOpen(false)}
         />

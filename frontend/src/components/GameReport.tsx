@@ -14,13 +14,14 @@ export interface CoachReport {
 }
 
 function OpeningCard({ opening }: { opening: OpeningInfo }) {
+  const { t } = useTranslation()
   const { deviation } = opening
-  let theoryNote = 'A partida não saiu da teoria conhecida.'
-  if (deviation?.kind === 'end_of_theory') {
-    theoryNote = `A teoria conhecida termina em ${deviation.move_number} ${deviation.san}.`
-  } else if (deviation) {
-    const who = deviation.by === 'user' ? 'Você saiu' : 'O oponente saiu'
-    theoryNote = `${who} da teoria em ${deviation.move_number} ${deviation.san} (teoria: ${deviation.theory_moves.join(', ')}).`
+  let theoryNote = t('report.neverLeftTheory')
+  if (deviation) {
+    const move = `${deviation.move_number} ${deviation.san}`
+    theoryNote = deviation.kind === 'end_of_theory'
+      ? t('report.theoryEnds', { move })
+      : t(deviation.by === 'user' ? 'report.userLeft' : 'report.opponentLeft', { move, theory: deviation.theory_moves.join(', ') })
   }
 
   return (
@@ -61,26 +62,24 @@ export default function GameReport({
   const { t } = useTranslation()
   return (
     <div className="game-report">
-      <span className="eyebrow small">RELATÓRIO DA PARTIDA</span>
+      <span className="eyebrow small">{t('report.eyebrow')}</span>
       <h2 className="report-result">{result}</h2>
 
       {message && <p className="message system">{message}</p>}
 
       {statsLoading && !stats && (
         <p className="message system" style={{ color: '#d0af68' }}>
-          🤔 Calculando as estatísticas da partida...
+          {t('report.calculating')}
         </p>
       )}
 
       {stats && (
         <>
           <div className="report-accuracy">
-            <span>Precisão</span>
+            <span>{t('report.accuracy')}</span>
             <b>{stats.accuracy !== null ? `${stats.accuracy}%` : '—'}</b>
             {stats.analysed_moves < stats.total_user_moves && (
-              <small>
-                {stats.analysed_moves} de {stats.total_user_moves} lances analisados
-              </small>
+              <small>{t('report.analysed', { analysed: stats.analysed_moves, total: stats.total_user_moves })}</small>
             )}
           </div>
 
@@ -98,7 +97,7 @@ export default function GameReport({
           {Object.keys(stats.phases).length > 0 && (
             <table className="report-phases">
               <thead>
-                <tr><th>Fase</th><th>Lances</th><th>Precisão</th><th>?! / ? / ??</th></tr>
+                <tr><th>{t('report.phase')}</th><th>{t('report.moves')}</th><th>{t('report.accuracy')}</th><th>?! / ? / ??</th></tr>
               </thead>
               <tbody>
                 {Object.entries(stats.phases).map(([phase, p]) => (
@@ -115,11 +114,11 @@ export default function GameReport({
 
           {stats.key_moments.length > 0 && (
             <div className="report-moments">
-              <span className="eyebrow small">MOMENTOS-CHAVE</span>
+              <span className="eyebrow small">{t('report.keyMoments')}</span>
               {stats.key_moments.map(km => (
-                <button key={km.ply} onClick={() => onSelectMoment(km.fen, km.ply)} title="Ver a posição antes do lance">
+                <button key={km.ply} onClick={() => onSelectMoment(km.fen, km.ply)} title={t('report.keyMomentTitle')}>
                   <b>{km.move_number} {km.san}</b>
-                  <span>−{km.win_percent_loss}% · melhor: {km.best_move}</span>
+                  <span>{t('report.keyMomentLoss', { loss: km.win_percent_loss, best: km.best_move })}</span>
                   {km.tags.length > 0 && (
                     <small>{km.tags.map(tag => tagLabel(t, tag)).join(' · ')}</small>
                   )}
@@ -129,7 +128,7 @@ export default function GameReport({
           )}
 
           {coach.loading && (
-            <p className="message system" style={{ color: '#d0af68' }}>🤔 Gerando relatório do treinador...</p>
+            <p className="message system" style={{ color: '#d0af68' }}>{t('report.generating')}</p>
           )}
 
           {coach.text && !coach.loading && (
@@ -142,8 +141,8 @@ export default function GameReport({
             <div className="report-error">
               <p>⚠️ {coach.error}</p>
               <div>
-                <button className="outline-btn" onClick={onConfigureLLM}>Configurar LLM</button>
-                <button className="outline-btn" onClick={onRetry}>Gerar novamente</button>
+                <button className="outline-btn" onClick={onConfigureLLM}>{t('llm.title')}</button>
+                <button className="outline-btn" onClick={onRetry}>{t('report.regenerate')}</button>
               </div>
             </div>
           )}

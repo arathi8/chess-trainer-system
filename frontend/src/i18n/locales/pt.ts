@@ -6,6 +6,47 @@ export const pt = {
     pt: 'Português',
     en: 'English'
   },
+  // Names of the engine's move classifications (chess/classifications.ts).
+  classification: {
+    best: 'Melhor lance',
+    good: 'Bom lance',
+    inaccuracy: 'Imprecisão',
+    mistake: 'Erro',
+    blunder: 'Erro grave'
+  },
+  phase: {
+    opening: 'Abertura',
+    middlegame: 'Meio-jogo',
+    endgame: 'Final'
+  },
+  // Error themes of the report (backend report_service.error_tags).
+  tag: {
+    hung_piece: 'peça desprotegida',
+    missed_capture: 'captura perdida',
+    missed_check: 'xeque perdido',
+    missed_mate: 'mate perdido',
+    allowed_mate: 'permitiu mate',
+    walked_into_tactic: 'caiu em tática'
+  },
+  evaluation: {
+    mate: 'Mate em {{moves}}'
+  },
+  // How a game ended (chess/outcome.ts).
+  outcome: {
+    checkmate_won: 'Xeque-mate: você venceu!',
+    checkmate_lost: 'Xeque-mate: você perdeu',
+    stalemate: 'Empate por afogamento',
+    threefold_repetition: 'Empate por repetição',
+    insufficient_material: 'Empate por material insuficiente',
+    draw: 'Empate',
+    resignation: 'Você abandonou a partida',
+    stopped: 'Partida encerrada por você',
+    ended: 'Partida encerrada',
+    imported_white: 'Partida importada: vitória das brancas',
+    imported_black: 'Partida importada: vitória das pretas',
+    imported_draw: 'Partida importada: empate',
+    imported: 'Partida importada'
+  },
   // Codes the backend answers errors with (backend/routers/errors.py), plus the client's own.
   errors: {
     generic: 'Algo deu errado. Tente novamente.',

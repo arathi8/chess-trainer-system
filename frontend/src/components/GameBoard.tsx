@@ -22,6 +22,9 @@ import type { GameStats } from '../api/report'
 import { ApiError } from '../api/client'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import { cloneGame } from '../chess/utils'
+import { detectTermination, importedOutcome, outcomeOf, pgnResult } from '../chess/outcome'
+import type { Outcome, Termination } from '../chess/outcome'
+import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
 import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
@@ -86,44 +89,10 @@ function pickedStyles(fen: string, square: Square) {
   return styles
 }
 
-function describeResult(game: Chess, termination: string, userColor: Color): { result: string; label: string } {
-  if (termination === 'resignation') {
-    return { result: userColor === 'white' ? '0-1' : '1-0', label: 'Você abandonou a partida' }
-  }
-  if (termination === 'checkmate') {
-    const userLost = (game.turn() === 'w') === (userColor === 'white')
-    return { result: game.turn() === 'w' ? '0-1' : '1-0', label: userLost ? 'Xeque-mate: você perdeu' : 'Xeque-mate: você venceu!' }
-  }
-  const drawLabels: Record<string, string> = {
-    stalemate: 'Empate por afogamento',
-    threefold_repetition: 'Empate por repetição',
-    insufficient_material: 'Empate por material insuficiente',
-    draw: 'Empate'
-  }
-  return { result: '1/2-1/2', label: drawLabels[termination] ?? 'Empate' }
-}
-
-function describeImportedResult(result?: string): string {
-  const labels: Record<string, string> = {
-    '1-0': 'Partida importada: vitória das brancas',
-    '0-1': 'Partida importada: vitória das pretas',
-    '1/2-1/2': 'Partida importada: empate'
-  }
-  return (result && labels[result]) || 'Partida importada'
-}
-
 // Player name from the PGN headers, ignoring the "?" placeholder.
 function importedName(game: Chess, header: 'White' | 'Black', fallback: string): string {
   const name = game.getHeaders()[header]
   return name && name !== '?' ? name : fallback
-}
-
-function detectTermination(game: Chess): string {
-  if (game.isCheckmate()) return 'checkmate'
-  if (game.isStalemate()) return 'stalemate'
-  if (game.isThreefoldRepetition()) return 'threefold_repetition'
-  if (game.isInsufficientMaterial()) return 'insufficient_material'
-  return 'draw'
 }
 
 export default function GameBoard({
@@ -137,6 +106,7 @@ export default function GameBoard({
   onNewGame,
   onBackHome
 }: GameBoardProps) {
+  const { t } = useTranslation()
   const [game, setGame] = useState<Chess>(initialGame || new Chess())
   const [isEngineThinking, setIsEngineThinking] = useState(false)
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
@@ -147,8 +117,9 @@ export default function GameBoard({
   // Training game: feedback stays hidden until the game ends, then the report is shown.
   // An imported game starts in that post-game state.
   const [gameFinished, setGameFinished] = useState(isReview)
-  const [resultLabel, setResultLabel] = useState(() =>
-    isReview ? describeImportedResult(initialGame?.getHeaders().Result) : ''
+  // How the game ended, translated when shown (a language change also changes it).
+  const [outcome, setOutcome] = useState<Outcome | null>(() =>
+    isReview ? importedOutcome(initialGame?.getHeaders().Result) : null
   )
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
   // Opponent moves still unclassified after the game (imported games, or failed analyses in training).
@@ -464,15 +435,15 @@ export default function GameBoard({
     }
   }
 
-  const finishGame = async (termination: string) => {
+  const finishGame = async (termination: Termination) => {
     if (finishedRef.current) return
     finishedRef.current = true
 
     const finalGame = gameRef.current
-    const { result, label } = describeResult(finalGame, termination, userColor)
+    const result = pgnResult(finalGame, termination, userColor)
     setGameFinished(true)
     setMovePicked(false)
-    setResultLabel(label)
+    setOutcome(outcomeOf(finalGame, termination, userColor))
     setIsEngineThinking(false)
     setStatsLoading(true)
     onGameFinished?.(finalGame.pgn(), result)
@@ -547,6 +518,8 @@ export default function GameBoard({
     if (coachScrollRequest === 0) return
     moveCoachRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [coachScrollRequest])
+
+  const resultLabel = outcome ? t(`outcome.${outcome}`) : ''
 
   // The move on the board: its squares are highlighted, and after the game the coach explains it (either side's).
   const selectedNode = cursorId !== ROOT ? tree.nodes[cursorId] : undefined

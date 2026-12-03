@@ -7,6 +7,44 @@ export const en: Messages = {
     pt: 'Português',
     en: 'English'
   },
+  classification: {
+    best: 'Best move',
+    good: 'Good move',
+    inaccuracy: 'Inaccuracy',
+    mistake: 'Mistake',
+    blunder: 'Blunder'
+  },
+  phase: {
+    opening: 'Opening',
+    middlegame: 'Middlegame',
+    endgame: 'Endgame'
+  },
+  tag: {
+    hung_piece: 'hanging piece',
+    missed_capture: 'missed capture',
+    missed_check: 'missed check',
+    missed_mate: 'missed mate',
+    allowed_mate: 'allowed mate',
+    walked_into_tactic: 'walked into a tactic'
+  },
+  evaluation: {
+    mate: 'Mate in {{moves}}'
+  },
+  outcome: {
+    checkmate_won: 'Checkmate: you won!',
+    checkmate_lost: 'Checkmate: you lost',
+    stalemate: 'Draw by stalemate',
+    threefold_repetition: 'Draw by repetition',
+    insufficient_material: 'Draw by insufficient material',
+    draw: 'Draw',
+    resignation: 'You resigned',
+    stopped: 'You ended the game',
+    ended: 'Game over',
+    imported_white: 'Imported game: White won',
+    imported_black: 'Imported game: Black won',
+    imported_draw: 'Imported game: draw',
+    imported: 'Imported game'
+  },
   errors: {
     generic: 'Something went wrong. Please try again.',
     network: 'Could not connect to the server.',

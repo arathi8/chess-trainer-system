@@ -2,16 +2,10 @@ import { useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { ROOT, lineFrom, mainline, moveNumberLabel, variationsAt } from '../moveTree'
 import type { MoveNode, MoveTree } from '../moveTree'
+import { useTranslation } from 'react-i18next'
+import { classificationOf } from '../chess/classifications'
+import { classificationLabel } from '../i18n/labels'
 
-// Once classified, a move's text takes the colour of its classification, followed by the usual
-// annotation glyph ("Nd4?!"), so the class also reads without the colour.
-const CLASSIFICATIONS: Record<string, { glyph: string; className: string }> = {
-  'Best Move': { glyph: '!', className: 'move-best' },
-  'Good Move': { glyph: '', className: 'move-good' },
-  'Inaccuracy': { glyph: '?!', className: 'move-inaccuracy' },
-  'Mistake': { glyph: '?', className: 'move-mistake' },
-  'Blunder': { glyph: '??', className: 'move-blunder' }
-}
 
 type HistoryItem =
   | { kind: 'row'; turnNumber: number; white?: MoveNode; black?: MoveNode; interrupted?: boolean }
@@ -55,14 +49,20 @@ interface MoveListProps {
 const keepFocusOff = (event: MouseEvent) => event.preventDefault()
 
 export default function MoveList({ tree, cursorId, showBadges, onSelect }: MoveListProps) {
-  // Classifications stay hidden while a training game is running.
+  const { t } = useTranslation()
+
+  // Once classified, a move's text takes the colour of its classification, followed by the usual
+  // annotation glyph ("Nd4?!"), so the class also reads without the colour. Hidden during a training game.
   const classification = (move: MoveNode) =>
-    showBadges && move.analysis ? CLASSIFICATIONS[move.analysis.move_classification] : undefined
+    showBadges && move.analysis ? classificationOf(move.analysis.move_classification) : undefined
 
   const moveClass = (move: MoveNode) =>
-    [classification(move)?.className, move.id === cursorId && 'selected-move'].filter(Boolean).join(' ') || undefined
+    [classification(move)?.moveClass, move.id === cursorId && 'selected-move'].filter(Boolean).join(' ') || undefined
 
-  const moveTitle = (move: MoveNode) => (classification(move) ? move.analysis?.move_classification : undefined)
+  const moveTitle = (move: MoveNode) => {
+    const found = classification(move)
+    return found ? classificationLabel(t, found.code) : undefined
+  }
 
   // Keyboard focus (from Tab) follows the move shown, so Enter replays that move, not an earlier one.
   const listRef = useRef<HTMLDivElement>(null)

@@ -15,7 +15,7 @@ import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
 import { fetchRepertoireTree } from '../api/repertoire'
 import type { RepertoireNode, RepertoireTree } from '../api/repertoire'
-import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
+import type { AnalysedMove, MoveAnalysis } from '../api/types'
 import {
   classifyUserMove,
   groupLines,
@@ -29,6 +29,11 @@ import {
   pickOpponentMove
 } from '../repertoire/drill'
 import { cloneGame, formatMoves, moveNumberLabel, moveToUci, plyFromFen } from '../chess/utils'
+import { CLASSIFICATIONS } from '../chess/classifications'
+import { detectTermination, outcomeOf } from '../chess/outcome'
+import type { Outcome } from '../chess/outcome'
+import { classificationLabel, evaluationLabel } from '../i18n/labels'
+import { useTranslation } from 'react-i18next'
 import type { RepertoireSelection } from './RepertoirePicker'
 import { resolvePgnOnLines } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
@@ -47,22 +52,6 @@ const OPPONENT_DELAY_MS = 450
 const MAX_LISTED_ERRORS = 5
 // Above this many variation groups the progress list starts collapsed.
 const MAX_OPEN_GROUPS = 20
-
-const CLASSIFICATION_LABELS: Record<string, string> = {
-  'Best Move': 'melhor lance',
-  'Good Move': 'bom lance',
-  Inaccuracy: 'imprecisão',
-  Mistake: 'erro',
-  Blunder: 'erro grave'
-}
-
-const COUNT_ROWS: { key: string; label: string; className: string }[] = [
-  { key: 'Best Move', label: 'Melhor lance', className: 'great' },
-  { key: 'Good Move', label: 'Bom lance', className: 'best' },
-  { key: 'Inaccuracy', label: 'Imprecisão', className: 'inaccuracy' },
-  { key: 'Mistake', label: 'Erro', className: 'mistake' },
-  { key: 'Blunder', label: 'Erro grave', className: 'blunder' }
-]
 
 interface PendingOffBook {
   game: Chess
@@ -101,7 +90,8 @@ interface Playout {
   // Plies played inside theory; later moves are highlighted in the move list.
   theoryPlies: number
   finished: boolean
-  result: string | null
+  // Translated when shown, so a language change also changes it.
+  result: Outcome | null
   stats: GameStats | null
   statsLoading: boolean
   statsMessage: string | null
@@ -110,20 +100,6 @@ interface Playout {
 const emptyStats = (): SessionStats => ({ userMoves: 0, firstTry: 0, linesCompleted: 0, errors: {} })
 
 const ucisOf = (path: RepertoireNode[]) => path.slice(1).map(node => node.uci as string)
-
-const fmtEval = (evaluation: string) => evaluation.replace(' pawns', '').replace('Mate in', 'Mate em').replace(' moves', '')
-
-function describeResult(game: Chess, color: Color, stopped: boolean): string {
-  if (game.isCheckmate()) {
-    const loserIsWhite = game.turn() === 'w'
-    return loserIsWhite === (color === 'white') ? 'Xeque-mate: você perdeu' : 'Xeque-mate: você venceu!'
-  }
-  if (game.isStalemate()) return 'Empate por afogamento'
-  if (game.isThreefoldRepetition()) return 'Empate por repetição'
-  if (game.isInsufficientMaterial()) return 'Empate por material insuficiente'
-  if (game.isDraw()) return 'Empate'
-  return stopped ? 'Partida encerrada por você' : 'Partida encerrada'
-}
 
 // Position at the end of a PGN line (the opening's reference line), shown during the presentation.
 function fenAfter(pgn: string): string {
@@ -167,6 +143,7 @@ export default function RepertoireTrainer({
   onChangeOpening,
   onBackHome
 }: RepertoireTrainerProps) {
+  const { t } = useTranslation()
   const { opening, color } = selection
   // Shown during the presentation, which the coach analyses: known from the selection, before the tree loads.
   const referenceFen = useMemo(() => fenAfter(opening.reference_line), [opening.reference_line])
@@ -370,7 +347,7 @@ export default function RepertoireTrainer({
     setPlayout(prev => prev && {
       ...prev,
       finished: true,
-      result: describeResult(finalGame, color, stopped),
+      result: outcomeOf(finalGame, stopped ? 'stopped' : finalGame.isGameOver() ? detectTermination(finalGame) : 'ended', color),
       statsLoading: true,
       statsMessage: null
     })
@@ -743,7 +720,7 @@ export default function RepertoireTrainer({
     drill: userTurn ? 'Sua vez: jogue o lance da teoria' : 'O oponente responde...',
     'line-complete': 'Fim da teoria: escolha como continuar',
     playout: playout?.finished
-      ? playout.result ?? 'Partida encerrada'
+      ? t(`outcome.${playout.result ?? 'ended'}`)
       : engineThinking ? 'Stockfish pensando...' : 'Sua vez · partida contra o Stockfish',
     summary: 'Resumo do treino'
   }[phase]
@@ -770,7 +747,7 @@ export default function RepertoireTrainer({
       )}
       {playout.finished && (
         <>
-          <p className="message"><b>{playout.result}</b></p>
+          <p className="message"><b>{t(`outcome.${playout.result ?? 'ended'}`)}</b></p>
           {playout.statsLoading && <p className="message system">Calculando a precisão dos seus lances...</p>}
           {playout.statsMessage && <p className="message system">{playout.statsMessage}</p>}
           {playout.stats && (
@@ -781,10 +758,10 @@ export default function RepertoireTrainer({
                 <small>{playout.stats.analysed_moves} {playout.stats.analysed_moves === 1 ? 'lance seu analisado' : 'lances seus analisados'}</small>
               </div>
               <div className="report-counts">
-                {COUNT_ROWS.map(row => (
-                  <div key={row.key}>
-                    <span className={`tag ${row.className}`}>{playout.stats?.classification_counts[row.key] ?? 0}</span>
-                    <span>{row.label}</span>
+                {CLASSIFICATIONS.map(classification => (
+                  <div key={classification.code}>
+                    <span className={`tag ${classification.countClass}`}>{playout.stats?.classification_counts[classification.code] ?? 0}</span>
+                    <span>{t(`classification.${classification.id}`)}</span>
                   </div>
                 ))}
               </div>
@@ -1021,7 +998,7 @@ export default function RepertoireTrainer({
                 {playout?.finished && (
                   <div className="report-opening">
                     <span>PARTIDA FORA DA TEORIA</span>
-                    <b>{playout.result}</b>
+                    <b>{t(`outcome.${playout.result ?? 'ended'}`)}</b>
                     {playout.stats?.accuracy != null && <small>Precisão dos seus lances: {playout.stats.accuracy}%</small>}
                   </div>
                 )}
@@ -1085,9 +1062,9 @@ export default function RepertoireTrainer({
             {pendingEval?.status === 'error' && <p className="message system">Avaliação do Stockfish indisponível.</p>}
             {pendingEval?.status === 'done' && (
               <p>
-                Stockfish (ponto de vista das brancas): {fmtEval(pendingEval.analysis.before_move_analysis.evaluation)} antes,{' '}
-                {fmtEval(pendingEval.analysis.after_move_analysis.evaluation)} depois do seu lance
-                {' '}({CLASSIFICATION_LABELS[pendingEval.analysis.move_classification] ?? pendingEval.analysis.move_classification},
+                Stockfish (ponto de vista das brancas): {evaluationLabel(t, pendingEval.analysis.before_move_analysis.evaluation)} antes,{' '}
+                {evaluationLabel(t, pendingEval.analysis.after_move_analysis.evaluation)} depois do seu lance
+                {' '}({classificationLabel(t, pendingEval.analysis.move_classification).toLocaleLowerCase()},
                 {' '}−{pendingEval.analysis.move_delta}% de chance de vitória).
               </p>
             )}

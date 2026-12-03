@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
 import type { Color } from '../api/types'
 
@@ -9,15 +10,12 @@ interface ColorSelectorProps {
 }
 
 export default function ColorSelector({ onSelectColor, onCancel, importing = false }: ColorSelectorProps) {
+  const { t } = useTranslation()
   return (
     <Modal
-      eyebrow={importing ? 'PARTIDA IMPORTADA' : 'NOVO JOGO'}
-      title={importing ? 'Com quais peças você jogou?' : 'Escolha sua cor'}
-      description={
-        importing
-          ? 'Selecione o seu lado na partida: apenas os seus lances serão analisados.'
-          : 'Selecione com qual cor você deseja jogar nesta partida.'
-      }
+      eyebrow={t(importing ? 'colorSelector.importedEyebrow' : 'colorSelector.newGameEyebrow')}
+      title={t(importing ? 'colorSelector.importedTitle' : 'colorSelector.newGameTitle')}
+      description={t(importing ? 'colorSelector.importedDescription' : 'colorSelector.newGameDescription')}
       onCancel={onCancel}
     >
       <div style={{
@@ -30,14 +28,14 @@ export default function ColorSelector({ onSelectColor, onCancel, importing = fal
           onClick={() => onSelectColor('white')}
           style={{ padding: '16px' }}
         >
-          {importing ? '♙ Brancas' : '♙ Jogar com Brancas'}
+          ♙ {t(importing ? 'common.white' : 'colorSelector.playWhite')}
         </button>
         <button
           className="primary-action full"
           onClick={() => onSelectColor('black')}
           style={{ padding: '16px' }}
         >
-          {importing ? '♟ Pretas' : '♟ Jogar com Pretas'}
+          ♟ {t(importing ? 'common.black' : 'colorSelector.playBlack')}
         </button>
       </div>
     </Modal>

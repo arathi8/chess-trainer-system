@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { UserProfile } from '../api/account'
+import { Trans, useTranslation } from 'react-i18next'
 import Avatar from './Avatar'
 
 const Plus = ({ size = 19 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -20,6 +21,7 @@ interface LandingPageProps {
 }
 
 export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLearnRepertoire, onLogin, onProfile }: LandingPageProps) {
+  const { t } = useTranslation()
   return (
     <main className="landing">
       <div className="ambient ambient-one" />
@@ -38,24 +40,24 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
             </button>
           ) : (
             <button className="outline-btn" onClick={onLogin}>
-              Entrar
+              {t('landing.login')}
             </button>
           )}
         </div>
       </header>
       <section className="hero">
         <div className="hero-copy">
-          <h1>Jogue melhor.<br /><em>Entenda</em> mais.</h1>
-          <p>Treine xadrez com feedback em tempo real. Cada lance é uma oportunidade de aprender.</p>
+          <h1><Trans i18nKey="landing.title" components={{ br: <br />, em: <em /> }} /></h1>
+          <p>{t('landing.subtitle')}</p>
           <div className="hero-actions">
             <button className="primary-action" onClick={onNewGame}>
-              <Plus /> Novo jogo <ArrowRight />
+              <Plus /> {t('landing.newGame')} <ArrowRight />
             </button>
             <button className="secondary-action" onClick={onLoadPGN}>
-              <Upload /> Carregar PGN
+              <Upload /> {t('landing.loadPgn')}
             </button>
             <button className="secondary-action" onClick={onLearnRepertoire}>
-              <Book /> Aprender repertório
+              <Book /> {t('landing.learnRepertoire')}
             </button>
           </div>
         </div>
@@ -77,8 +79,8 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
             />
           </div>
           <div className="board-caption">
-            <span><span className="live-dot" /> Análise ao vivo </span>
-            <span>com Stockfish e LLM</span>
+            <span><span className="live-dot" /> {t('landing.liveAnalysis')} </span>
+            <span>{t('landing.withEngines')}</span>
           </div>
         </div>
       </section>

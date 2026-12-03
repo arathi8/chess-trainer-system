@@ -23,3 +23,9 @@ export function evaluationLabel(t: TFunction, evaluation: string): string {
   const mate = /^Mate in (-?\d+) moves?$/.exec(evaluation)
   return mate ? t('evaluation.mate', { moves: Number(mate[1]) }) : evaluation.replace(/ pawns?$/, '')
 }
+
+// The name of an LLM provider: the backend's (a brand, e.g. "Gemini"), except the prompt-only one, which is
+// described in the interface's language.
+export function providerLabel(t: TFunction, id: string, label: string): string {
+  return id === 'prompt' ? t('llm.promptOnlyProvider') : label
+}

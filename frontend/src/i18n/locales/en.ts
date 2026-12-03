@@ -2,6 +2,104 @@ import type { Messages } from './pt'
 
 // The interface in English: the same keys as pt.ts, which the type enforces.
 export const en: Messages = {
+  common: {
+    cancel: 'Cancel',
+    close: 'Close',
+    save: 'Save',
+    loading: 'Loading...',
+    wait: 'Please wait...',
+    backHome: 'Back to start',
+    white: 'White',
+    black: 'Black'
+  },
+  landing: {
+    login: 'Log in',
+    title: 'Play better.<br/><em>Understand</em> more.',
+    subtitle: 'Train chess with real-time feedback. Every move is a chance to learn.',
+    newGame: 'New game',
+    loadPgn: 'Load PGN',
+    learnRepertoire: 'Learn a repertoire',
+    liveAnalysis: 'Live analysis',
+    withEngines: 'with Stockfish and an LLM'
+  },
+  pgnLoader: {
+    eyebrow: 'ANALYSE A GAME',
+    title: 'Load your PGN',
+    description: 'Paste your game below or upload a file to have your moves analysed.',
+    placeholder: '[Event "My game"]\n[White "You"]\n[Black "Opponent"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
+    submit: 'Load and analyse',
+    readError: 'Could not read the file.',
+    empty: 'Please enter a valid PGN.',
+    invalid: 'Invalid PGN. Check the format and try again.'
+  },
+  colorSelector: {
+    newGameEyebrow: 'NEW GAME',
+    newGameTitle: 'Choose your colour',
+    newGameDescription: 'Choose the colour you want to play in this game.',
+    importedEyebrow: 'IMPORTED GAME',
+    importedTitle: 'Which pieces did you play?',
+    importedDescription: 'Choose your side in the game: only your moves will be analysed.',
+    playWhite: 'Play White',
+    playBlack: 'Play Black'
+  },
+  boardControls: {
+    first: 'Start (↑ / Home)',
+    previous: 'Previous move (←)',
+    next: 'Next move (→)',
+    last: 'Last move (↓ / End)'
+  },
+  coachLinks: {
+    title: 'Show this position on the board'
+  },
+  llm: {
+    eyebrow: 'COACH',
+    title: 'Set up the LLM',
+    description: "Use your own key for the coach's feedback. A blank model or URL uses the provider's default.",
+    provider: 'Provider',
+    promptOnlyProvider: 'Prompt only (no LLM)',
+    apiKey: 'API key',
+    apiKeyPlaceholder: 'Your API key',
+    apiKeyNotNeeded: 'Not needed',
+    apiKeySaved: 'Key saved. Leave blank to keep it',
+    model: 'Model',
+    baseUrl: 'Base URL',
+    promptOnly: 'No LLM will be called: the coach will show the generated prompt for you to copy.',
+    remove: 'Remove settings',
+    profileInUse: 'The coach is using the settings saved in your profile. What you save here applies to this tab only and takes priority over them.',
+    tabOverridesProfile: 'These settings apply to this tab only and take priority over the ones saved in your profile. Remove them to go back to the profile ones.',
+    loadingProviders: 'Loading providers...',
+    providersFailed: 'Could not load the providers from the server.',
+    profileEyebrow: 'COACH',
+    profileTitle: 'LLM settings',
+    profileDescription: 'Kept on the server with the key encrypted. They apply to all your games while you are logged in. Settings made during a game, in "Set up the LLM", take priority while the tab is open.',
+    saved: 'Settings saved.',
+    removed: 'Settings removed.',
+    confirmRemove: 'Remove the saved LLM settings (API key included)?'
+  },
+  auth: {
+    eyebrow: 'ACCOUNT',
+    loginTitle: 'Log in',
+    registerTitle: 'Create account',
+    loginDescription: 'Log in with your email and password to open your profile.',
+    registerDescription: 'Create a profile to keep your game history and add friends.',
+    username: 'Player name',
+    usernameHint: '3 to 20 characters: letters, digits and _',
+    usernamePlaceholder: 'e.g. magnus_fan',
+    realName: 'Real name',
+    age: 'Age',
+    email: 'Email',
+    password: 'Password',
+    passwordPlaceholder: 'At least 8 characters',
+    login: 'Log in',
+    register: 'Create account',
+    haveAccount: 'I already have an account',
+    createAccount: 'Create an account'
+  },
+  image: {
+    notAnImage: 'Choose an image file.',
+    unreadable: 'Could not read this image.',
+    unprocessable: 'Could not process the image.'
+  },
   language: {
     label: 'Language',
     pt: 'Português',

@@ -1,6 +1,104 @@
 // The interface in Portuguese. This file defines the keys: en.ts must have the same ones (it is typed by
 // `Messages`), and t() only accepts keys that exist here (see ../i18next.d.ts).
 export const pt = {
+  common: {
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    save: 'Salvar',
+    loading: 'Carregando...',
+    wait: 'Aguarde...',
+    backHome: 'Voltar ao início',
+    white: 'Brancas',
+    black: 'Pretas'
+  },
+  landing: {
+    login: 'Entrar',
+    title: 'Jogue melhor.<br/><em>Entenda</em> mais.',
+    subtitle: 'Treine xadrez com feedback em tempo real. Cada lance é uma oportunidade de aprender.',
+    newGame: 'Novo jogo',
+    loadPgn: 'Carregar PGN',
+    learnRepertoire: 'Aprender repertório',
+    liveAnalysis: 'Análise ao vivo',
+    withEngines: 'com Stockfish e LLM'
+  },
+  pgnLoader: {
+    eyebrow: 'ANALISAR PARTIDA',
+    title: 'Carregue seu PGN',
+    description: 'Cole a notação da sua partida abaixo ou faça upload de um arquivo para analisar seus lances.',
+    placeholder: '[Event "Minha partida"]\n[White "Você"]\n[Black "Oponente"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
+    submit: 'Carregar e analisar',
+    readError: 'Erro ao ler o arquivo.',
+    empty: 'Por favor, insira um PGN válido.',
+    invalid: 'PGN inválido. Verifique o formato e tente novamente.'
+  },
+  colorSelector: {
+    newGameEyebrow: 'NOVO JOGO',
+    newGameTitle: 'Escolha sua cor',
+    newGameDescription: 'Selecione com qual cor você deseja jogar nesta partida.',
+    importedEyebrow: 'PARTIDA IMPORTADA',
+    importedTitle: 'Com quais peças você jogou?',
+    importedDescription: 'Selecione o seu lado na partida: apenas os seus lances serão analisados.',
+    playWhite: 'Jogar com Brancas',
+    playBlack: 'Jogar com Pretas'
+  },
+  boardControls: {
+    first: 'Início (↑ / Home)',
+    previous: 'Lance anterior (←)',
+    next: 'Próximo lance (→)',
+    last: 'Último lance (↓ / End)'
+  },
+  coachLinks: {
+    title: 'Ver esta posição no tabuleiro'
+  },
+  llm: {
+    eyebrow: 'TREINADOR',
+    title: 'Configurar LLM',
+    description: 'Use sua própria chave para gerar o feedback do treinador. Modelo e URL em branco usam o padrão do provedor.',
+    provider: 'Provedor',
+    promptOnlyProvider: 'Somente prompt (sem LLM)',
+    apiKey: 'Chave de API',
+    apiKeyPlaceholder: 'Sua chave de API',
+    apiKeyNotNeeded: 'Não necessária',
+    apiKeySaved: 'Chave salva. Deixe em branco para manter',
+    model: 'Modelo',
+    baseUrl: 'URL base',
+    promptOnly: 'Nenhuma LLM será chamada: o treinador exibirá o prompt gerado para você copiar.',
+    remove: 'Remover configuração',
+    profileInUse: 'O treinador está usando a configuração salva no seu perfil. O que você salvar aqui vale só nesta aba e tem prioridade sobre ela.',
+    tabOverridesProfile: 'Esta configuração vale só nesta aba e tem prioridade sobre a salva no seu perfil. Remova-a para voltar a usar a do perfil.',
+    loadingProviders: 'Carregando provedores...',
+    providersFailed: 'Não foi possível carregar os provedores do servidor.',
+    profileEyebrow: 'TREINADOR',
+    profileTitle: 'Configuração da LLM',
+    profileDescription: 'Guardada no servidor com a chave criptografada. Vale para todas as suas partidas quando você está logado. A configuração feita na partida, em "Configurar LLM", tem prioridade enquanto a aba estiver aberta.',
+    saved: 'Configuração salva.',
+    removed: 'Configuração removida.',
+    confirmRemove: 'Remover a configuração de LLM salva (inclusive a chave de API)?'
+  },
+  auth: {
+    eyebrow: 'CONTA',
+    loginTitle: 'Entrar',
+    registerTitle: 'Criar conta',
+    loginDescription: 'Entre com seu email e senha para acessar seu perfil.',
+    registerDescription: 'Crie um perfil para guardar seu histórico de partidas e adicionar amigos.',
+    username: 'Nome de jogador',
+    usernameHint: 'De 3 a 20 caracteres: letras, números e _',
+    usernamePlaceholder: 'ex.: magnus_fan',
+    realName: 'Nome real',
+    age: 'Idade',
+    email: 'Email',
+    password: 'Senha',
+    passwordPlaceholder: 'Mínimo de 8 caracteres',
+    login: 'Entrar',
+    register: 'Criar conta',
+    haveAccount: 'Já tenho conta',
+    createAccount: 'Criar uma conta'
+  },
+  image: {
+    notAnImage: 'Escolha um arquivo de imagem.',
+    unreadable: 'Não foi possível ler esta imagem.',
+    unprocessable: 'Não foi possível processar a imagem.'
+  },
   language: {
     label: 'Idioma',
     pt: 'Português',

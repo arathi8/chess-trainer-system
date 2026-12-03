@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 const ArrowLeft = ({ size = 17 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -16,7 +17,8 @@ interface ModalProps {
 }
 
 export default function Modal({ eyebrow, title, description, onCancel, children }: ModalProps) {
-  // Escape cancels, as the "Cancelar" link does.
+  const { t } = useTranslation()
+  // Escape cancels, as the cancel link does.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel()
@@ -68,7 +70,7 @@ export default function Modal({ eyebrow, title, description, onCancel, children 
           onClick={onCancel}
           style={{ marginTop: '24px' }}
         >
-          <ArrowLeft size={15} /> Cancelar
+          <ArrowLeft size={15} /> {t('common.cancel')}
         </button>
       </div>
     </div>

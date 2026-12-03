@@ -1,4 +1,5 @@
 import ReactMarkdown from 'react-markdown'
+import { useTranslation } from 'react-i18next'
 import type { Components } from 'react-markdown'
 import type { MouseEvent } from 'react'
 import { splitPgn } from '../pgnLinks'
@@ -61,6 +62,7 @@ interface CoachMarkdownProps {
 
 // The coach's Markdown, with the moves it cites in PGN notation as links to their positions.
 export default function CoachMarkdown({ text, playable, onPlayMove }: CoachMarkdownProps) {
+  const { t } = useTranslation()
   const components: Components = {
     span: ({ node, children, ...props }) => {
       const line = node?.properties?.dataPgnLine
@@ -78,7 +80,7 @@ export default function CoachMarkdown({ text, playable, onPlayMove }: CoachMarkd
         <button
           type="button"
           className="pgn-move"
-          title="Ver esta posição no tabuleiro"
+          title={t('coachLinks.title')}
           onMouseDown={keepFocusOff}
           onClick={() => onPlayMove(move)}
         >

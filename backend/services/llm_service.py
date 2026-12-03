@@ -29,7 +29,8 @@ PROVIDER_DEFAULTS = {
 }
 
 PROMPT_ONLY_PROVIDER = "prompt"
-PROMPT_ONLY_LABEL = "Somente prompt (sem LLM)"
+# The interface shows its own translation of this provider (frontend i18n: llm.promptOnlyProvider).
+PROMPT_ONLY_LABEL = "Prompt only (no LLM)"
 
 
 class LLMError(Exception):

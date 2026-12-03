@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Chess } from 'chess.js'
+import { useTranslation } from 'react-i18next'
 
 const ArrowRight = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -35,9 +36,12 @@ interface LoadPGNPageProps {
   onBack: () => void
 }
 
+type LoadError = 'readError' | 'empty' | 'invalid'
+
 export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
+  const { t } = useTranslation()
   const [pgnText, setPgnText] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<LoadError | null>(null)
   
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -47,17 +51,17 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
     reader.onload = (event) => {
       const content = event.target?.result as string
       setPgnText(content)
-      setError('')
+      setError(null)
     }
     reader.onerror = () => {
-      setError('Erro ao ler o arquivo')
+      setError('readError')
     }
     reader.readAsText(file)
   }
   
   const handleLoadPgn = () => {
     if (!pgnText.trim()) {
-      setError('Por favor, insira um PGN válido.')
+      setError('empty')
       return
     }
     
@@ -65,10 +69,10 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
       const testGame = new Chess()
       testGame.loadPgn(pgnText)
       
-      setError('')
+      setError(null)
       onPGNLoaded(pgnText)
     } catch (err) {
-      setError('PGN inválido. Verifique o formato e tente novamente.')
+      setError('invalid')
       console.error('PGN parse error:', err)
     }
   }
@@ -80,7 +84,7 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           <span className="brand-mark">♞</span>
           <span>chess<span className="gold">trainer</span></span>
         </button>
-        <button className="icon-btn" onClick={onBack} aria-label="Fechar">
+        <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
           <X />
         </button>
       </header>
@@ -88,11 +92,10 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
         <div className="upload-icon">
           <FileUp />
         </div>
-        <span className="eyebrow small">ANALISAR PARTIDA</span>
-        <h1>Carregue seu PGN</h1>
-        <p>Cole a notação da sua partida abaixo ou faça upload de um arquivo para analisar seus lances.</p>
-        
-        {/* Upload de arquivo */}
+        <span className="eyebrow small">{t('pgnLoader.eyebrow')}</span>
+        <h1>{t('pgnLoader.title')}</h1>
+        <p>{t('pgnLoader.description')}</p>
+
         <div style={{ marginBottom: '12px' }}>
           <input
             type="file"
@@ -115,9 +118,9 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           value={pgnText} 
           onChange={e => {
             setPgnText(e.target.value)
-            setError('')
+            setError(null)
           }}
-          placeholder={'[Event "Minha partida"]\n[White "Você"]\n[Black "Oponente"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5'}
+          placeholder={t('pgnLoader.placeholder')}
         />
         
         {error && (
@@ -130,7 +133,7 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
             fontSize: '12px',
             border: '1px solid #5a2a2a'
           }}>
-            ⚠️ {error}
+            ⚠️ {t(`pgnLoader.${error}`)}
           </div>
         )}
         
@@ -139,10 +142,10 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           onClick={handleLoadPgn}
           style={{ marginTop: '12px' }}
         >
-          <ArrowRight /> Carregar e analisar
+          <ArrowRight /> {t('pgnLoader.submit')}
         </button>
         <button className="back-link" onClick={onBack}>
-          <ArrowLeft size={15} /> Voltar ao início
+          <ArrowLeft size={15} /> {t('common.backHome')}
         </button>
       </section>
     </main>

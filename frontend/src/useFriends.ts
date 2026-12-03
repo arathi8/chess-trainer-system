@@ -7,8 +7,8 @@ import {
   removeFriend,
   reportPresence,
   sendFriendRequest
-} from './auth'
-import type { Friend, FriendRequests } from './auth'
+} from './api/account'
+import type { Friend, FriendRequests } from './api/account'
 
 // How often the app tells the server it is open, and how often it asks for its friends' status.
 // The server counts a user as online for 90 seconds after the last heartbeat.

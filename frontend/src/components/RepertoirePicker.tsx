@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
-import { fetchRepertoireCatalog } from '../repertoire/api'
-import type { Color, RepertoireFamily, RepertoireOpening } from '../repertoire/api'
+import { fetchRepertoireCatalog } from '../api/repertoire'
+import type { RepertoireFamily, RepertoireOpening } from '../api/repertoire'
+import type { Color } from '../api/types'
 
 const X = ({ size = 19 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

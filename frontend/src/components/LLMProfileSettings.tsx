@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { deleteLLMSettings, fetchLLMSettings, saveLLMSettings } from '../auth'
-import type { LLMSettings } from '../auth'
-import { fetchLLMProviders } from '../llmConfig'
-import type { LLMProviderCatalog } from '../llmConfig'
+import { deleteLLMSettings, fetchLLMSettings, saveLLMSettings } from '../api/account'
+import type { LLMSettings } from '../api/account'
+import { fetchLLMProviders } from '../api/coach'
+import type { LLMProviderCatalog } from '../api/coach'
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')
 

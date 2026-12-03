@@ -1,7 +1,8 @@
 import Modal from './Modal'
+import type { Color } from '../api/types'
 
 interface ColorSelectorProps {
-  onSelectColor: (color: 'white' | 'black') => void
+  onSelectColor: (color: Color) => void
   onCancel: () => void
   // Choosing the side the user played in an imported PGN, rather than a new game
   importing?: boolean

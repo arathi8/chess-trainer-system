@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Modal from './Modal'
-import { fetchLLMProviders } from '../llmConfig'
-import type { LLMConfig, LLMProviderCatalog } from '../llmConfig'
+import { fetchLLMProviders } from '../api/coach'
+import type { LLMProviderCatalog } from '../api/coach'
+import type { LLMConfig } from '../llmConfig'
 
 const emptyConfig = (provider: string): LLMConfig => ({
   provider,

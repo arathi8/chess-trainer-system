@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Friend } from '../auth'
+import type { Friend } from '../api/account'
 import type { FriendsState } from '../useFriends'
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')

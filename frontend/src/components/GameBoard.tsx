@@ -13,17 +13,21 @@ import CoachMarkdown from './CoachMarkdown'
 import { useFitSquare } from '../useFitSquare'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
-import type { CoachReport, GameStats } from './GameReport'
-import { API_BASE_URL } from '../api'
-import { authHeaders } from '../auth'
+import type { CoachReport } from './GameReport'
+import { fetchCoachMove, fetchCoachReport } from '../api/coach'
+import type { ReportContext } from '../api/coach'
+import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
+import { fetchGameStats } from '../api/report'
+import type { GameStats } from '../api/report'
+import { ApiError } from '../api/client'
+import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import { cloneGame } from '../chess/utils'
 import type { LLMConfig } from '../llmConfig'
 import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
-import type { MoveAnalysis, MoveNode, MoveTree, Navigation } from '../moveTree'
+import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 
-type PlayerColor = 'white' | 'black'
 // training: play Stockfish with feedback hidden until the end; review: analyse an imported PGN
 export type GameMode = 'training' | 'review'
 
@@ -34,7 +38,7 @@ const COACH_FADE_OUT_MS = 150
 
 interface GameBoardProps {
   initialGame?: Chess
-  userColor: PlayerColor
+  userColor: Color
   mode?: GameMode
   llmConfig: LLMConfig | null
   onLLMConfigChange: (config: LLMConfig | null) => void
@@ -48,28 +52,9 @@ type AnalysedNode = MoveNode & { analysis: MoveAnalysis }
 
 const isAnalysed = (node: MoveNode): node is AnalysedNode => Boolean(node.analysis)
 
-// The engine analysis of a move, in the shape /api/coach/move and /api/report/stats expect.
-function toAnalysisPayload(node: AnalysedNode) {
-  return {
-    move_classification: node.analysis.classification,
-    move_delta: node.analysis.delta,
-    before_move_analysis: node.analysis.before,
-    after_move_analysis: node.analysis.after
-  }
-}
+// The backend's message for a failed request; `fallback` when the failure is not the backend's answer.
+const failureText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback)
 
-// One analysed user move, in the shape /api/report/stats expects.
-type ReportMove = { ply: number; san: string } & ReturnType<typeof toAnalysisPayload>
-
-// What /api/coach/report needs besides the BYOK settings; kept to retry the coach's report.
-interface ReportContext {
-  stats: GameStats
-  result: string
-  termination: string
-  pgn: string
-  lenient_plies: number[]
-  imported: boolean
-}
 
 const MIN_MOVES_FOR_REPORT = 3
 
@@ -78,7 +63,7 @@ const LAST_MOVE_STYLE = { backgroundColor: 'rgba(155, 199, 0, 0.41)' }
 
 // A player's pawn. On the dark background the solid glyph (♟) reads as the light, white piece and
 // the hollow one (♙) as the black piece, the reverse of their Unicode names.
-const PlayerPiece = ({ color }: { color: PlayerColor }) => (
+const PlayerPiece = ({ color }: { color: Color }) => (
   <span className="player-piece" aria-hidden="true">{color === 'white' ? '♟' : '♙'}</span>
 )
 
@@ -98,7 +83,7 @@ function pickedStyles(fen: string, square: Square) {
   return styles
 }
 
-function describeResult(game: Chess, termination: string, userColor: PlayerColor): { result: string; label: string } {
+function describeResult(game: Chess, termination: string, userColor: Color): { result: string; label: string } {
   if (termination === 'resignation') {
     return { result: userColor === 'white' ? '0-1' : '1-0', label: 'Você abandonou a partida' }
   }
@@ -234,22 +219,8 @@ export default function GameBoard({
     const node = treeRef.current.nodes[nodeId]
 
     try {
-      const response = await fetch(`${API_BASE_URL}/engine/analysis`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fen: node.fenBefore, move: node.uci })
-      })
-
-      if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
-
-      const data = await response.json()
-
-      updateTree(current => setAnalysis(current, nodeId, {
-        classification: data.move_classification,
-        delta: data.move_delta,
-        before: data.before_move_analysis,
-        after: data.after_move_analysis
-      }))
+      const analysis = await fetchMoveAnalysis(node.fenBefore, node.uci)
+      updateTree(current => setAnalysis(current, nodeId, analysis))
     } catch (err) {
       console.error('Classification error:', err)
     }
@@ -266,15 +237,7 @@ export default function GameBoard({
     setIsEngineThinking(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/engine/move`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fen: currentFen, training: true })
-      })
-
-      if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
-
-      const data = await response.json()
+      const data = await fetchEngineMove(currentFen)
 
       // The player resigned while the engine was thinking.
       if (finishedRef.current) return
@@ -311,7 +274,7 @@ export default function GameBoard({
 
     if (currentGame.isGameOver()) return
 
-    const currentTurn: PlayerColor =
+    const currentTurn: Color =
       currentGame.turn() === 'w' ? 'white' : 'black'
 
     // If it is not the player's turn, the engine must make the first move.
@@ -358,7 +321,7 @@ export default function GameBoard({
     // During the game, moves are played from the current position only, not while looking at an earlier one.
     if (cursorId !== lineEnd(tree, ROOT)) return false
 
-    const currentTurn: PlayerColor = game.turn() === 'w' ? 'white' : 'black'
+    const currentTurn: Color = game.turn() === 'w' ? 'white' : 'black'
 
     if (currentTurn !== userColor || isEngineThinking || game.isGameOver()) {
       return false
@@ -398,51 +361,26 @@ export default function GameBoard({
 
     setExplainingId(node.id)
     try {
-      const response = await fetch(`${API_BASE_URL}/coach/move`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({
-          move_analysis: toAnalysisPayload(node),
-          mover: isUserPly(node.ply) ? 'user' : 'opponent',
-          ...llmConfig
-        })
-      })
-      const data = await response.json().catch(() => null)
-
-      if (!response.ok) {
-        explain(data?.detail ?? `Não foi possível obter a análise: erro HTTP ${response.status}`)
-        return
-      }
-      explain(data?.text || 'Avaliação semântica indisponível.')
+      const text = await fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llmConfig)
+      explain(text || 'Avaliação semântica indisponível.')
     } catch (err) {
       console.error('Move evaluation error:', err)
-      explain('Não foi possível obter a análise no momento.')
+      explain(failureText(err, 'Não foi possível obter a análise no momento.'))
     } finally {
       setExplainingId(null)
     }
   }
 
   // Deterministic part of the report: fast, shown as soon as the game's analyses are in.
-  const requestGameStats = async (finalGame: Chess, moves: ReportMove[]): Promise<GameStats | null> => {
+  const requestGameStats = async (finalGame: Chess, moves: AnalysedMove[]): Promise<GameStats | null> => {
     const userColorCode = userColor === 'white' ? 'w' : 'b'
     const totalUserMoves = finalGame.history({ verbose: true }).filter(m => m.color === userColorCode).length
 
     try {
-      const response = await fetch(`${API_BASE_URL}/report/stats`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_color: userColor, pgn: finalGame.pgn(), moves, total_user_moves: totalUserMoves })
-      })
-      const data = await response.json().catch(() => null)
-
-      if (!response.ok) {
-        setReportMessage(data?.detail ?? `Não foi possível calcular as estatísticas: erro HTTP ${response.status}`)
-        return null
-      }
-      return data.stats
+      return await fetchGameStats({ user_color: userColor, pgn: finalGame.pgn(), moves, total_user_moves: totalUserMoves })
     } catch (err) {
       console.error('Game stats error:', err)
-      setReportMessage('Não foi possível calcular as estatísticas no momento.')
+      setReportMessage(failureText(err, 'Não foi possível calcular as estatísticas no momento.'))
       return null
     }
   }
@@ -454,30 +392,18 @@ export default function GameBoard({
 
     setCoachReport({ text: null, error: null, loading: true })
     try {
-      const response = await fetch(`${API_BASE_URL}/coach/report`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ ...context, ...llmConfig })
-      })
-      const data = await response.json().catch(() => null)
-
-      if (!response.ok) {
-        const error = data?.detail ?? `Não foi possível gerar o relatório: erro HTTP ${response.status}`
-        setCoachReport({ text: null, error, loading: false })
-        return
-      }
-      setCoachReport({ text: data.text, error: null, loading: false })
+      setCoachReport({ text: await fetchCoachReport(context, llmConfig), error: null, loading: false })
     } catch (err) {
       console.error('Game report error:', err)
-      setCoachReport({ text: null, error: 'Não foi possível gerar o relatório no momento.', loading: false })
+      setCoachReport({ text: null, error: failureText(err, 'Não foi possível gerar o relatório no momento.'), loading: false })
     }
   }
 
   const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean) => {
-    const moves: ReportMove[] = gameMoves()
+    const moves: AnalysedMove[] = gameMoves()
       .filter(node => isUserPly(node.ply))
       .filter(isAnalysed)
-      .map(node => ({ ply: node.ply, san: node.san, ...toAnalysisPayload(node) }))
+      .map(node => ({ ply: node.ply, san: node.san, ...node.analysis }))
 
     if (moves.length < MIN_MOVES_FOR_REPORT) {
       setStatsLoading(false)

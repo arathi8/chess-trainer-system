@@ -7,17 +7,14 @@ import type { Arrow } from 'react-chessboard'
 import CoachMarkdown from './CoachMarkdown'
 import Modal from './Modal'
 import LLMSettings from './LLMSettings'
-import type { GameStats } from './GameReport'
 import type { LLMConfig } from '../llmConfig'
-import {
-  fetchEngineMove,
-  fetchGameStats,
-  fetchMoveAnalysis,
-  fetchOpeningIntro,
-  fetchRepertoireTree,
-  fetchTheoryExplanation
-} from '../repertoire/api'
-import type { AnalysedMove, MoveAnalysis, RepertoireNode, RepertoireTree } from '../repertoire/api'
+import { fetchCoachOpeningIntro, fetchCoachTheoryMove } from '../api/coach'
+import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
+import { fetchGameStats } from '../api/report'
+import type { GameStats } from '../api/report'
+import { fetchRepertoireTree } from '../api/repertoire'
+import type { RepertoireNode, RepertoireTree } from '../api/repertoire'
+import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import {
   classifyUserMove,
   groupLines,
@@ -115,7 +112,7 @@ const ucisOf = (path: RepertoireNode[]) => path.slice(1).map(node => node.uci as
 
 const fmtEval = (evaluation: string) => evaluation.replace(' pawns', '').replace('Mate in', 'Mate em').replace(' moves', '')
 
-function describeResult(game: Chess, color: 'white' | 'black', stopped: boolean): string {
+function describeResult(game: Chess, color: Color, stopped: boolean): string {
   if (game.isCheckmate()) {
     const loserIsWhite = game.turn() === 'w'
     return loserIsWhite === (color === 'white') ? 'Xeque-mate: você perdeu' : 'Xeque-mate: você venceu!'
@@ -212,7 +209,7 @@ export default function RepertoireTrainer({
   // configured, or right after one is configured in the settings dialog.
   const requestIntro = (config: LLMConfig | null = llmConfig) => {
     setIntro({ status: 'loading' })
-    fetchOpeningIntro(opening.name, color, referenceFen, config)
+    fetchCoachOpeningIntro(opening.name, color, referenceFen, config)
       .then(text => setIntro({ status: 'done', text }))
       .catch(err => setIntro({ status: 'error', message: err instanceof Error ? err.message : String(err) }))
   }
@@ -251,7 +248,7 @@ export default function RepertoireTrainer({
     if (!selectedUcis || !selectedKey) return
     const keyAsked = selectedKey
     setExplanations(prev => ({ ...prev, [keyAsked]: { status: 'loading' } }))
-    fetchTheoryExplanation(opening.name, color, selectedUcis, llmConfig)
+    fetchCoachTheoryMove(opening.name, color, selectedUcis, llmConfig)
       .then(text => setExplanations(prev => ({ ...prev, [keyAsked]: { status: 'done', text } })))
       .catch(err => setExplanations(prev => ({
         ...prev,

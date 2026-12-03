@@ -1,5 +1,6 @@
 // Pure drill logic over the repertoire theory tree: no React, no I/O.
-import type { Color, RepertoireNode } from './api'
+import type { RepertoireNode } from '../api/repertoire'
+import type { Color } from '../api/types'
 
 // Identifies a node by the UCI moves leading to it from the root ('' for the root).
 export const pathKey = (ucis: string[]): string => ucis.join(' ')

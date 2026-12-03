@@ -13,16 +13,16 @@ import type { RepertoireSelection } from './components/RepertoirePicker'
 import RepertoireTrainer from './components/RepertoireTrainer'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
-import { fetchPhoto, logout, restoreSession, saveGame } from './auth'
-import type { UserProfile } from './auth'
+import { fetchPhoto, logout, restoreSession, saveGame } from './api/account'
+import type { UserProfile } from './api/account'
+import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
-type PlayerColor = 'white' | 'black'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
-  const [userColor, setUserColor] = useState<PlayerColor>('white')
+  const [userColor, setUserColor] = useState<Color>('white')
   const [game, setGame] = useState<Chess>(new Chess())
   const [pendingPgn, setPendingPgn] = useState<string | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
@@ -110,7 +110,7 @@ function App() {
     setScreen('color-selection')
   }
 
-  const handleColorSelected = (color: PlayerColor) => {
+  const handleColorSelected = (color: Color) => {
     setUserColor(color)
     
     if (pendingPgn) {

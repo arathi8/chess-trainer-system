@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import Modal from './Modal'
-import { login, register } from '../auth'
-import type { UserProfile } from '../auth'
+import { login, register } from '../api/account'
+import type { UserProfile } from '../api/account'
 
 type AuthMode = 'login' | 'register'
 

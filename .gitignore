@@ -229,7 +229,5 @@ stockfish/
 input/fen/*
 input/move/*
 output/*
-# Local user database (SQLite)
-backend/data/*.db
-backend/data/*.db-*
-backend/data/encryption.key
+# This machine's data: the SQLite database and the encryption key (the project's files are in backend/resources/)
+backend/data/

@@ -1,4 +1,4 @@
-"""Opening identification from the Lichess chess-openings dataset (CC0, backend/data/openings.tsv)."""
+"""Opening identification from the Lichess chess-openings dataset (CC0, backend/resources/openings.tsv)."""
 
 import csv
 import io

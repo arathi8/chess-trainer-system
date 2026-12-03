@@ -27,6 +27,10 @@ VARIETY_WIN_MARGIN = 1.5
 # engine.play at depth 20 (~2s); 5 candidates took 8-10s.
 TRAINING_MULTIPV = 3
 
+# Where a Stockfish binary bundled with the project goes: backend/stockfish/ (git-ignored).
+STOCKFISH_DIR = Path(__file__).resolve().parent.parent / "stockfish"
+
+
 def find_stockfish() -> str:
     """Find the Stockfish executable bundled with the project or on PATH."""
     configured_path = os.environ.get("STOCKFISH_PATH")
@@ -36,11 +40,10 @@ def find_stockfish() -> str:
             return str(engine_path)
         raise FileNotFoundError(f"STOCKFISH_PATH does not point to a file: {engine_path}")
 
-    project_dir = Path(__file__).resolve().parent
     bundled_candidates = (
-        project_dir / "stockfish" / "stockfish-windows-x86-64-avx2.exe",
-        project_dir / "stockfish" / "stockfish",
-        project_dir / "stockfish.exe",
+        STOCKFISH_DIR / "stockfish-windows-x86-64-avx2.exe",
+        STOCKFISH_DIR / "stockfish",
+        STOCKFISH_DIR / "stockfish.exe",
         Path("/usr/games/stockfish"),
     )
     for engine_path in bundled_candidates:

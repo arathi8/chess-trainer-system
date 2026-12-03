@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Friend } from '../api/account'
 import type { FriendsState } from '../useFriends'
 import { errorText } from '../api/client'
+import { useTranslation } from 'react-i18next'
 
 
 const UsersIcon = () => (
@@ -27,9 +28,10 @@ interface FriendsBarProps {
   state: FriendsState
 }
 
-// A bar docked at the bottom-left corner of every screen while someone is logged in. It sits there
-// because the game screen keeps the engine chat's input at the bottom right.
+// A bar docked at the bottom-left corner of every screen while someone is logged in (the language
+// switcher takes the bottom-right one).
 export default function FriendsBar({ state }: FriendsBarProps) {
+  const { t } = useTranslation()
   const { friends, requests, error, sendRequest, acceptRequest, deleteRequest } = state
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -50,7 +52,7 @@ export default function FriendsBar({ state }: FriendsBarProps) {
     try {
       await sendRequest(target)
       setName('')
-      setMessage({ ok: true, text: `Solicitação enviada para ${target}.` })
+      setMessage({ ok: true, text: t('friends.sentTo', { username: target }) })
     } catch (err) {
       setMessage({ ok: false, text: errorText(err) })
     } finally {
@@ -71,15 +73,15 @@ export default function FriendsBar({ state }: FriendsBarProps) {
   }
 
   return (
-    <aside className="friends-bar" aria-label="Amigos">
+    <aside className="friends-bar" aria-label={t('friends.title')}>
       {open ? (
         <div className="friends-panel" id="friends-panel">
           <header className="friends-head">
             <span>
-              <b>Amigos</b>
-              <small>{friends === null ? 'Carregando...' : `${onlineCount} online de ${sorted.length}`}</small>
+              <b>{t('friends.title')}</b>
+              <small>{friends === null ? t('common.loading') : t('friends.onlineCount', { online: onlineCount, total: sorted.length })}</small>
             </span>
-            <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Fechar lista de amigos">
+            <button className="icon-btn" onClick={() => setOpen(false)} aria-label={t('friends.close')}>
               <CloseIcon />
             </button>
           </header>
@@ -87,7 +89,7 @@ export default function FriendsBar({ state }: FriendsBarProps) {
           <div className="friends-body">
             {received.length > 0 && (
               <section>
-                <h3>Solicitações recebidas</h3>
+                <h3>{t('friends.received')}</h3>
                 <ul className="friends-list">
                   {received.map(request => (
                     <li key={request.id}>
@@ -98,14 +100,14 @@ export default function FriendsBar({ state }: FriendsBarProps) {
                         disabled={busyId === request.id}
                         onClick={() => handleRequestAction(request.id, acceptRequest)}
                       >
-                        Aceitar
+                        {t('friends.accept')}
                       </button>
                       <button
                         className="outline-btn"
                         disabled={busyId === request.id}
                         onClick={() => handleRequestAction(request.id, deleteRequest)}
                       >
-                        Recusar
+                        {t('friends.decline')}
                       </button>
                     </li>
                   ))}
@@ -114,11 +116,11 @@ export default function FriendsBar({ state }: FriendsBarProps) {
             )}
 
             <section>
-              <h3>Seus amigos</h3>
+              <h3>{t('friends.yours')}</h3>
               {friends === null ? (
-                <p className="friends-empty">{error ?? 'Carregando...'}</p>
+                <p className="friends-empty">{error ?? t('common.loading')}</p>
               ) : sorted.length === 0 ? (
-                <p className="friends-empty">Você ainda não tem amigos. Envie uma solicitação abaixo.</p>
+                <p className="friends-empty">{t('friends.none')}</p>
               ) : (
                 <ul className="friends-list">
                   {sorted.map(friend => (
@@ -128,12 +130,12 @@ export default function FriendsBar({ state }: FriendsBarProps) {
                         <span
                           className={`status-dot ${friend.online ? 'online' : 'offline'}`}
                           role="img"
-                          aria-label={friend.online ? 'Online' : 'Offline'}
+                          aria-label={t(friend.online ? 'friends.online' : 'friends.offline')}
                         />
                       </span>
                       <span className="friend-name">{friend.username}</span>
                       <span className={`friend-status ${friend.online ? 'online' : 'offline'}`}>
-                        {friend.online ? 'Online' : 'Offline'}
+                        {t(friend.online ? 'friends.online' : 'friends.offline')}
                       </span>
                     </li>
                   ))}
@@ -143,21 +145,21 @@ export default function FriendsBar({ state }: FriendsBarProps) {
 
             {sent.length > 0 && (
               <section>
-                <h3>Solicitações enviadas</h3>
+                <h3>{t('friends.sent')}</h3>
                 <ul className="friends-list">
                   {sent.map(request => (
                     <li key={request.id}>
                       <span className="avatar">{request.user.username.slice(0, 2).toUpperCase()}</span>
                       <span className="friend-name">
                         {request.user.username}
-                        <small>Aguardando resposta</small>
+                        <small>{t('friends.waiting')}</small>
                       </span>
                       <button
                         className="outline-btn"
                         disabled={busyId === request.id}
                         onClick={() => handleRequestAction(request.id, deleteRequest)}
                       >
-                        Cancelar
+                        {t('common.cancel')}
                       </button>
                     </li>
                   ))}
@@ -171,13 +173,13 @@ export default function FriendsBar({ state }: FriendsBarProps) {
               <input
                 required
                 maxLength={32}
-                placeholder="Nome de jogador"
-                aria-label="Nome de jogador para enviar a solicitação"
+                placeholder={t('friends.usernamePlaceholder')}
+                aria-label={t('friends.usernameLabel')}
                 value={name}
                 onChange={e => setName(e.target.value)}
               />
               <button type="submit" className="primary-action" disabled={sending}>
-                Adicionar
+                {t('friends.add')}
               </button>
             </div>
             {message && (
@@ -195,12 +197,12 @@ export default function FriendsBar({ state }: FriendsBarProps) {
           aria-controls="friends-panel"
         >
           <UsersIcon />
-          <span>Amigos</span>
+          <span>{t('friends.title')}</span>
           <span className="friends-online-count">
             <span className="status-dot online inline" /> {onlineCount}
           </span>
           {received.length > 0 && (
-            <span className="friends-badge" aria-label={`${received.length} solicitações pendentes`}>
+            <span className="friends-badge" aria-label={t('friends.pending', { count: received.length })}>
               {received.length}
             </span>
           )}

@@ -7,6 +7,7 @@ import { resizeToAvatar } from '../imageUtils'
 import Avatar from './Avatar'
 import LLMProfileSettings from './LLMProfileSettings'
 import { errorText } from '../api/client'
+import { useTranslation } from 'react-i18next'
 
 const ArrowLeft = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -15,8 +16,9 @@ const ArrowLeft = ({ size = 15 }: { size?: number }) => (
 )
 
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+// In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
+const formatDate = (iso: string, language: string) =>
+  new Date(iso).toLocaleDateString(language === 'pt' ? 'pt-BR' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 const gameTitle = (game: SavedGame) => `${game.white ?? '?'} vs ${game.black ?? '?'}`
 
@@ -46,6 +48,9 @@ export default function ProfilePage({
   onLogout,
   onBack
 }: ProfilePageProps) {
+  const { t, i18n } = useTranslation()
+  const date = (iso: string) => formatDate(iso, i18n.resolvedLanguage ?? 'pt')
+
   // --- Profile ---
   const [username, setUsername] = useState(user.username)
   const [realName, setRealName] = useState(user.real_name)
@@ -86,7 +91,7 @@ export default function ProfilePage({
         age: Number(age)
       })
       onUserChange(updated)
-      setProfileMessage({ ok: true, text: 'Perfil atualizado.' })
+      setProfileMessage({ ok: true, text: t('profile.updated') })
     } catch (err) {
       setProfileMessage({ ok: false, text: errorText(err) })
     } finally {
@@ -133,7 +138,7 @@ export default function ProfilePage({
     try {
       await sendRequest(target)
       setFriendName('')
-      setFriendNotice(`Solicitação enviada para ${target}. A amizade começa quando ela for aceita.`)
+      setFriendNotice(t('profile.requestSent', { username: target }))
     } catch (err) {
       setFriendError(errorText(err))
     }
@@ -150,12 +155,12 @@ export default function ProfilePage({
   }
 
   const handleRemoveFriend = (friend: Friend) => {
-    if (!window.confirm(`Remover ${friend.username} dos seus amigos?`)) return
+    if (!window.confirm(t('profile.confirmRemoveFriend', { username: friend.username }))) return
     return handleFriendAction(() => remove(friend.id))
   }
 
   const handleDeleteGame = async (game: SavedGame) => {
-    if (!window.confirm('Excluir esta partida do histórico?')) return
+    if (!window.confirm(t('profile.confirmDeleteGame'))) return
     setGamesError(null)
     try {
       await deleteGame(game.id)
@@ -174,25 +179,25 @@ export default function ProfilePage({
         </button>
         <div className="top-actions">
           <button className="outline-btn" onClick={onBack}>
-            <ArrowLeft /> Início
+            <ArrowLeft /> {t('profile.home')}
           </button>
           <button className="outline-btn" onClick={onLogout}>
-            Sair
+            {t('profile.logout')}
           </button>
         </div>
       </header>
 
       <div className="profile-page">
         <section className="profile-section">
-          <span className="eyebrow small">PERFIL</span>
+          <span className="eyebrow small">{t('profile.eyebrow')}</span>
           <div className="profile-head">
             <Avatar username={user.username} photoUrl={photoUrl} large />
             <div>
               <h1>{user.username}</h1>
-              <p className="profile-meta">{user.email} · membro desde {formatDate(user.created_at)}</p>
+              <p className="profile-meta">{t('profile.memberSince', { email: user.email, date: date(user.created_at) })}</p>
               <div className="form-actions">
                 <label className={`outline-btn file-btn${photoBusy ? ' disabled' : ''}`}>
-                  {user.has_photo ? 'Trocar foto' : 'Adicionar foto'}
+                  {t(user.has_photo ? 'profile.changePhoto' : 'profile.addPhoto')}
                   <input
                     type="file"
                     accept="image/*"
@@ -203,7 +208,7 @@ export default function ProfilePage({
                 </label>
                 {user.has_photo && (
                   <button className="outline-btn" onClick={handleRemovePhoto} disabled={photoBusy}>
-                    Remover foto
+                    {t('profile.removePhoto')}
                   </button>
                 )}
               </div>
@@ -213,21 +218,21 @@ export default function ProfilePage({
 
           <form className="settings-form" onSubmit={handleSaveProfile}>
             <label>
-              Nome de jogador
+              {t('auth.username')}
               <input
                 required
                 pattern="[A-Za-z0-9_]{3,20}"
-                title="De 3 a 20 caracteres: letras, números e _"
+                title={t('auth.usernameHint')}
                 value={username}
                 onChange={e => setUsername(e.target.value)}
               />
             </label>
             <label>
-              Nome real
+              {t('auth.realName')}
               <input required maxLength={120} value={realName} onChange={e => setRealName(e.target.value)} />
             </label>
             <label>
-              Idade
+              {t('auth.age')}
               <input
                 required
                 type="number"
@@ -243,7 +248,7 @@ export default function ProfilePage({
               </div>
             )}
             <button type="submit" className="primary-action" disabled={saving}>
-              {saving ? 'Salvando...' : 'Salvar alterações'}
+              {t(saving ? 'profile.saving' : 'profile.saveChanges')}
             </button>
           </form>
         </section>
@@ -251,25 +256,25 @@ export default function ProfilePage({
         <LLMProfileSettings saved={llmSettings} onSavedChange={onLLMSettingsChange} />
 
         <section className="profile-section">
-          <span className="eyebrow small">AMIGOS</span>
-          <h2>Seus amigos</h2>
+          <span className="eyebrow small">{t('profile.friendsEyebrow')}</span>
+          <h2>{t('profile.friendsTitle')}</h2>
 
           <form className="inline-form" onSubmit={handleSendRequest}>
             <input
               required
               maxLength={32}
-              placeholder="Nome de jogador do amigo"
+              placeholder={t('profile.friendPlaceholder')}
               value={friendName}
               onChange={e => setFriendName(e.target.value)}
             />
-            <button type="submit" className="primary-action">Enviar solicitação</button>
+            <button type="submit" className="primary-action">{t('profile.sendRequest')}</button>
           </form>
           {friendError && <div className="form-error" role="alert">{friendError}</div>}
           {friendNotice && <div className="form-success" role="status">{friendNotice}</div>}
 
           {(requests?.received.length ?? 0) > 0 && (
             <>
-              <h3 className="profile-subtitle">Solicitações recebidas</h3>
+              <h3 className="profile-subtitle">{t('friends.received')}</h3>
               <ul className="profile-list">
                 {requests?.received.map(request => (
                   <li key={request.id}>
@@ -279,13 +284,13 @@ export default function ProfilePage({
                       className="primary-action"
                       onClick={() => handleFriendAction(() => acceptRequest(request.id))}
                     >
-                      Aceitar
+                      {t('friends.accept')}
                     </button>
                     <button
                       className="outline-btn"
                       onClick={() => handleFriendAction(() => deleteRequest(request.id))}
                     >
-                      Recusar
+                      {t('friends.decline')}
                     </button>
                   </li>
                 ))}
@@ -295,20 +300,20 @@ export default function ProfilePage({
 
           {(requests?.sent.length ?? 0) > 0 && (
             <>
-              <h3 className="profile-subtitle">Solicitações enviadas</h3>
+              <h3 className="profile-subtitle">{t('friends.sent')}</h3>
               <ul className="profile-list">
                 {requests?.sent.map(request => (
                   <li key={request.id}>
                     <span className="avatar">{request.user.username.slice(0, 2).toUpperCase()}</span>
                     <span className="grow">
                       {request.user.username}
-                      <small>Aguardando resposta</small>
+                      <small>{t('friends.waiting')}</small>
                     </span>
                     <button
                       className="outline-btn"
                       onClick={() => handleFriendAction(() => deleteRequest(request.id))}
                     >
-                      Cancelar
+                      {t('common.cancel')}
                     </button>
                   </li>
                 ))}
@@ -316,11 +321,11 @@ export default function ProfilePage({
             </>
           )}
 
-          {hasPendingRequests && <h3 className="profile-subtitle">Amigos</h3>}
+          {hasPendingRequests && <h3 className="profile-subtitle">{t('profile.friends')}</h3>}
           {friends === null ? (
-            <p className="message system">{friendsState.error ?? 'Carregando...'}</p>
+            <p className="message system">{friendsState.error ?? t('common.loading')}</p>
           ) : friends.length === 0 ? (
-            <p className="message system">Você ainda não tem amigos. Envie uma solicitação para começar.</p>
+            <p className="message system">{t('profile.noFriends')}</p>
           ) : (
             <ul className="profile-list">
               {friends.map(friend => (
@@ -329,10 +334,10 @@ export default function ProfilePage({
                   <span className="grow">
                     {friend.username}
                     <small className={`friend-status ${friend.online ? 'online' : 'offline'}`}>
-                      {friend.online ? 'Online' : 'Offline'}
+                      {t(friend.online ? 'friends.online' : 'friends.offline')}
                     </small>
                   </span>
-                  <button className="outline-btn" onClick={() => handleRemoveFriend(friend)}>Remover</button>
+                  <button className="outline-btn" onClick={() => handleRemoveFriend(friend)}>{t('profile.removeFriend')}</button>
                 </li>
               ))}
             </ul>
@@ -340,26 +345,24 @@ export default function ProfilePage({
         </section>
 
         <section className="profile-section">
-          <span className="eyebrow small">HISTÓRICO</span>
-          <h2>Suas partidas</h2>
+          <span className="eyebrow small">{t('profile.historyEyebrow')}</span>
+          <h2>{t('profile.historyTitle')}</h2>
           {gamesError && <div className="form-error" role="alert">{gamesError}</div>}
 
           {games === null ? (
-            <p className="message system">Carregando...</p>
+            <p className="message system">{t('common.loading')}</p>
           ) : games.length === 0 ? (
-            <p className="message system">
-              Suas partidas contra o Stockfish aparecem aqui quando terminam.
-            </p>
+            <p className="message system">{t('profile.noGames')}</p>
           ) : (
             <ul className="profile-list">
               {games.map(game => (
                 <li key={game.id}>
                   <span className="grow">
                     {gameTitle(game)}
-                    <small>{formatDate(game.created_at)}{game.result ? ` · ${game.result}` : ''}</small>
+                    <small>{date(game.created_at)}{game.result ? ` · ${game.result}` : ''}</small>
                   </span>
-                  <button className="outline-btn" onClick={() => onReviewGame(game.pgn)}>Revisar</button>
-                  <button className="outline-btn" onClick={() => handleDeleteGame(game)}>Excluir</button>
+                  <button className="outline-btn" onClick={() => onReviewGame(game.pgn)}>{t('profile.review')}</button>
+                  <button className="outline-btn" onClick={() => handleDeleteGame(game)}>{t('profile.deleteGame')}</button>
                 </li>
               ))}
             </ul>

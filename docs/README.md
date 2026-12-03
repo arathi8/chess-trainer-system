@@ -4,13 +4,13 @@ Documentação técnica do estado atual do projeto, extraída diretamente da lei
 
 | Sincronização | |
 |---|---|
-| Branch | `refactor/shared-board` (empilhada sobre a `feat/i18n`, que sai da `refactor/coach-settings`, que sai da `develop`) |
-| Último commit coberto | `d3242e7` — *refactor: give the repertoire the shared board, move list and navigation* |
+| Branch | `feat/repertoire-profile` (empilhada sobre `refactor/shared-board` → `feat/i18n` → `refactor/coach-settings` → `develop`) |
+| Último commit coberto | `b0f4bdd` — *feat: show the repertoire progress on the profile* |
 | Data | 2026-12-03 |
 | Alterações não commitadas consideradas | nenhuma |
-| Situação | Os três modos usam o mesmo tabuleiro, navegação e painel do treinador; treino e play-out do repertório usam a mesma partida contra o Stockfish (débito C10 resolvido). Os textos do treinador são traduzidos ao trocar de idioma. Próximo passo planejado: play-outs no histórico e progresso do repertório salvo no perfil |
+| Situação | Os três modos usam o mesmo tabuleiro, navegação e painel do treinador; treino e play-out do repertório usam a mesma partida contra o Stockfish (débito C10 resolvido). Os textos do treinador são traduzidos ao trocar de idioma. Com login, os play-outs do repertório vão para o histórico e o progresso das linhas fica salvo no perfil. Próximo passo planejado: reorganizar o backend num pacote `app/` (Refactor Final) |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline d3242e7..HEAD` e `git diff d3242e7 HEAD --stat`.
+Para saber o que mudou no código desde esta documentação: `git log --oneline b0f4bdd..HEAD` e `git diff b0f4bdd HEAD --stat`.
 
 ## Princípio central
 

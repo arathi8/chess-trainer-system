@@ -2,6 +2,16 @@
 
 Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
 
+## 2026-12-03 — sincronizado até `b0f4bdd` (branch `feat/repertoire-profile`)
+
+| Commit(s) | Mudança no código | Documentos atualizados |
+|---|---|---|
+| `ae8f7f4` | No drill, a linha citada aberta a partir da posição atual sai da lista ao voltar a ela (não mostra a resposta) | 06, 07 |
+| `eb6ea2a` | Play-outs do repertório no histórico (`saveFinishedGame`, `gameHistory.ts`), com `Event`, `Opening` e `ECO`; o histórico lê esses cabeçalhos do PGN | 01 (F15, F16), 02 (módulos, API), 03 (3.1), 07 |
+| `e30e080` | Tabela `repertoire_progress` e `/api/users/me/repertoire-progress` (resumo por abertura; `/lines` lista e registra linhas); `line_keys` e `opening_entry` no `repertoire_service`; erro `not_a_line` | 02 (API, banco), 05 (C11), 06; HTML |
+| `d353fba` | O treinador carrega e salva as linhas concluídas (com login) | 01 (F15), 07 |
+| `b0f4bdd` | Seção "Repertório" no perfil, com botão para treinar | 01 (F16), 02, 03 (3.1) |
+
 ## 2026-12-03 — sincronizado até `d3242e7` (branch `refactor/shared-board`)
 
 | Commit(s) | Mudança no código | Documentos atualizados |

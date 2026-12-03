@@ -15,7 +15,7 @@ The system goes beyond raw engine evaluation (centipawns). It classifies the pla
 * **Synchronous Play:** Play as White, Black, or Random against the Stockfish engine, with automated engine responses handling turn management.
 * **History & Review Mode:** Navigate through the algebraic move history (PGN format) to review previous board states.
 * **Portuguese and English:** the whole app (interface, coach and error messages) in both languages, switched with the PT | EN control in the bottom-right corner. The choice is kept in the browser and, when logged in, in the profile; the coach answers in the chosen language.
-* **User Profiles & Login:** Sign up and log in with email and password. Each user has a player name, real name, age, email, friends and a history of finished games stored as PGN in a SQL database.
+* **User Profiles & Login:** Sign up and log in with email and password. Each user has a player name, real name, age, email, friends, a history of finished games stored as PGN (training games and repertoire play-outs) and the repertoire lines they completed, in a SQL database.
 ---
 
 ## 📋 Prerequisites
@@ -97,7 +97,7 @@ yarn dev
 5. Every move, yours and the engine's, is classified in the background, but the feedback stays hidden until the game ends: then the moves take the colour of their classification (e.g. `??` for Blunder), the statistics appear, and the coach writes the report.
 6. After the game, pick any classified move and click **"Avaliar lance selecionado"** for the coach's explanation. Moves the coach cites (e.g. `14. Nxe5`) are links that show their position; playing a different move on an earlier position creates a variation.
 7. **Carregar PGN** analyses an imported game the same way, and **Aprender repertório** drills the lines of an opening from the Lichess catalogue, with the coach presenting the opening and explaining why theory plays each move.
-8. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, and review or delete saved games.
+8. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine (including the repertoire's play-outs) is saved to your history, and the repertoire lines you complete are kept. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, see your repertoire progress and train an opening again, and review or delete saved games.
 
 ### Account API
 
@@ -108,6 +108,7 @@ Authentication uses a random bearer token returned by `POST /api/auth/register` 
 | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` | Account and session |
 | `GET`, `PATCH /api/users/me` | Read or edit the profile (player name, real name, age) |
 | `GET`, `POST /api/users/me/games`, `GET`, `DELETE /api/users/me/games/{id}` | PGN game history |
+| `GET /api/users/me/repertoire-progress`; `GET`, `POST /api/users/me/repertoire-progress/lines` | Repertoire progress: completed lines per opening and colour |
 | `GET`, `PUT`, `DELETE /api/users/me/photo` | Profile photo (raw JPEG, PNG or WebP body, up to 1 MB; the web app shrinks it to 256x256) |
 | `GET`, `PUT`, `DELETE /api/users/me/llm-settings` | Saved LLM provider, model, URL and API key. The key is never returned |
 | `GET /api/users/me/friends`, `DELETE /api/users/me/friends/{id}` | Friends, each with `online`; remove a friend |

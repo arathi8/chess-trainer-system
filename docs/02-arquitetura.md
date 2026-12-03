@@ -27,7 +27,7 @@ flowchart TB
 ```
 
 - Tudo roda localmente; o único serviço externo é o provedor de LLM (ou nem isso, com "Somente prompt" ou um provedor local compatível).
-- **Requisições autossuficientes**: o servidor não guarda nada em memória entre requisições. O estado da partida e as análises acumuladas vivem no navegador e viajam em cada requisição. O que persiste (contas, logins, histórico de partidas, amigos, foto e configuração de LLM salva) fica no banco, encontrado pelo token da requisição (desde o perfil de usuário, `7532b78`).
+- **Requisições autossuficientes**: o servidor não guarda nada em memória entre requisições. O estado da partida e as análises acumuladas vivem no navegador e viajam em cada requisição. O que persiste (contas, logins, histórico de partidas, progresso no repertório, amigos, foto e configuração de LLM salva) fica no banco, encontrado pelo token da requisição (desde o perfil de usuário, `7532b78`).
 - A conta é opcional: sem login, o app funciona como antes, com a configuração de LLM só no navegador.
 
 ## 2.2 Containers e componentes
@@ -79,7 +79,8 @@ flowchart LR
 
 | Componente | Responsabilidade |
 |---|---|
-| [App.tsx](../frontend/src/App.tsx) | Máquina de telas (`home`, `pgn-loader`, `color-selection`, `game`, `profile`, `repertoire-picker`, `repertoire`); guarda cor, partida inicial, modo (`training`/`review`), seleção de repertório, `llmConfig`, usuário logado e foto; salva no histórico as partidas de treino terminadas (`handleGameFinished`) |
+| [App.tsx](../frontend/src/App.tsx) | Máquina de telas (`home`, `pgn-loader`, `color-selection`, `game`, `profile`, `repertoire-picker`, `repertoire`); guarda cor, partida inicial, modo (`training`/`review`), seleção de repertório, `llmConfig`, usuário logado e foto; salva no histórico as partidas terminadas contra o Stockfish, do treino e do repertório (`saveFinishedGame`) |
+| [gameHistory.ts](../frontend/src/gameHistory.ts) | O PGN que vai para o histórico: cabeçalhos `Event`, `Date`, jogadores, `Result` e, nos play-outs, `Opening` e `ECO` (`historyPgn`) |
 | [LandingPage.tsx](../frontend/src/components/LandingPage.tsx) | Tela inicial com os três modos e o acesso à conta (Entrar ou o atalho para o perfil) |
 | [LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx) | Entrada de PGN (texto ou arquivo) e validação com `chess.js` |
 | [ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx) | Escolha de lado, texto adaptado ao fluxo |
@@ -97,7 +98,7 @@ flowchart LR
 | [RepertoirePicker.tsx](../frontend/src/components/RepertoirePicker.tsx) | Modo repertório: catálogo pesquisável (família → variante), prévia da linha de referência e escolha de cor |
 | [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) | Modo repertório: fases `intro → drill → line-complete → playout → summary`, apresentação da abertura e "por que esse lance?" pela LLM, modal ao sair da teoria, dica/seta, partida contra o Stockfish depois da teoria e resumo; usa o mesmo tabuleiro, lista de lances, navegação e partida contra o motor do `GameBoard` (detalhes em [07-modo-repertorio.md](07-modo-repertorio.md)) |
 | [AuthModal.tsx](../frontend/src/components/AuthModal.tsx) | Cadastro e login |
-| [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | Perfil: dados e foto, amigos e pedidos, histórico de partidas (abre no modo análise) e configuração de LLM salva ([LLMProfileSettings.tsx](../frontend/src/components/LLMProfileSettings.tsx)) |
+| [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | Perfil: dados e foto, amigos e pedidos, repertório (aberturas treinadas com o progresso, e o botão para treinar), histórico de partidas (abre no modo análise) e configuração de LLM salva ([LLMProfileSettings.tsx](../frontend/src/components/LLMProfileSettings.tsx)) |
 | [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx), [Avatar.tsx](../frontend/src/components/Avatar.tsx) | Barra de amigos no canto inferior esquerdo de todas as telas (logado), com quem está online e pedidos pendentes |
 | [api/](../frontend/src/api) | **Cliente único da API**, um módulo por grupo do backend: `client.ts` (`apiFetch`/`apiRequest`, token, `Accept-Language`, `ApiError` com a mensagem traduzida a partir do código do backend, `errorText` — é o único lugar que chama `fetch`), `engine.ts`, `coach.ts` (pede ao motor antes do treinador quando preciso), `report.ts`, `repertoire.ts`, `account.ts` (conta, perfil, amigos, foto, partidas, LLM salva) e `types.ts` (`Color`, `PositionAnalysis`, `MoveAnalysis`, `AnalysedMove`) |
 | [useEngineGame.ts](../frontend/src/useEngineGame.ts) | A partida contra o Stockfish do treino e do play-out: posição e árvore, lance do usuário e resposta do motor, classificação em segundo plano (dos dois lados ou só do usuário), espera das análises no fim, ponta da partida (`tipId`) e `grace_applied` |
@@ -188,7 +189,9 @@ Conta e perfil (todas as rotas de `/users/me` exigem `Authorization: Bearer <tok
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Conta e login (token de 30 dias) |
 | `GET`, `PATCH /users/me` | Perfil (nome de jogador, nome real, idade, idioma da interface) |
-| `GET`, `POST /users/me/games`; `GET`, `DELETE /users/me/games/{id}` | Histórico de partidas em PGN |
+| `GET`, `POST /users/me/games`; `GET`, `DELETE /users/me/games/{id}` | Histórico de partidas em PGN; a listagem lê do PGN `event`, `white`, `black`, `result`, `opening` e `eco` |
+| `GET /users/me/repertoire-progress` | Cada abertura e cor treinadas: `opening` (como no catálogo), `color`, `completed`, `total` (fins de linha da árvore), `updated_at` |
+| `GET /users/me/repertoire-progress/lines?opening=&color=`; `POST …/lines {opening, color, line_key}` | Linhas concluídas de uma abertura e cor (UCIs desde o início, separados por espaço, como o drill as identifica); registrar de novo não muda nada; 400 `not_a_line`, 404 `unknown_opening` |
 | `GET`, `PUT`, `DELETE /users/me/photo` | Foto (JPEG, PNG ou WebP, até 1 MB) |
 | `GET`, `PUT`, `DELETE /users/me/llm-settings` | Configuração de LLM salva; a chave nunca é devolvida (só `has_api_key`) |
 | `GET /users/me/friends`, `DELETE /users/me/friends/{id}` | Amigos (com `online`) e remoção |
@@ -280,6 +283,7 @@ erDiagram
     users ||--o| user_llm_settings : "LLM salva"
     users ||--o| user_presence : "visto por último"
     users ||--o| user_preferences : "idioma"
+    users ||--o{ repertoire_progress : "linhas concluídas"
     users ||--o{ friend_requests : "envia / recebe"
     users ||--o{ friendships : "amizade (uma linha por direção)"
     users {
@@ -303,6 +307,12 @@ erDiagram
         text api_key_encrypted "Fernet"
         string model
         string base_url
+    }
+    repertoire_progress {
+        string opening "nome do catálogo"
+        string color
+        text line_key "UCIs desde o início"
+        datetime completed_at
     }
 ```
 

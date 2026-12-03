@@ -26,7 +26,7 @@ Pontos encontrados durante a análise que valem considerar antes das próximas a
 | C7 | Logs via `print(..., file=sys.stderr)` em vez de `logging`; `get_move_analysis` engole exceções e retorna `None`, e a rota responde 400 genérico mesmo quando o problema é o binário do Stockfish | [engine_service.py](../backend/services/engine_service.py) |
 | C8 | ~~Mistura de idiomas nas mensagens de erro do backend.~~ **Resolvido** (`5228d6d`): erros com código (`ApiError`), traduzidos no frontend; nenhum texto de interface no backend | [routers/errors.py](../backend/routers/errors.py) |
 | C10 | ~~`GameBoard` e `RepertoireTrainer` duplicam o tabuleiro, o painel do treinador por lance e a partida contra o Stockfish.~~ **Resolvido** (`68c49ae` … `d3242e7`): `ChessBoardView`, `MoveList`/`BoardControls` com `useMoveNavigation`, `MoveCoachPanel`, `StatsSummary` e `useEngineGame` servem aos dois; o play-out passou a registrar `grace_applied` | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) |
-| C11 | Não há migrações: o banco é criado com `create_all`, que não altera tabelas existentes. Mudar um modelo exige recriar o banco local ou alterar a tabela à mão | [database.py](../backend/database.py) |
+| C11 | Não há migrações: o banco é criado com `create_all`, que cria tabelas novas mas não altera as existentes. Por isso dados novos vão em tabelas próprias (`user_preferences`, `repertoire_progress`) ou são lidos do que já existe (abertura do play-out lida do PGN), em vez de colunas novas. Mudar uma tabela existente exige recriar o banco local ou alterá-la à mão | [database.py](../backend/database.py) |
 
 ## 5.3 Dependências e ambiente
 

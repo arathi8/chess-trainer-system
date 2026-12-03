@@ -9,7 +9,7 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 - Treinador de xadrez web para a disciplina MC857A (UNICAMP, 2026/2). Frontend React + TypeScript, backend FastAPI + Python, Stockfish local via UCI, LLM via API compatível com OpenAI com chave do próprio usuário (BYOK).
 - Três pontos de entrada: **Novo jogo** (partida de treino contra o Stockfish), **Carregar PGN** (análise de partida importada) e **Aprender repertório** (drill de linhas teóricas do catálogo Lichess + partida a partir da posição + explicações da LLM; detalhes em [07-modo-repertorio.md](07-modo-repertorio.md)).
 - Ao fim, o jogador recebe estatísticas determinísticas (precisão, classificação dos lances, fases, temas táticos, abertura, momentos-chave) e um relatório escrito pela LLM; pode também pedir a explicação de qualquer lance, seu ou do oponente.
-- Conta opcional (perfil, histórico de partidas, amigos, configuração de LLM salva), guardada num banco SQL via SQLAlchemy (SQLite por padrão).
+- Conta opcional (perfil, histórico de partidas, progresso no repertório, amigos, configuração de LLM salva), guardada num banco SQL via SQLAlchemy (SQLite por padrão).
 - Aplicação em português e inglês (seletor PT | EN; o idioma vai em cada requisição como `Accept-Language` e fica salvo no perfil); código, comentários e mensagens de commit em inglês.
 
 ## 6.2 Invariantes — não quebrar
@@ -50,6 +50,8 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 | Textos do treinador na tela (estado, erro, tradução ao trocar de idioma) | [useCoachTexts.ts](../frontend/src/useCoachTexts.ts), [CoachTextView.tsx](../frontend/src/components/CoachTextView.tsx), [MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx) | `request`, `translate`, `view`; chaves `move:<id>`, `report`, `intro`, `theory:<ucis>`; prompt de tradução em `generate_translation` (`llm_service`) |
 | Lances citados pelo treinador como links | [pgnLinks.ts](../frontend/src/pgnLinks.ts), [CoachMarkdown.tsx](../frontend/src/components/CoachMarkdown.tsx), [theoryTree.ts](../frontend/src/repertoire/theoryTree.ts) | `splitPgn`, `resolvePgnLine`, `playableMoves`; no repertório, `theoryMoveTree`; regra de notação em `PGN_NOTATION_RULE` (`report_service`) |
 | De onde vem a configuração de LLM | [useCoachSettings.ts](../frontend/src/useCoachSettings.ts), [llm_settings_service.py](../backend/services/llm_settings_service.py) | `coach.source`; `resolve_llm_settings` |
+| Progresso do repertório (salvo no perfil) | [routers/users.py](../backend/routers/users.py), [repertoire_service.py](../backend/services/repertoire_service.py), [api/account.ts](../frontend/src/api/account.ts) | `list_repertoire_progress`, `complete_line`; `line_keys` (mesmo formato do `pathKey` do drill), `opening_entry`; `fetchCompletedLines`, `saveCompletedLine` |
+| PGN salvo no histórico | [gameHistory.ts](../frontend/src/gameHistory.ts), [game_service.py](../backend/services/game_service.py) | `historyPgn`; `HISTORY_HEADERS` / `read_headers` |
 | Conta, perfil, amigos, presença | [routers/users.py](../backend/routers/users.py), [api/account.ts](../frontend/src/api/account.ts), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | modelos em [models.py](../backend/models.py) |
 | Exibição do relatório | [GameReport.tsx](../frontend/src/components/GameReport.tsx), [api/report.ts](../frontend/src/api/report.ts) | tipo `GameStats` (em `api/report.ts`), `CoachReport`; `TAG_LABELS`, `PHASE_LABELS`, `COUNT_ROWS` |
 | Navegação entre telas | [App.tsx](../frontend/src/App.tsx) | estado `screen`, handlers `handle*` |
@@ -58,6 +60,7 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 **Contratos que cruzam a fronteira (mudar dos dois lados):**
 
 - Formato de `PositionAnalysis` e `MoveAnalysis` (`engine_service.stringfy_engine_analysis` ↔ `schemas.py` ↔ `report_service` faz *parse* por regex de `best_move` e `evaluation` ↔ `api/types.ts`; a árvore de lances guarda a análise nesse mesmo formato).
+- Chave de uma linha do repertório: UCIs desde a posição inicial, separados por espaço (`pathKey` em `drill.ts` ↔ `line_keys` no `repertoire_service`, guardada em `repertoire_progress`).
 - Formato do nó da árvore de repertório (`repertoire_service.build_repertoire_tree` ↔ `RepertoireNode` em `schemas.py` ↔ `api/repertoire.ts`).
 - Formato de `stats` (`report_service.compute_game_stats` + `opening` ↔ `GameStats` em `api/report.ts` ↔ `generate_report_prompt`, que lê as chaves de volta).
 - Respostas do treinador: sempre `{text}` (`CoachResponse`).

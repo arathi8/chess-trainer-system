@@ -24,6 +24,7 @@ stateDiagram-v2
     home --> profile: nome do usuário (logado)
     profile --> home: Voltar / Sair
     profile --> color_selection: abrir partida do histórico
+    profile --> repertoire: treinar uma abertura do repertório
 
     state "game (mode=training)" as game_training
     state "game (mode=review)" as game_review

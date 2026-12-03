@@ -210,10 +210,10 @@ Fluxo completo:
 2. **Apresentação pelo treinador (LLM)**: ideia, planos para o lado do aluno, estrutura de peões, cuidados e como treinar, ancorada na linha de referência, nas principais variantes e na avaliação do Stockfish. É opcional e continua disponível durante o treino.
 3. **Drill** das linhas, com dica e seta.
 4. **Confirmação ao sair da teoria**, com a avaliação do Stockfish do lance.
-5. **Partida contra o Stockfish** depois da teoria, com a precisão dos lances fora dela. Pode começar a qualquer momento: no fim da linha, ao confirmar a saída da teoria, pelo botão "Jogar contra o Stockfish a partir daqui" no drill ou pelo resumo da sessão.
+5. **Partida contra o Stockfish** depois da teoria, com a precisão dos lances fora dela; com login, vai para o histórico se algo foi jogado fora da teoria. Pode começar a qualquer momento: no fim da linha, ao confirmar a saída da teoria, pelo botão "Jogar contra o Stockfish a partir daqui" no drill ou pelo resumo da sessão.
 6. **"Por que esse lance?"**: explicação da LLM do lance teórico mostrado no tabuleiro (o último, ou o escolhido na lista ou pela navegação), seu ou do oponente.
 7. **Navegação como nos outros modos** (`d3242e7`): lista de lances, botões e teclado, mover clicando; vendo outra posição, o tabuleiro só mostra, e voltar à posição atual retoma o treino. Os lances fora da teoria ficam em dourado na lista.
-8. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica.
+8. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica. Com login, as linhas concluídas ficam salvas no perfil (`d353fba`) e voltam ao abrir a abertura de novo, em qualquer dispositivo; sem login, valem até fechar a página.
 9. **Resumo da sessão** (botão "Resumo da sessão" na barra superior): não encerra nada; dá para voltar de onde parou.
 
 Detalhes de implementação em [07-modo-repertorio.md](07-modo-repertorio.md).
@@ -243,7 +243,8 @@ Desde o PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components
 - **Opcional**: sem conta, o app funciona como antes.
 - **Cadastro e login** por email e senha (Argon2). O login é um token de 30 dias guardado no `localStorage`; o servidor guarda só o hash dele.
 - **Perfil**: nome de jogador (único), nome real, idade e foto (o navegador reduz para 256×256; o servidor aceita JPEG, PNG ou WebP até 1 MB).
-- **Histórico**: as partidas de treino terminadas são salvas em PGN; pelo perfil dá para abrir uma no modo análise ou apagá-la.
+- **Histórico**: as partidas de treino terminadas e as partidas contra o Stockfish do repertório (desde `eb6ea2a`, com a abertura) são salvas em PGN; pelo perfil dá para abrir uma no modo análise ou apagá-la.
+- **Repertório** (`b0f4bdd`): as aberturas treinadas, por cor, com as linhas concluídas de cada uma e a data do último treino, e um botão que abre o treino delas.
 - **Amigos**: pedido pelo nome de jogador; a amizade só existe quando o outro aceita. A barra de amigos, no canto inferior esquerdo, mostra quem está online (app aberto nos últimos 90 s) e os pedidos pendentes.
 - **Configuração de LLM salva** (F9).
 

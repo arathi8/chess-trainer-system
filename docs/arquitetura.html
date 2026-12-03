@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Documentação técnica</span>
   <h1>Chess Trainer System — Arquitetura</h1>
-  <p class="lead">Visão visual do estado atual do projeto (branch <code>refactor/shared-board</code>, sincronizada com o commit <code>d3242e7</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
+  <p class="lead">Visão visual do estado atual do projeto (branch <code>feat/repertoire-profile</code>, sincronizada com o commit <code>b0f4bdd</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
   <nav>
     <a href="#principio">Princípio</a>
     <a href="#contexto">Contexto</a>
@@ -115,7 +115,7 @@
 
 <section id="contexto">
   <h2>Contexto</h2>
-  <p>Tudo roda localmente. As requisições são autossuficientes: o servidor não guarda nada em memória entre elas. A partida e as análises acumuladas ficam no navegador e viajam em cada requisição; o que persiste (conta, histórico, amigos, configuração de LLM salva) fica no banco, encontrado pelo token.</p>
+  <p>Tudo roda localmente. As requisições são autossuficientes: o servidor não guarda nada em memória entre elas. A partida e as análises acumuladas ficam no navegador e viajam em cada requisição; o que persiste (conta, histórico, progresso no repertório, amigos, configuração de LLM salva) fica no banco, encontrado pelo token.</p>
   <figure>
     <div class="diagram" data-src="d-contexto"></div>
     <figcaption>Nível 1 (C4): sistema, usuários e dependências externas.</figcaption>
@@ -135,7 +135,7 @@
     <div class="card"><h4>repertoire_service</h4><p>Modo repertório: catálogo família → variante com cor sugerida, árvore de teoria e o contexto de teoria usado nos prompts da LLM.</p></div>
     <div class="card"><h4>llm_service</h4><p>Catálogo BYOK, cliente compatível com OpenAI (Gemini por padrão), modo somente prompt e os prompts do treinador.</p></div>
     <div class="card"><h4>routers/</h4><p>Um router por grupo: <code>/engine</code> (só ele roda o Stockfish), <code>/coach</code> (só ele chama a LLM, com a análise pronta), <code>/report</code>, <code>/repertoire</code>, <code>/auth</code>, <code>/users/me</code>. Contratos em <code>schemas.py</code>.</p></div>
-    <div class="card"><h4>Conta e perfil</h4><p>Banco SQL (SQLAlchemy), login por token, histórico de partidas, amigos e presença, configuração de LLM salva com a chave criptografada.</p></div>
+    <div class="card"><h4>Conta e perfil</h4><p>Banco SQL (SQLAlchemy), login por token, histórico de partidas, progresso no repertório, amigos e presença, configuração de LLM salva com a chave criptografada.</p></div>
     <div class="card"><h4>GameBoard.tsx</h4><p>Treino e análise de PGN: variantes, fila de análise do PGN, relatório e treinador por lance.</p></div>
     <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Modo repertório: apresentação, drill, saída da teoria, partida contra o Stockfish e resumo.</p></div>
     <div class="card"><h4>Compartilhado entre os modos</h4><p><code>ChessBoardView</code>, <code>MoveList</code> e <code>BoardControls</code> com <code>useMoveNavigation</code>; <code>MoveCoachPanel</code> e <code>useCoachTexts</code> (textos do treinador por idioma); <code>useEngineGame</code> (partida contra o Stockfish do treino e do play-out); <code>StatsSummary</code>.</p></div>
@@ -163,7 +163,7 @@
       <tr><td><code>POST /api/coach/translate</code></td><td>text (um texto do treinador), LLM</td><td>text no idioma do <code>Accept-Language</code></td><td>1 chamada LLM</td></tr>
       <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>famílias → variantes, ECO, linha de referência, cor sugerida</td><td>só CPU</td></tr>
       <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>nome da abertura</td><td>árvore de teoria (nós recursivos); 404 se não existir</td><td>só CPU</td></tr>
-      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil (com idioma), partidas, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
+      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil (com idioma), partidas (com a abertura dos play-outs), progresso no repertório, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
       <tr><td colspan="4">Toda resposta do treinador sai no idioma do <code>Accept-Language</code>; todo erro visível responde <code>{code, params, detail}</code>.</td></tr>
     </tbody>
   </table>
@@ -371,6 +371,7 @@ stateDiagram-v2
     home --> profile: nome do usuário (logado)
     profile --> home: Voltar / Sair
     profile --> color_selection: abrir partida do histórico
+    profile --> repertoire: treinar uma abertura do repertório
 
     state "game (mode=training)" as game_training
     state "game (mode=review)" as game_review

@@ -20,7 +20,7 @@ Plano aprovado, status e decisões de implementação da feature, desenvolvida n
 - **Fonte do repertório:** catálogo Lichess (`backend/data/openings.tsv`). Repertório próprio via PGN fica para depois.
 - **Mecânica:** drill de linhas (o sistema joga as respostas teóricas, o jogador acerta os lances do repertório) e, ao fim da linha, partida contra o Stockfish a partir da posição.
 - **Saída da teoria:** quando o jogador faz um lance fora da teoria, o sistema **pergunta primeiro** se o jogador quer sair da teoria. Sim → o lance é mantido e começa a partida contra o Stockfish dali. Não → o lance é desfeito e o sistema orienta como se manter na teoria (dica com destaque da peça; depois, seta com o lance principal).
-- **Progresso:** sem persistência no MVP; o estado vale só para a sessão.
+- **Progresso:** sem persistência no MVP; o estado vale só para a sessão. *Depois:* com login, salvo no perfil (`d353fba`).
 - **LLM:** apresenta a abertura antes do treino e explica qualquer lance da linha ("por que esse lance?"). Prompts novos em **português**.
 - **Invariantes mantidas:** a teoria define o lance certo, o Stockfish dá os números, a LLM só explica; requisições autossuficientes.
 
@@ -177,6 +177,10 @@ Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento"
 | `adc9f50` | Precisão e contagens do play-out e do resumo da sessão com os blocos do relatório (`StatsSummary`) |
 | `b7cc78f` | O play-out usa o `useEngineGame`, a mesma partida contra o Stockfish do treino (só os lances do usuário são classificados). Passa a registrar `grace_applied`, sem efeito visível, já que o repertório não tem relatório da LLM |
 | `d3242e7` | Tabuleiro, lista de lances e navegação compartilhados (ver abaixo) |
+| `ae8f7f4` | No drill, a linha citada aberta a partir da posição atual sai da lista ao voltar a ela, para não mostrar a resposta |
+| `eb6ea2a` | Com login, o play-out vai para o histórico (a partida inteira, com `Event`, `Opening`, `ECO` e `*` se foi encerrado antes do fim), desde que algo tenha sido jogado fora da teoria |
+| `e30e080`, `d353fba` | Progresso salvo no perfil: ao abrir a abertura, as linhas já concluídas (`/users/me/repertoire-progress/lines`) entram no `completed`, que alimenta o painel de progresso e a cobertura das respostas do oponente; cada linha concluída é enviada na hora. Linhas = fins de linha da árvore (`line_keys`), as mesmas que o drill conta |
+| `b0f4bdd` | Seção "Repertório" no perfil (aberturas treinadas, X de Y linhas, último treino) com botão que abre o treino |
 
 **Tabuleiro e navegação (`d3242e7`):**
 
@@ -190,7 +194,7 @@ Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento"
 
 ## Fora do MVP
 
-- Persistência e repetição espaçada (localStorage, depois backend).
+- ~~Persistência~~ (feita para quem tem login: `repertoire_progress`, `d353fba`) e repetição espaçada.
 - Repertório próprio via PGN com variantes (mesmo formato de árvore).
 - Explicação da LLM ao errar e relatório da sessão pela LLM.
 - Cache por FEN das análises do Stockfish (débito P2).

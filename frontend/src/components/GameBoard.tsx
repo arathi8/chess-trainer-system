@@ -15,6 +15,7 @@ import { useExitTransition } from '../useExitTransition'
 import type { CoachReport, GameStats } from './GameReport'
 import { API_BASE_URL } from '../api'
 import { authHeaders } from '../auth'
+import { cloneGame } from '../chess/utils'
 import type { LLMConfig } from '../llmConfig'
 import ReactMarkdown from 'react-markdown'
 import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
@@ -125,14 +126,6 @@ function describeImportedResult(result?: string): string {
 function importedName(game: Chess, header: 'White' | 'Black', fallback: string): string {
   const name = game.getHeaders()[header]
   return name && name !== '?' ? name : fallback
-}
-
-// Copies a game with its move history (new Chess(fen) would keep only the position, so the
-// final PGN would lose the opening moves and start from a FEN).
-function cloneGame(game: Chess): Chess {
-  const copy = new Chess()
-  copy.loadPgn(game.pgn())
-  return copy
 }
 
 function detectTermination(game: Chess): string {

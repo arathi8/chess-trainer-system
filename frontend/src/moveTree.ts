@@ -1,4 +1,8 @@
 import type { Chess, Move } from 'chess.js'
+import { moveNumberLabel, plyFromFen } from './chess/utils'
+
+// Shared with the repertoire mode; re-exported for the move tree's users.
+export { moveNumberLabel, plyFromFen }
 
 // Engine evaluation of one position, as returned by /api/engine-analysis.
 export interface PositionAnalysis {
@@ -44,11 +48,6 @@ export const ROOT = 'root'
 
 export function createTree(startFen: string): MoveTree {
   return { startFen, nodes: {}, children: { [ROOT]: [] }, nextId: 1 }
-}
-
-export function plyFromFen(fen: string): number {
-  const [, turn, , , , fullmove] = fen.split(' ')
-  return (Number(fullmove) - 1) * 2 + (turn === 'b' ? 1 : 0)
 }
 
 export function moveUci(move: Pick<Move, 'from' | 'to' | 'promotion'>): string {
@@ -141,10 +140,6 @@ export function mainline(tree: MoveTree): MoveNode[] {
 export function variationsAt(tree: MoveTree, node: MoveNode): MoveNode[] {
   const [main, ...alternatives] = tree.children[node.parentId]
   return main === node.id ? alternatives.map(id => tree.nodes[id]) : []
-}
-
-export function moveNumberLabel(ply: number): string {
-  return `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '...'}`
 }
 
 export type Navigation = 'first' | 'previous' | 'next' | 'last'

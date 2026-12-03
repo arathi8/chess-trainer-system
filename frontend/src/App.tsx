@@ -14,6 +14,8 @@ import RepertoireTrainer from './components/RepertoireTrainer'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
 import { fetchPhoto, logout, restoreSession, saveGame } from './api/account'
+import { historyPgn } from './gameHistory'
+import type { FinishedGame } from './gameHistory'
 import type { UserProfile } from './api/account'
 import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
@@ -85,19 +87,10 @@ function App() {
     setScreen('home')
   }
 
-  // Games against the engine go to the history of the logged-in user.
-  const handleGameFinished = (pgn: string, result: string) => {
+  // Games against the engine (training games and repertoire play-outs) go to the history of the logged-in user.
+  const saveFinishedGame = (game: FinishedGame) => {
     if (!user) return
-    const record = new Chess()
-    record.loadPgn(pgn)
-    const today = new Date()
-    const pad = (n: number) => String(n).padStart(2, '0')
-    record.setHeader('Event', 'Chess Trainer')
-    record.setHeader('Date', `${today.getFullYear()}.${pad(today.getMonth() + 1)}.${pad(today.getDate())}`)
-    record.setHeader('White', userColor === 'white' ? user.username : 'Stockfish')
-    record.setHeader('Black', userColor === 'black' ? user.username : 'Stockfish')
-    record.setHeader('Result', result)
-    saveGame(record.pgn()).catch(err => console.error('Could not save the game:', err))
+    saveGame(historyPgn(game, user.username)).catch(err => console.error('Could not save the game:', err))
   }
 
   const handleLLMConfigChange = (config: LLMConfig | null) => {
@@ -205,6 +198,7 @@ function App() {
           llmConfig={llmConfig}
           coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
+          onPlayoutFinished={saveFinishedGame}
           onChangeOpening={handleLearnRepertoire}
           onBackHome={handleBackHome}
         />
@@ -233,7 +227,7 @@ function App() {
           llmConfig={llmConfig}
           coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
-          onGameFinished={handleGameFinished}
+          onGameFinished={(pgn, result) => saveFinishedGame({ pgn, result, userColor })}
           onNewGame={handleNewGame}
           onBackHome={handleBackHome}
         />

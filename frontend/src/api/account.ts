@@ -56,9 +56,13 @@ export interface SavedGame {
   id: number
   pgn: string
   created_at: string
+  event: string | null
   white: string | null
   black: string | null
   result: string | null
+  // Set on the repertoire's play-outs.
+  opening: string | null
+  eco: string | null
 }
 
 export interface RegisterData {

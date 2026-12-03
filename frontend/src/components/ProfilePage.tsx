@@ -355,7 +355,11 @@ export default function ProfilePage({
                 <li key={game.id}>
                   <span className="grow">
                     {gameTitle(game)}
-                    <small>{date(game.created_at)}{game.result ? ` · ${game.result}` : ''}</small>
+                    <small>
+                      {date(game.created_at)}
+                      {game.result ? ` · ${game.result}` : ''}
+                      {game.opening ? ` · ${t('profile.repertoireGame', { eco: game.eco ?? '', name: game.opening })}` : ''}
+                    </small>
                   </span>
                   <button className="outline-btn" onClick={() => onReviewGame(game.pgn)}>{t('profile.review')}</button>
                   <button className="outline-btn" onClick={() => handleDeleteGame(game)}>{t('profile.deleteGame')}</button>

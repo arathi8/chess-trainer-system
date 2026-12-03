@@ -22,13 +22,17 @@ def validate_pgn(pgn: str) -> None:
         raise InvalidPGNError("Invalid PGN: the game has no moves.")
 
 
+# The headers shown in the game history, by the field they fill.
+HISTORY_HEADERS = {"event": "Event", "white": "White", "black": "Black", "result": "Result", "opening": "Opening", "eco": "ECO"}
+
+
 def read_headers(pgn: str) -> dict[str, Optional[str]]:
-    """White, Black and Result from the PGN headers, or None for each one that is missing."""
+    """The history's headers (event, players, result, opening), or None for each one that is missing."""
     headers = chess.pgn.read_headers(io.StringIO(pgn))
-    result: dict[str, Optional[str]] = {"white": None, "black": None, "result": None}
+    result: dict[str, Optional[str]] = {key: None for key in HISTORY_HEADERS}
     if headers is None:
         return result
-    for key, header in (("white", "White"), ("black", "Black"), ("result", "Result")):
+    for key, header in HISTORY_HEADERS.items():
         value = headers.get(header)
         if value and value != "?":
             result[key] = value

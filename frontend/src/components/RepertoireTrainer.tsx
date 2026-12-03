@@ -39,7 +39,8 @@ import {
 } from '../repertoire/drill'
 import { cloneGame, formatMoves, moveNumberLabel } from '../chess/utils'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
-import { detectTermination, outcomeOf } from '../chess/outcome'
+import { detectTermination, outcomeOf, pgnResult } from '../chess/outcome'
+import type { FinishedGame } from '../gameHistory'
 import type { Outcome } from '../chess/outcome'
 import { classificationLabel, evaluationLabel } from '../i18n/labels'
 import { Trans, useTranslation } from 'react-i18next'
@@ -135,6 +136,8 @@ interface RepertoireTrainerProps {
   // Whether the coach has LLM settings to use (this tab's or the profile's), and where they come from.
   coach: CoachSettings
   onLLMConfigChange: (config: LLMConfig | null) => void
+  // A play-out that ended with moves out of theory, for the game history.
+  onPlayoutFinished?: (game: FinishedGame) => void
   onChangeOpening: () => void
   onBackHome: () => void
 }
@@ -144,6 +147,7 @@ export default function RepertoireTrainer({
   llmConfig,
   coach,
   onLLMConfigChange,
+  onPlayoutFinished,
   onChangeOpening,
   onBackHome
 }: RepertoireTrainerProps) {
@@ -348,6 +352,17 @@ export default function RepertoireTrainer({
       statsLoading: true,
       statsMessage: null
     })
+
+    // The whole game goes to the history, theory moves included, once something was played out of theory.
+    const playedPlies = lineTo(playoutGame.treeRef.current, playoutGame.tipRef.current).length
+    if (playedPlies > (playoutRef.current?.theoryPlies ?? 0)) {
+      onPlayoutFinished?.({
+        pgn: finalGame.pgn(),
+        result: !stopped && finalGame.isGameOver() ? pgnResult(finalGame, detectTermination(finalGame), color) : '*',
+        userColor: color,
+        opening: { eco: reached?.eco ?? opening.eco, name: reached?.name ?? opening.name }
+      })
+    }
 
     await playoutGame.waitForAnalyses()
     if (!sameGame()) return

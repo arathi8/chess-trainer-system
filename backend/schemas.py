@@ -70,9 +70,13 @@ class GameOut(BaseModel):
     pgn: str
     created_at: datetime
     # Read from the PGN headers; None when the PGN does not have them.
+    event: Optional[str] = None
     white: Optional[str] = None
     black: Optional[str] = None
     result: Optional[str] = None
+    # Set on the repertoire's play-outs: the opening studied.
+    opening: Optional[str] = None
+    eco: Optional[str] = None
 
 
 class FriendAddRequest(BaseModel):

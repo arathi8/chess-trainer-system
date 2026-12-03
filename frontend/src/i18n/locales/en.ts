@@ -317,6 +317,7 @@ export const en: Messages = {
     historyEyebrow: 'HISTORY',
     historyTitle: 'Your games',
     noGames: 'Your games against Stockfish show up here when they end.',
+    repertoireGame: 'Repertoire: {{eco}} {{name}}',
     review: 'Review',
     deleteGame: 'Delete',
     confirmDeleteGame: 'Delete this game from the history?'

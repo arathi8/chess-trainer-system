@@ -316,6 +316,7 @@ export const pt = {
     historyEyebrow: 'HISTÓRICO',
     historyTitle: 'Suas partidas',
     noGames: 'Suas partidas contra o Stockfish aparecem aqui quando terminam.',
+    repertoireGame: 'Repertório: {{eco}} {{name}}',
     review: 'Revisar',
     deleteGame: 'Excluir',
     confirmDeleteGame: 'Excluir esta partida do histórico?'

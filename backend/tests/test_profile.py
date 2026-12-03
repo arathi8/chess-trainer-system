@@ -1,4 +1,4 @@
-"""The interface language saved in the profile."""
+"""The profile: the interface language and the game history."""
 
 from typing import get_args
 
@@ -32,3 +32,23 @@ def test_the_interface_and_the_coach_offer_the_same_languages():
     from services.language import LANGUAGES
 
     assert set(get_args(Language)) == set(LANGUAGES)
+
+
+def test_the_history_reads_the_opening_of_a_repertoire_game(api):
+    headers = register(api, "student")
+    pgn = (
+        '[Event "Chess Trainer: repertoire"]\n[White "Stockfish"]\n[Black "student"]\n[Result "*"]\n'
+        '[Opening "Alekhine Defense"]\n[ECO "B02"]\n\n1. e4 Nf6 2. e5 Nd5 *'
+    )
+    saved = api.post("/api/users/me/games", json={"pgn": pgn}, headers=headers)
+    assert saved.status_code == 201
+    game = api.get("/api/users/me/games", headers=headers).json()[0]
+    assert game["event"] == "Chess Trainer: repertoire"
+    assert (game["opening"], game["eco"], game["black"]) == ("Alekhine Defense", "B02", "student")
+
+
+def test_a_game_without_those_headers_has_none(api):
+    headers = register(api, "player")
+    api.post("/api/users/me/games", json={"pgn": "1. e4 e5 *"}, headers=headers)
+    game = api.get("/api/users/me/games", headers=headers).json()[0]
+    assert game["opening"] is None and game["eco"] is None and game["white"] is None

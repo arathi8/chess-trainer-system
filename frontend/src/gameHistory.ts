@@ -1,0 +1,34 @@
+import { Chess } from 'chess.js'
+import type { Color } from './api/types'
+
+// A finished game against Stockfish, as it goes to the history of the signed-in user: a training game, or a
+// repertoire play-out (which also names the opening studied).
+export interface FinishedGame {
+  pgn: string
+  // In PGN notation: '1-0', '0-1', '1/2-1/2', or '*' for a play-out the user ended before it was over.
+  result: string
+  userColor: Color
+  opening?: { eco: string; name: string }
+}
+
+const today = () => {
+  const date = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`
+}
+
+// The game's PGN with the headers the history shows (event, date, players, result, opening).
+export function historyPgn(game: FinishedGame, username: string): string {
+  const record = new Chess()
+  record.loadPgn(game.pgn)
+  record.setHeader('Event', game.opening ? 'Chess Trainer: repertoire' : 'Chess Trainer')
+  record.setHeader('Date', today())
+  record.setHeader('White', game.userColor === 'white' ? username : 'Stockfish')
+  record.setHeader('Black', game.userColor === 'black' ? username : 'Stockfish')
+  record.setHeader('Result', game.result)
+  if (game.opening) {
+    record.setHeader('Opening', game.opening.name)
+    record.setHeader('ECO', game.opening.eco)
+  }
+  return record.pgn()
+}

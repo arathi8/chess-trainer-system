@@ -94,6 +94,9 @@ class User(Base):
     preferences: Mapped[Optional["UserPreferences"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", uselist=False
     )
+    repertoire_progress: Mapped[list["RepertoireProgress"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
     @property
     def has_photo(self) -> bool:
@@ -201,3 +204,21 @@ class UserPreferences(Base):
     language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="preferences")
+
+
+class RepertoireProgress(Base):
+    """A theory line the user completed in the repertoire drill: one row per opening, colour and line."""
+
+    __tablename__ = "repertoire_progress"
+    __table_args__ = (UniqueConstraint("user_id", "opening", "color", "line_key", name="uq_repertoire_progress_line"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # The opening as named in the catalog (family or variation) and the side the user plays.
+    opening: Mapped[str] = mapped_column(String(200))
+    color: Mapped[str] = mapped_column(String(5))
+    # The line's UCI moves from the starting position, space-separated (repertoire_service.line_keys).
+    line_key: Mapped[str] = mapped_column(Text)
+    completed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="repertoire_progress")

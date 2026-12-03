@@ -410,6 +410,7 @@ export const pt = {
     invalid_game_stats: 'As estatísticas da partida estão incompletas.',
     unknown_opening: 'Abertura desconhecida: {{name}}.',
     not_in_theory: 'Esse lance não faz parte da teoria desta abertura.',
+    not_a_line: 'Essa sequência não é uma linha da teoria desta abertura.',
     llm_not_configured: 'Configure uma LLM (provedor e chave de API) para usar o treinador.',
     llm_provider_error: 'O provedor da LLM recusou a requisição: {{message}}',
     llm_configuration_error: 'A configuração da LLM é inválida: {{message}}',

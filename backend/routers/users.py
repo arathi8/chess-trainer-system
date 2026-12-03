@@ -6,9 +6,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import FriendRequest, Game, User, UserLLMSettings, UserPhoto, UserPreferences
+from models import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
 from routers.errors import ApiError
 from schemas import (
+    Color,
     FriendAddRequest,
     FriendOut,
     FriendRequestOut,
@@ -18,6 +19,9 @@ from schemas import (
     LLMSettingsOut,
     LLMSettingsRequest,
     ProfileUpdateRequest,
+    RepertoireLineRequest,
+    RepertoireLinesOut,
+    RepertoireProgressOut,
     UserProfile,
     UserPublic,
 )
@@ -26,6 +30,7 @@ from services.auth_service import get_current_user
 from services.game_service import InvalidPGNError, read_headers, validate_pgn
 from services.llm_service import get_provider_options
 from services.photo_service import MAX_PHOTO_BYTES, detect_image_type
+from services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
 
 router = APIRouter(prefix="/api/users/me", tags=["users"])
 
@@ -127,6 +132,91 @@ def get_game(game_id: int, user: User = Depends(get_current_user), db: Session =
 def delete_game(game_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     db.delete(_get_own_game(db, user, game_id))
     db.commit()
+    return Response(status_code=204)
+
+
+# --- Repertoire progress ---
+
+
+def _opening_lines(opening: str) -> frozenset[str]:
+    try:
+        return line_keys(opening)
+    except UnknownOpeningError as e:
+        raise ApiError(404, "unknown_opening", str(e), name=opening)
+
+
+@router.get("/repertoire-progress", response_model=list[RepertoireProgressOut])
+def list_repertoire_progress(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Each opening and colour the user has trained, with completed lines out of the total, latest first."""
+    groups = db.execute(
+        select(RepertoireProgress.opening, RepertoireProgress.color, func.max(RepertoireProgress.completed_at))
+        .where(RepertoireProgress.user_id == user.id)
+        .group_by(RepertoireProgress.opening, RepertoireProgress.color)
+        .order_by(func.max(RepertoireProgress.completed_at).desc())
+    ).all()
+    progress = []
+    for opening, color, updated_at in groups:
+        try:
+            lines = line_keys(opening)
+        except UnknownOpeningError:
+            continue  # no longer in the dataset
+        done = db.scalars(
+            select(RepertoireProgress.line_key).where(
+                RepertoireProgress.user_id == user.id,
+                RepertoireProgress.opening == opening,
+                RepertoireProgress.color == color,
+            )
+        )
+        progress.append(
+            RepertoireProgressOut(
+                opening=opening_entry(opening),
+                color=color,
+                completed=len(lines.intersection(done)),
+                total=len(lines),
+                updated_at=updated_at,
+            )
+        )
+    return progress
+
+
+@router.get("/repertoire-progress/lines", response_model=RepertoireLinesOut)
+def list_completed_lines(
+    opening: str,
+    color: Color,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The lines of one opening and colour the user has completed (the drill's keys)."""
+    lines = _opening_lines(opening)
+    done = db.scalars(
+        select(RepertoireProgress.line_key).where(
+            RepertoireProgress.user_id == user.id,
+            RepertoireProgress.opening == opening,
+            RepertoireProgress.color == color,
+        )
+    )
+    return RepertoireLinesOut(lines=sorted(lines.intersection(done)))
+
+
+@router.post("/repertoire-progress/lines", status_code=204)
+def complete_line(payload: RepertoireLineRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records a completed line. Completing it again changes nothing."""
+    if payload.line_key not in _opening_lines(payload.opening):
+        raise ApiError(400, "not_a_line", "Not a line of this opening's theory.")
+    exists = db.scalar(
+        select(RepertoireProgress.id).where(
+            RepertoireProgress.user_id == user.id,
+            RepertoireProgress.opening == payload.opening,
+            RepertoireProgress.color == payload.color,
+            RepertoireProgress.line_key == payload.line_key,
+        )
+    )
+    if exists is None:
+        db.add(RepertoireProgress(user_id=user.id, opening=payload.opening, color=payload.color, line_key=payload.line_key))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # the same line, recorded by another request in the meantime
     return Response(status_code=204)
 
 

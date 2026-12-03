@@ -407,6 +407,7 @@ export const en: Messages = {
     invalid_game_stats: 'The game statistics are incomplete.',
     unknown_opening: 'Unknown opening: {{name}}.',
     not_in_theory: 'That move is not part of this opening\'s theory.',
+    not_a_line: "That sequence is not a line of this opening's theory.",
     llm_not_configured: 'Set up an LLM (provider and API key) to use the coach.',
     llm_provider_error: 'The LLM provider rejected the request: {{message}}',
     llm_configuration_error: 'The LLM settings are invalid: {{message}}',

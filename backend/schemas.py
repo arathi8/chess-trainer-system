@@ -294,6 +294,31 @@ class RepertoireNode(BaseModel):
     children: list["RepertoireNode"]
 
 
+class RepertoireLineRequest(BaseModel):
+    """A line the user completed (POST /api/users/me/repertoire-progress/lines)."""
+
+    opening: str = Field(min_length=1, max_length=200)
+    color: Color
+    # The line's UCI moves from the starting position, space-separated.
+    line_key: str = Field(min_length=1, max_length=2000)
+
+
+class RepertoireLinesOut(BaseModel):
+    """The lines of one opening and colour the user has completed."""
+
+    lines: list[str]
+
+
+class RepertoireProgressOut(BaseModel):
+    """How far the user got in one opening and colour: completed lines out of the opening's lines."""
+
+    opening: RepertoireOpening
+    color: Color
+    completed: int
+    total: int
+    updated_at: datetime
+
+
 class RepertoireTreeResponse(BaseModel):
     name: str
     eco: str

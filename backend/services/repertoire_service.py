@@ -4,7 +4,8 @@ Built from the same Lichess dataset as openings_service. Dataset names look like
 "Family: Variation, Subvariation"; the catalog groups lines by family and by variation.
 """
 
-from typing import Any, Dict, List, Optional
+from functools import lru_cache
+from typing import Any, Dict, FrozenSet, List, Optional
 
 import chess
 
@@ -148,6 +149,33 @@ def sort_children(node: Dict[str, Any]) -> None:
     node["children"].sort(key=lambda c: (-c["popularity"], c["san"]))
     for child in node["children"]:
         sort_children(child)
+
+
+def opening_entry(opening_name: str) -> Dict[str, Any]:
+    """The catalog entry of one opening (family or variation), with its family's default colour."""
+    family = family_of(opening_name)
+    color = side_of_last_move(reference_line(opening_lines_of(family), family))
+    return catalog_entry(opening_lines_of(opening_name), opening_name, color)
+
+
+# The dataset does not change while the server runs. Two requests may build the same keys at once; that only
+# costs time, unlike the openings index (see load_openings).
+@lru_cache(maxsize=None)
+def line_keys(opening_name: str) -> FrozenSet[str]:
+    """
+    The opening's lines, as the drill counts and identifies them: one per line end of the theory tree, keyed
+    by its UCI moves from the starting position, space-separated ("e2e4 g8f6 e4e5 f6d5").
+    """
+    keys = set()
+
+    def walk(node: Dict[str, Any], path: List[str]) -> None:
+        if not node["children"] and path:
+            keys.add(" ".join(path))
+        for child in node["children"]:
+            walk(child, [*path, child["uci"]])
+
+    walk(build_repertoire_tree(opening_name)["tree"], [])
+    return frozenset(keys)
 
 
 def opening_lines_of(opening_name: str) -> List[OpeningLine]:

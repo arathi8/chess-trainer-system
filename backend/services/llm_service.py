@@ -2,7 +2,7 @@ from typing import Dict, Any, List, Optional
 
 from openai import OpenAI, APIError as OpenAIAPIError
 
-from services.language import DEFAULT_LANGUAGE, answer_language
+from services.language import DEFAULT_LANGUAGE, LANGUAGES, answer_language
 from services.report_service import (
     PGN_NOTATION_RULE,
     format_san_line,
@@ -377,3 +377,23 @@ def generate_theory_move_explanation(
     prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis, language)
     return complete_prompt(prompt, provider, api_key, model, base_url)
 
+
+def generate_translation(
+    text: str,
+    language: str = DEFAULT_LANGUAGE,
+    provider: str = DEFAULT_PROVIDER,
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    base_url: Optional[str] = None,
+) -> str:
+    """A text the coach already wrote, translated into `language`: the same content, so the user does not get
+    a different answer when switching languages. With the prompt-only provider, returns the prompt."""
+    target = LANGUAGES.get(language, LANGUAGES[DEFAULT_LANGUAGE])
+    prompt = (
+        f"Translate the chess coach's text below into {target}. Keep its meaning, tone and Markdown formatting. "
+        'Keep every move and sequence of moves exactly as written, in PGN notation (e.g. "14. Nxe5", "14... Nf6"), '
+        "and keep the names of openings and variations as they are. Do not add, remove or correct anything: "
+        "answer only with the translation."
+        "\n\n---\n\n" + text.strip()
+    )
+    return complete_prompt(prompt, provider, api_key, model, base_url)

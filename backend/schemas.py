@@ -230,6 +230,11 @@ class CoachTheoryMoveRequest(LLMRequest):
     move_analysis: Optional[MoveAnalysis] = None
 
 
+class CoachTranslateRequest(LLMRequest):
+    # A text the coach wrote; it is translated into the language of the request (Accept-Language).
+    text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+
+
 class CoachResponse(BaseModel):
     text: str
 

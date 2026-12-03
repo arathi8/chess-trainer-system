@@ -12,6 +12,7 @@ from schemas import (
     CoachReportRequest,
     CoachResponse,
     CoachTheoryMoveRequest,
+    CoachTranslateRequest,
     LLMProvidersResponse,
     LLMRequest,
 )
@@ -23,6 +24,7 @@ from services.llm_service import (
     generate_move_evaluation,
     generate_opening_intro,
     generate_theory_move_explanation,
+    generate_translation,
     get_provider_options,
 )
 from services.llm_settings_service import resolve_llm_settings
@@ -119,3 +121,9 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: R
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
         payload.name, payload.color, context, analysis, language=language, **llm,
     ))
+
+
+@router.post("/translate", response_model=CoachResponse)
+def translate(payload: CoachTranslateRequest, user: OptionalUser, language: RequestLanguage):
+    """A text the coach already wrote, in the request's language: switching languages keeps what the user read."""
+    return answer(payload, user, lambda **llm: generate_translation(payload.text, language=language, **llm))

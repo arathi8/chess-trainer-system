@@ -47,3 +47,17 @@ def test_providers_are_listed_under_the_coach(api):
     response = api.get("/api/coach/providers")
     assert response.status_code == 200
     assert "prompt" in response.json()["providers"]
+
+
+def test_translation_keeps_the_text_and_targets_the_request_language(api):
+    text = "Depois de **6. Be3 e5 7. Nb3**, as brancas preparam f3."
+    english = api.post("/api/coach/translate", json={"text": text, "provider": "prompt"}, headers={"Accept-Language": "en"})
+    assert english.status_code == 200
+    prompt = english.json()["text"]
+    assert "into English" in prompt and "PGN notation" in prompt
+    assert text in prompt  # the text to translate, as it was written
+
+    portuguese = api.post("/api/coach/translate", json={"text": "After 6. Be3.", "provider": "prompt"}).json()["text"]
+    assert "into Brazilian Portuguese" in portuguese
+
+    assert api.post("/api/coach/translate", json={"text": "", "provider": "prompt"}).status_code == 422

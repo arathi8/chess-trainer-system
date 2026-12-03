@@ -178,6 +178,7 @@ function App() {
           llmSettings={savedLLMSettings}
           onLLMSettingsChange={setSavedLLMSettings}
           onReviewGame={handlePGNLoaded}
+          onTrainRepertoire={handleRepertoireStart}
           onLogout={handleLogout}
           onBack={handleBackHome}
         />

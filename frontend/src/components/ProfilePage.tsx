@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { deleteGame, deletePhoto, fetchGames, updateProfile, uploadPhoto } from '../api/account'
-import type { Friend, LLMSettings, SavedGame, UserProfile } from '../api/account'
+import { deleteGame, deletePhoto, fetchGames, fetchRepertoireProgress, updateProfile, uploadPhoto } from '../api/account'
+import type { Friend, LLMSettings, RepertoireProgress, SavedGame, UserProfile } from '../api/account'
+import type { RepertoireSelection } from './RepertoirePicker'
 import type { FriendsState } from '../useFriends'
 import { resizeToAvatar } from '../imageUtils'
 import Avatar from './Avatar'
@@ -27,6 +28,8 @@ interface ProfilePageProps {
   onUserChange: (user: UserProfile) => void
   onPhotoChange: (photo: Blob | null) => void
   onReviewGame: (pgn: string) => void
+  // Opens the repertoire trainer on an opening the user has trained.
+  onTrainRepertoire: (selection: RepertoireSelection) => void
   onLogout: () => void
   onBack: () => void
 }
@@ -40,6 +43,7 @@ export default function ProfilePage({
   onUserChange,
   onPhotoChange,
   onReviewGame,
+  onTrainRepertoire,
   onLogout,
   onBack
 }: ProfilePageProps) {
@@ -74,6 +78,21 @@ export default function ProfilePage({
         setGamesError(errorText(err))
       })
   }, [])
+
+  // --- Repertoire ---
+  const [repertoire, setRepertoire] = useState<RepertoireProgress[] | null>(null)
+  const [repertoireError, setRepertoireError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchRepertoireProgress()
+      .then(setRepertoire)
+      .catch(err => {
+        setRepertoire([])
+        setRepertoireError(errorText(err))
+      })
+  }, [])
+
+  const percent = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault()
@@ -334,6 +353,43 @@ export default function ProfilePage({
                     </small>
                   </span>
                   <button className="outline-btn" onClick={() => handleRemoveFriend(friend)}>{t('profile.removeFriend')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="profile-section">
+          <span className="eyebrow small">{t('profile.repertoireEyebrow')}</span>
+          <h2>{t('profile.repertoireTitle')}</h2>
+          {repertoireError && <div className="form-error" role="alert">{repertoireError}</div>}
+
+          {repertoire === null ? (
+            <p className="message system">{t('common.loading')}</p>
+          ) : repertoire.length === 0 ? (
+            <p className="message system">{t('profile.noRepertoire')}</p>
+          ) : (
+            <ul className="profile-list">
+              {repertoire.map(item => (
+                <li key={`${item.opening.name}|${item.color}`}>
+                  <span className="grow">
+                    {item.opening.eco} {item.opening.name}
+                    <small>
+                      {t('profile.repertoireProgress', {
+                        side: t(item.color === 'white' ? 'common.white' : 'common.black').toLocaleLowerCase(),
+                        completed: item.completed,
+                        total: item.total,
+                        percent: percent(item.completed, item.total),
+                        date: date(item.updated_at)
+                      })}
+                    </small>
+                    <span className="repertoire-bar">
+                      <span style={{ width: `${percent(item.completed, item.total)}%` }} />
+                    </span>
+                  </span>
+                  <button className="outline-btn" onClick={() => onTrainRepertoire({ opening: item.opening, color: item.color })}>
+                    {t('profile.trainRepertoire')}
+                  </button>
                 </li>
               ))}
             </ul>

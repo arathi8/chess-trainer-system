@@ -197,6 +197,7 @@ function App() {
           selection={repertoire}
           llmConfig={llmConfig}
           coach={coach}
+          signedIn={user !== null}
           onLLMConfigChange={handleLLMConfigChange}
           onPlayoutFinished={saveFinishedGame}
           onChangeOpening={handleLearnRepertoire}

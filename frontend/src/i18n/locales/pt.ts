@@ -234,7 +234,7 @@ export const pt = {
       done: 'Linha concluída.',
       doneOf: 'Linha concluída: <b>{{name}}</b>.',
       allSeen: 'Você já percorreu todas as {{total}} linhas desta abertura. Continue repetindo para fixar.',
-      seen: '{{seen}} de {{total}} linhas percorridas nesta sessão.',
+      seen: '{{seen}} de {{total}} linhas percorridas.',
       chooseBelow: 'Escolha abaixo do tabuleiro como continuar.'
     },
     progress: {
@@ -242,6 +242,7 @@ export const pt = {
       showDetails: 'ver detalhes ▾',
       hideDetails: 'ocultar detalhes ▴',
       explanation: 'Cada linha vai da posição inicial até o fim da teoria conhecida. Clique em uma linha para treiná-la.',
+      signInToSave: 'Sem login, o progresso vale só até fechar a página. Entre na sua conta para guardá-lo.',
       mainLine: 'Linha principal',
       repeat: 'Repetir esta linha',
       train: 'Treinar esta linha',

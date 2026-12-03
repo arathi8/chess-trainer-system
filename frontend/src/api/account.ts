@@ -1,5 +1,7 @@
-// /api/auth and /api/users/me: the user's account, profile, games, friends and saved LLM settings.
+// /api/auth and /api/users/me: the user's account, profile, games, friends, saved LLM settings and repertoire progress.
 import { ApiError, apiFetch, apiRequest, getToken, setToken } from './client'
+import type { RepertoireOpening } from './repertoire'
+import type { Color } from './types'
 import type { Language } from '../i18n'
 
 export interface UserProfile {
@@ -178,3 +180,28 @@ export const deleteFriendRequest = (id: number) =>
 
 // Heartbeat that keeps the user online for their friends.
 export const reportPresence = () => apiRequest<void>('/users/me/presence', { method: 'POST' })
+
+// --- Repertoire progress ---
+
+// Each opening and colour trained, with completed lines out of the opening's lines.
+export interface RepertoireProgress {
+  opening: RepertoireOpening
+  color: Color
+  completed: number
+  total: number
+  updated_at: string
+}
+
+export const fetchRepertoireProgress = () => apiRequest<RepertoireProgress[]>('/users/me/repertoire-progress')
+
+// The completed lines of one opening and colour, keyed as the drill keys them (pathKey).
+export const fetchCompletedLines = (opening: string, color: Color) =>
+  apiRequest<{ lines: string[] }>(
+    `/users/me/repertoire-progress/lines?${new URLSearchParams({ opening, color })}`
+  ).then(response => response.lines)
+
+export const saveCompletedLine = (opening: string, color: Color, lineKey: string) =>
+  apiRequest<void>('/users/me/repertoire-progress/lines', {
+    method: 'POST',
+    body: { opening, color, line_key: lineKey }
+  })

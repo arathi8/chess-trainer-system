@@ -23,6 +23,7 @@ import { fetchMoveAnalysis } from '../api/engine'
 import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
 import { fetchRepertoireTree } from '../api/repertoire'
+import { fetchCompletedLines, saveCompletedLine } from '../api/account'
 import type { RepertoireNode, RepertoireTree } from '../api/repertoire'
 import type { AnalysedMove, MoveAnalysis } from '../api/types'
 import {
@@ -135,6 +136,8 @@ interface RepertoireTrainerProps {
   llmConfig: LLMConfig | null
   // Whether the coach has LLM settings to use (this tab's or the profile's), and where they come from.
   coach: CoachSettings
+  // Signed in: the completed lines are loaded and saved in the profile; otherwise they last for the session.
+  signedIn: boolean
   onLLMConfigChange: (config: LLMConfig | null) => void
   // A play-out that ended with moves out of theory, for the game history.
   onPlayoutFinished?: (game: FinishedGame) => void
@@ -146,6 +149,7 @@ export default function RepertoireTrainer({
   selection,
   llmConfig,
   coach,
+  signedIn,
   onLLMConfigChange,
   onPlayoutFinished,
   onChangeOpening,
@@ -221,6 +225,13 @@ export default function RepertoireTrainer({
         setTree(data)
         setPath([data.tree])
         if (coach.source) requestIntro()
+        if (!signedIn) return
+        // Lines completed before (on this device or another one) count as done, as in the profile.
+        fetchCompletedLines(opening.name, color)
+          .then(lines => {
+            if (active) setCompleted(prev => new Set([...prev, ...lines]))
+          })
+          .catch(err => console.error('Repertoire progress error:', err))
       })
       .catch(err => {
         if (!active) return
@@ -307,6 +318,7 @@ export default function RepertoireTrainer({
     if (isLineEnd(child)) {
       const leaf = pathKey(ucisOf(nextPath))
       setCompleted(prev => new Set(prev).add(leaf))
+      if (signedIn) saveCompletedLine(opening.name, color, leaf).catch(err => console.error('Could not save the line:', err))
       setStats(prev => ({ ...prev, linesCompleted: prev.linesCompleted + 1 }))
       setPhase('line-complete')
     }
@@ -591,6 +603,7 @@ export default function RepertoireTrainer({
         <span className="repertoire-bar"><span style={{ width: `${percent(linesSeen, totalLines)}%` }} /></span>
       </summary>
       <p className="message system">{t('repertoire.progress.explanation')}</p>
+      {!signedIn && <p className="message system">{t('repertoire.progress.signInToSave')}</p>}
       {groups.map(group => (
         // Many groups (a whole family) start collapsed; few (a variation) start open.
         <details key={group.name} className="repertoire-group" open={groups.length <= MAX_OPEN_GROUPS}>

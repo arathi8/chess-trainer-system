@@ -235,7 +235,7 @@ export const en: Messages = {
       done: 'Line completed.',
       doneOf: 'Line completed: <b>{{name}}</b>.',
       allSeen: 'You have gone through all {{total}} lines of this opening. Keep repeating them to fix them.',
-      seen: '{{seen}} of {{total}} lines covered in this session.',
+      seen: '{{seen}} of {{total}} lines covered.',
       chooseBelow: 'Choose below the board how to go on.'
     },
     progress: {
@@ -243,6 +243,7 @@ export const en: Messages = {
       showDetails: 'show details ▾',
       hideDetails: 'hide details ▴',
       explanation: 'Each line goes from the starting position to the end of known theory. Click a line to train it.',
+      signInToSave: 'Without signing in, progress lasts until the page is closed. Sign in to keep it.',
       mainLine: 'Main line',
       repeat: 'Repeat this line',
       train: 'Train this line',

@@ -17,6 +17,7 @@ import { fetchPhoto, logout, restoreSession, saveGame } from './api/account'
 import type { UserProfile } from './api/account'
 import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
+import { useCoachSettings } from './useCoachSettings'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
 
@@ -35,6 +36,9 @@ function App() {
   // Friends, their online status and pending requests, shared by the friends bar and the profile page.
   const friendsState = useFriends(user?.id ?? null)
   usePresence(user?.id ?? null)
+
+  // The LLM settings saved in the profile, and whether the coach has settings to use.
+  const { saved: savedLLMSettings, setSaved: setSavedLLMSettings, coach } = useCoachSettings(user, llmConfig)
 
   // Resume the login kept from a previous visit.
   useEffect(() => {
@@ -173,6 +177,8 @@ function App() {
           friendsState={friendsState}
           onUserChange={setUser}
           onPhotoChange={handlePhotoChange}
+          llmSettings={savedLLMSettings}
+          onLLMSettingsChange={setSavedLLMSettings}
           onReviewGame={handlePGNLoaded}
           onLogout={handleLogout}
           onBack={handleBackHome}
@@ -192,6 +198,7 @@ function App() {
           key={`${repertoire.opening.name}|${repertoire.color}`}
           selection={repertoire}
           llmConfig={llmConfig}
+          coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
           onChangeOpening={handleLearnRepertoire}
           onBackHome={handleBackHome}
@@ -219,6 +226,7 @@ function App() {
           userColor={userColor}
           mode={gameMode}
           llmConfig={llmConfig}
+          coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
           onGameFinished={handleGameFinished}
           onNewGame={handleNewGame}

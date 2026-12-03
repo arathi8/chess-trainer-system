@@ -8,6 +8,7 @@ import CoachMarkdown from './CoachMarkdown'
 import Modal from './Modal'
 import LLMSettings from './LLMSettings'
 import type { LLMConfig } from '../llmConfig'
+import type { CoachSettings } from '../useCoachSettings'
 import { fetchCoachOpeningIntro, fetchCoachTheoryMove } from '../api/coach'
 import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
 import { fetchGameStats } from '../api/report'
@@ -151,6 +152,8 @@ const PREVIEW_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(155, 199, 0, 
 interface RepertoireTrainerProps {
   selection: RepertoireSelection
   llmConfig: LLMConfig | null
+  // Whether the coach has LLM settings to use (this tab's or the profile's), and where they come from.
+  coach: CoachSettings
   onLLMConfigChange: (config: LLMConfig | null) => void
   onChangeOpening: () => void
   onBackHome: () => void
@@ -159,6 +162,7 @@ interface RepertoireTrainerProps {
 export default function RepertoireTrainer({
   selection,
   llmConfig,
+  coach,
   onLLMConfigChange,
   onChangeOpening,
   onBackHome
@@ -223,7 +227,7 @@ export default function RepertoireTrainer({
         if (!active) return
         setTree(data)
         setPath([data.tree])
-        if (llmConfig) requestIntro()
+        if (coach.source) requestIntro()
       })
       .catch(err => {
         if (!active) return
@@ -899,7 +903,7 @@ export default function RepertoireTrainer({
             {phase === 'intro' && (
               <div className="repertoire-coach">
                 <span className="eyebrow small">{opening.eco} · LINHA DE REFERÊNCIA NO TABULEIRO</span>
-                {!llmConfig && intro.status === 'idle' && (
+                {!coach.source && intro.status === 'idle' && (
                   <>
                     <p className="message">
                       Configure uma LLM para o treinador apresentar a abertura: ideias, planos típicos e cuidados.
@@ -907,7 +911,7 @@ export default function RepertoireTrainer({
                     <button className="outline-btn full" onClick={() => setLlmSettingsOpen(true)}>Configurar LLM</button>
                   </>
                 )}
-                {llmConfig && intro.status === 'idle' && (
+                {coach.source && intro.status === 'idle' && (
                   <button className="outline-btn full" onClick={() => requestIntro()}>Apresentar a abertura</button>
                 )}
                 {intro.status === 'loading' && (
@@ -1053,11 +1057,12 @@ export default function RepertoireTrainer({
       {llmSettingsOpen && (
         <LLMSettings
           config={llmConfig}
+          profileSaved={coach.profileSaved}
           onSave={config => {
             onLLMConfigChange(config)
             setLlmSettingsOpen(false)
-            // Still on the presentation without one: ask for it with the new settings.
-            if (phase === 'intro' && config && intro.status !== 'done' && intro.status !== 'loading') {
+            // Still on the presentation without one: ask for it with the new settings (or the profile's).
+            if (phase === 'intro' && (config || coach.profileSaved) && intro.status !== 'done' && intro.status !== 'loading') {
               requestIntro(config)
             }
           }}

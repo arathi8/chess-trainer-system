@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { deleteGame, deletePhoto, fetchGames, updateProfile, uploadPhoto } from '../api/account'
-import type { Friend, SavedGame, UserProfile } from '../api/account'
+import type { Friend, LLMSettings, SavedGame, UserProfile } from '../api/account'
 import type { FriendsState } from '../useFriends'
 import { resizeToAvatar } from '../imageUtils'
 import Avatar from './Avatar'
@@ -24,6 +24,9 @@ interface ProfilePageProps {
   user: UserProfile
   photoUrl: string | null
   friendsState: FriendsState
+  // The LLM settings saved in the profile; undefined while they load.
+  llmSettings: LLMSettings | null | undefined
+  onLLMSettingsChange: (settings: LLMSettings | null) => void
   onUserChange: (user: UserProfile) => void
   onPhotoChange: (photo: Blob | null) => void
   onReviewGame: (pgn: string) => void
@@ -35,6 +38,8 @@ export default function ProfilePage({
   user,
   photoUrl,
   friendsState,
+  llmSettings,
+  onLLMSettingsChange,
   onUserChange,
   onPhotoChange,
   onReviewGame,
@@ -243,7 +248,7 @@ export default function ProfilePage({
           </form>
         </section>
 
-        <LLMProfileSettings />
+        <LLMProfileSettings saved={llmSettings} onSavedChange={onLLMSettingsChange} />
 
         <section className="profile-section">
           <span className="eyebrow small">AMIGOS</span>

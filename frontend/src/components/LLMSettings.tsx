@@ -110,11 +110,13 @@ function LLMSettingsForm({ catalog, config, onSave }: LLMSettingsFormProps) {
 
 interface LLMSettingsProps {
   config: LLMConfig | null
+  // The logged-in user has settings saved in their profile, which apply when this tab has none.
+  profileSaved?: boolean
   onSave: (config: LLMConfig | null) => void
   onCancel: () => void
 }
 
-export default function LLMSettings({ config, onSave, onCancel }: LLMSettingsProps) {
+export default function LLMSettings({ config, profileSaved = false, onSave, onCancel }: LLMSettingsProps) {
   const [catalog, setCatalog] = useState<LLMProviderCatalog | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -134,6 +136,13 @@ export default function LLMSettings({ config, onSave, onCancel }: LLMSettingsPro
       description="Use sua própria chave para gerar o feedback do treinador. Modelo e URL em branco usam o padrão do provedor."
       onCancel={onCancel}
     >
+      {profileSaved && (
+        <p className="message system">
+          {config
+            ? 'Esta configuração vale só nesta aba e tem prioridade sobre a salva no seu perfil. Remova-a para voltar a usar a do perfil.'
+            : 'O treinador está usando a configuração salva no seu perfil. O que você salvar aqui vale só nesta aba e tem prioridade sobre ela.'}
+        </p>
+      )}
       {catalog ? (
         <LLMSettingsForm catalog={catalog} config={config} onSave={onSave} />
       ) : (

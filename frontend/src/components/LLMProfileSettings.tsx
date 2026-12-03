@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { deleteLLMSettings, fetchLLMSettings, saveLLMSettings } from '../api/account'
+import { deleteLLMSettings, saveLLMSettings } from '../api/account'
 import type { LLMSettings } from '../api/account'
 import { fetchLLMProviders } from '../api/coach'
 import type { LLMProviderCatalog } from '../api/coach'
@@ -134,18 +134,20 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
   )
 }
 
-export default function LLMProfileSettings() {
+interface LLMProfileSettingsProps {
+  // Loaded by the app with the login (useCoachSettings), which the coach also reads; undefined while loading.
+  saved: LLMSettings | null | undefined
+  onSavedChange: (settings: LLMSettings | null) => void
+}
+
+export default function LLMProfileSettings({ saved, onSavedChange }: LLMProfileSettingsProps) {
   const [catalog, setCatalog] = useState<LLMProviderCatalog | null>(null)
-  const [saved, setSaved] = useState<LLMSettings | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([fetchLLMProviders(), fetchLLMSettings()])
-      .then(([providers, settings]) => {
-        setCatalog(providers)
-        setSaved(settings)
-      })
+    fetchLLMProviders()
+      .then(setCatalog)
       .catch(err => setLoadError(errorText(err)))
       .finally(() => setLoaded(true))
   }, [])
@@ -159,10 +161,10 @@ export default function LLMProfileSettings() {
         logado. A configuração feita na partida, em "Configurar LLM", tem prioridade enquanto a aba estiver aberta.
       </p>
 
-      {!loaded ? (
+      {!loaded || saved === undefined ? (
         <p className="message system">Carregando...</p>
       ) : catalog ? (
-        <LLMSettingsForm catalog={catalog} saved={saved} onSaved={setSaved} />
+        <LLMSettingsForm catalog={catalog} saved={saved} onSaved={onSavedChange} />
       ) : (
         <div className="form-error" role="alert">{loadError ?? 'Não foi possível carregar os provedores.'}</div>
       )}

@@ -23,6 +23,7 @@ import { ApiError } from '../api/client'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import { cloneGame } from '../chess/utils'
 import type { LLMConfig } from '../llmConfig'
+import type { CoachSettings } from '../useCoachSettings'
 import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
 import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
@@ -41,6 +42,8 @@ interface GameBoardProps {
   userColor: Color
   mode?: GameMode
   llmConfig: LLMConfig | null
+  // Whether the coach has LLM settings to use (this tab's or the profile's), and where they come from.
+  coach: CoachSettings
   onLLMConfigChange: (config: LLMConfig | null) => void
   // Called once when a game played against the engine ends, with its PGN and result (1-0, 0-1, 1/2-1/2).
   onGameFinished?: (pgn: string, result: string) => void
@@ -128,6 +131,7 @@ export default function GameBoard({
   userColor,
   mode = 'training',
   llmConfig,
+  coach,
   onLLMConfigChange,
   onGameFinished,
   onNewGame,
@@ -849,6 +853,7 @@ export default function GameBoard({
       {llmSettingsOpen && (
         <LLMSettings
           config={llmConfig}
+          profileSaved={coach.profileSaved}
           onSave={config => {
             onLLMConfigChange(config)
             setLlmSettingsOpen(false)

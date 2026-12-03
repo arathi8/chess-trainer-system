@@ -1,5 +1,6 @@
 // The app's one HTTP client: every call to the backend goes through apiFetch, which sends the stored
-// login and turns failures into an ApiError carrying the backend's message.
+// login and the interface's language, and turns failures into an ApiError carrying the backend's message.
+import { currentLanguage } from '../i18n'
 
 export const API_BASE_URL = 'http://localhost:8000/api'
 
@@ -57,7 +58,12 @@ export async function apiFetch(path: string, init: RequestInit = {}, allow: numb
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+      headers: {
+        ...init.headers,
+        // The coach answers in this language; each request says it, so the backend keeps nothing.
+        'Accept-Language': currentLanguage(),
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      }
     })
   } catch {
     throw new ApiError('Não foi possível conectar ao servidor.', 0)

@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import FriendRequest, Game, User, UserLLMSettings, UserPhoto
+from models import FriendRequest, Game, User, UserLLMSettings, UserPhoto, UserPreferences
 from routers.errors import ApiError
 from schemas import (
     FriendAddRequest,
@@ -66,6 +66,11 @@ def update_profile(
         if taken is not None:
             raise ApiError(409, "username_taken", "This player name is already in use.")
 
+    language = changes.pop("language", None)
+    if language is not None:
+        if user.preferences is None:
+            user.preferences = UserPreferences()
+        user.preferences.language = language
     for field, value in changes.items():
         setattr(user, field, value)
     try:

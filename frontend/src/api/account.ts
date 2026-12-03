@@ -1,5 +1,6 @@
 // /api/auth and /api/users/me: the user's account, profile, games, friends and saved LLM settings.
 import { ApiError, apiFetch, apiRequest, getToken, setToken } from './client'
+import type { Language } from '../i18n'
 
 export interface UserProfile {
   id: number
@@ -9,6 +10,8 @@ export interface UserProfile {
   email: string
   created_at: string
   has_photo: boolean
+  // null until the user picks a language; the browser's choice applies meanwhile.
+  language: Language | null
 }
 
 // The saved LLM settings. The API key is never sent back to the browser, only whether one is saved.
@@ -109,7 +112,7 @@ export async function restoreSession(): Promise<UserProfile | null> {
 
 // --- Profile ---
 
-export const updateProfile = (changes: Partial<Pick<UserProfile, 'username' | 'real_name' | 'age'>>) =>
+export const updateProfile = (changes: Partial<Pick<UserProfile, 'username' | 'real_name' | 'age' | 'language'>>) =>
   apiRequest<UserProfile>('/users/me', { method: 'PATCH', body: changes })
 
 // --- Photo ---

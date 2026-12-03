@@ -466,3 +466,9 @@ button:disabled{opacity:.6;cursor:default}
 .pgn-move{display:inline;background:none;border:0;padding:0 2px;margin:0 -1px;font:inherit;color:var(--gold-light);border-bottom:1px dotted #b8955799;border-radius:3px;cursor:pointer;transition:background-color .12s ease}
 .pgn-move:hover{background:#b8955724;border-bottom-color:transparent}
 .pgn-move:focus-visible{outline:1px solid var(--gold);outline-offset:1px}
+
+/* Language switcher: docked bottom-right on every screen (the friends bar is bottom-left) */
+.language-switcher{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;background:var(--panel);border:1px solid #3a4038;border-radius:999px;padding:3px;box-shadow:0 8px 25px #00000066}
+.language-switcher button{background:none;border:0;border-radius:999px;padding:6px 11px;color:#abb0a8;font-size:11px;font-weight:800;letter-spacing:.6px;cursor:pointer}
+.language-switcher button:hover{color:#e5e4db}
+.language-switcher button.active{background:var(--gold-light);color:#1d211a}

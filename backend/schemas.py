@@ -9,6 +9,8 @@ RealName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 Age = Annotated[int, Field(ge=5, le=120)]
 # The upper bound keeps the password hashing cost bounded.
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
+# The interface languages; the same as the coach's prompts (services.language.LANGUAGES).
+Language = Literal["pt", "en"]
 
 
 class RegisterRequest(BaseModel):
@@ -30,6 +32,7 @@ class ProfileUpdateRequest(BaseModel):
     username: Optional[Username] = None
     real_name: Optional[RealName] = None
     age: Optional[Age] = None
+    language: Optional[Language] = None
 
 
 class UserPublic(BaseModel):
@@ -49,6 +52,8 @@ class UserProfile(UserPublic):
     email: str
     created_at: datetime
     has_photo: bool
+    # None until the user picks a language; the browser's choice applies meanwhile.
+    language: Optional[Language] = None
 
 
 class AuthResponse(BaseModel):

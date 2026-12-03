@@ -91,11 +91,19 @@ class User(Base):
     llm_settings: Mapped[Optional["UserLLMSettings"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", uselist=False
     )
+    preferences: Mapped[Optional["UserPreferences"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
 
     @property
     def has_photo(self) -> bool:
         # The photo bytes are deferred, so this does not load them.
         return self.photo is not None
+
+    @property
+    def language(self) -> Optional[str]:
+        """The interface language the user chose, or None if they never did."""
+        return self.preferences.language if self.preferences else None
 
 
 Index("uq_users_username_lower", func.lower(User.__table__.c.username), unique=True)
@@ -180,3 +188,16 @@ class UserLLMSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
     user: Mapped[User] = relationship(back_populates="llm_settings")
+
+
+class UserPreferences(Base):
+    """Interface choices that follow the user across devices. A table of its own, like the photo and the LLM
+    settings, so adding it does not change the users table (there are no migrations)."""
+
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # One of the interface languages (schemas.Language).
+    language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="preferences")

@@ -157,7 +157,8 @@ button {
 .chat-head>div:nth-child(2){flex:1}
 .chat-head b{font-size:12px;display:block}
 .chat-head span{font-size:10px;color:#7f897d;display:block;margin-top:4px}
-.chat-content{padding:20px;flex:1;overflow-y:auto}
+/* The extra bottom padding lets the panel's last items scroll clear of the language switcher. */
+.chat-content{padding:20px 20px 64px;flex:1;overflow-y:auto}
 .message{margin:18px 0;font-size:12px;line-height:1.6;color:#c1c5bd}
 .message.system{color:#8b9487;font-style:italic;font-size:11px}
 .game-layout.finished{grid-template-columns:270px minmax(500px,1fr) 400px}
@@ -199,9 +200,6 @@ button {
 .history-panel,.center-stage{overflow-y:auto}
 .chat-panel{min-height:0;overflow:hidden}
 .chat-content{min-height:0}
-.chat-input{margin:0 18px 18px;background:#222721;border:1px solid #384237;border-radius:6px;display:flex;padding:4px}
-.chat-input input{background:none;border:0;outline:0;color:#e7e4d9;padding:8px;font-size:11px;min-width:0;flex:1}
-.chat-input button{border:0;background:var(--gold);color:#1d2118;border-radius:4px;width:33px;display:grid;place-items:center}
 
 .loader-page{min-height:100vh;background:radial-gradient(circle at 50% 35%,#2d332a 0,transparent 38%),#111311;color:var(--cream)}
 .loader-page .topbar{padding:0 6vw}

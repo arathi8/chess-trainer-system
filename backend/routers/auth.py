@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import AuthSession, User
+from routers.errors import ApiError
 from schemas import AuthResponse, LoginRequest, RegisterRequest
 from services import presence_service
 from services.auth_service import (
@@ -16,8 +17,6 @@ from services.auth_service import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-EMAIL_TAKEN = "Este email já está cadastrado."
-USERNAME_TAKEN = "Este nome de jogador já está em uso."
 
 
 @router.post("/register", response_model=AuthResponse, status_code=201)
@@ -25,9 +24,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     """Creates the account and logs it in."""
     email = payload.email.lower()
     if db.scalar(select(User.id).where(User.email == email)) is not None:
-        raise HTTPException(status_code=409, detail=EMAIL_TAKEN)
+        raise ApiError(409, "email_taken", "This email is already registered.")
     if db.scalar(select(User.id).where(func.lower(User.username) == payload.username.lower())) is not None:
-        raise HTTPException(status_code=409, detail=USERNAME_TAKEN)
+        raise ApiError(409, "username_taken", "This player name is already in use.")
 
     user = User(
         username=payload.username,
@@ -42,7 +41,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     except IntegrityError:
         # Someone registered the same email or name between the checks above and the insert.
         db.rollback()
-        raise HTTPException(status_code=409, detail="Email ou nome de jogador já cadastrado.")
+        raise ApiError(409, "account_taken", "Email or player name already registered.")
 
     return AuthResponse(token=create_session(db, user), user=user)
 
@@ -52,7 +51,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = authenticate(db, payload.email, payload.password)
     if user is None:
         # Same message for an unknown email and a wrong password.
-        raise HTTPException(status_code=401, detail="Email ou senha inválidos.")
+        raise ApiError(401, "invalid_credentials", "Invalid email or password.")
     return AuthResponse(token=create_session(db, user), user=user)
 
 

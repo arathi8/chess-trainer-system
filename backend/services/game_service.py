@@ -13,13 +13,13 @@ def validate_pgn(pgn: str) -> None:
     try:
         game = chess.pgn.read_game(io.StringIO(pgn))
     except Exception as e:  # python-chess can raise several parsing errors
-        raise InvalidPGNError(f"PGN inválido: {e}") from e
+        raise InvalidPGNError(f"Invalid PGN: {e}") from e
     if game is None:
-        raise InvalidPGNError("PGN inválido: nenhuma partida encontrada.")
+        raise InvalidPGNError("Invalid PGN: no game found.")
     if game.errors:
-        raise InvalidPGNError(f"PGN inválido: {game.errors[0]}")
+        raise InvalidPGNError(f"Invalid PGN: {game.errors[0]}")
     if game.next() is None:
-        raise InvalidPGNError("PGN inválido: a partida não tem lances.")
+        raise InvalidPGNError("Invalid PGN: the game has no moves.")
 
 
 def read_headers(pgn: str) -> dict[str, Optional[str]]:

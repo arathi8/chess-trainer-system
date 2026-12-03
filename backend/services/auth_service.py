@@ -5,13 +5,14 @@ from typing import Annotated, Optional
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import AuthSession, User, utcnow
+from routers.errors import ApiError
 
 SESSION_TTL = timedelta(days=30)
 
@@ -79,11 +80,7 @@ def get_current_session(
     """FastAPI dependency: the valid login behind the request's bearer token, or 401."""
     session = _find_session(db, credentials)
     if session is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Não autenticado.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(401, "not_authenticated", "Not authenticated.", headers={"WWW-Authenticate": "Bearer"})
     return session
 
 

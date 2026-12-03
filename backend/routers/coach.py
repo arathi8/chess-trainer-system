@@ -3,8 +3,9 @@ endpoints ("Stockfish decides, the LLM explains"), and all answer with the coach
 
 from typing import Annotated, Callable, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 
+from routers.errors import ApiError
 from schemas import (
     CoachMoveRequest,
     CoachOpeningIntroRequest,
@@ -54,11 +55,12 @@ def answer(payload: LLMRequest, user: OptionalUser, write: Callable[..., str]) -
     try:
         return CoachResponse(text=write(**resolve_llm_settings(payload, user)))
     except LLMNotConfiguredError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise ApiError(400, "llm_not_configured", str(e))
     except LLMError as e:
-        raise HTTPException(status_code=502, detail=f"LLM provider error: {e}")
+        # The provider's own message (e.g. an invalid key), shown to the user as it came.
+        raise ApiError(502, "llm_provider_error", f"LLM provider error: {e}", message=str(e))
     except ValueError as e:
-        raise HTTPException(status_code=500, detail=f"LLM configuration error: {e}")
+        raise ApiError(500, "llm_configuration_error", f"LLM configuration error: {e}", message=str(e))
 
 
 @router.get("/providers", response_model=LLMProvidersResponse)
@@ -90,7 +92,7 @@ def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLan
             **llm,
         ))
     except KeyError as e:
-        raise HTTPException(status_code=400, detail=f"Invalid game stats: missing {e}")
+        raise ApiError(400, "invalid_game_stats", f"Invalid game stats: missing {e}")
 
 
 @router.post("/opening-intro", response_model=CoachResponse)
@@ -99,7 +101,7 @@ def opening_intro(payload: CoachOpeningIntroRequest, user: OptionalUser, languag
     try:
         overview = opening_overview(payload.name)
     except UnknownOpeningError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise ApiError(404, "unknown_opening", str(e), name=payload.name)
     analysis = payload.position_analysis.model_dump() if payload.position_analysis else None
     return answer(payload, user, lambda **llm: generate_opening_intro(overview, payload.color, analysis, language=language, **llm))
 
@@ -110,9 +112,9 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: R
     try:
         context = theory_move_context(payload.name, payload.moves)
     except UnknownOpeningError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise ApiError(404, "unknown_opening", str(e), name=payload.name)
     except NotInTheoryError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise ApiError(400, "not_in_theory", str(e))
     analysis = payload.move_analysis.model_dump() if payload.move_analysis else None
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
         payload.name, payload.color, context, analysis, language=language, **llm,

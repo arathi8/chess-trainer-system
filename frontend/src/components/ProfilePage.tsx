@@ -6,6 +6,7 @@ import type { FriendsState } from '../useFriends'
 import { resizeToAvatar } from '../imageUtils'
 import Avatar from './Avatar'
 import LLMProfileSettings from './LLMProfileSettings'
+import { errorText } from '../api/client'
 
 const ArrowLeft = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -13,7 +14,6 @@ const ArrowLeft = ({ size = 15 }: { size?: number }) => (
   </svg>
 )
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })

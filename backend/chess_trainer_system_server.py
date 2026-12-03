@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import init_db
 from routers import auth, coach, engine, report, repertoire, users
+from routers.errors import register_error_handlers
 from services.openings_service import load_openings
 
 @asynccontextmanager
@@ -33,6 +34,9 @@ app.add_middleware(
 # /api/repertoire serve deterministic data, and /api/auth and /api/users/me the user accounts.
 for module in (engine, coach, report, repertoire, auth, users):
     app.include_router(module.router)
+
+# Errors carry a code the frontend translates (see routers/errors.py).
+register_error_handlers(app)
 
 
 if __name__ == "__main__":

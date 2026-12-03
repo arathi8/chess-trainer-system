@@ -1,6 +1,8 @@
 """The theory of the openings the user can study (Lichess dataset)."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
+
+from routers.errors import ApiError
 
 from schemas import RepertoireCatalogResponse, RepertoireTreeResponse
 from services.repertoire_service import UnknownOpeningError, build_repertoire_tree, list_repertoire_catalog
@@ -20,4 +22,4 @@ def repertoire_tree(name: str):
     try:
         return build_repertoire_tree(name)
     except UnknownOpeningError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise ApiError(404, "unknown_opening", str(e), name=name)

@@ -1,12 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import FriendRequest, Game, User, UserLLMSettings, UserPhoto
+from routers.errors import ApiError
 from schemas import (
     FriendAddRequest,
     FriendOut,
@@ -36,7 +37,7 @@ def _game_out(game: Game) -> GameOut:
 def _get_own_game(db: Session, user: User, game_id: int) -> Game:
     game = db.scalar(select(Game).where(Game.id == game_id, Game.user_id == user.id))
     if game is None:
-        raise HTTPException(status_code=404, detail="Partida não encontrada.")
+        raise ApiError(404, "game_not_found", "Game not found.")
     return game
 
 
@@ -55,7 +56,7 @@ def update_profile(
 ):
     changes = payload.model_dump(exclude_unset=True)
     if any(value is None for value in changes.values()):
-        raise HTTPException(status_code=400, detail="Campos enviados não podem ser nulos.")
+        raise ApiError(400, "null_fields", "Fields sent cannot be null.")
 
     new_username = changes.get("username")
     if new_username is not None:
@@ -63,7 +64,7 @@ def update_profile(
             select(User.id).where(func.lower(User.username) == new_username.lower(), User.id != user.id)
         )
         if taken is not None:
-            raise HTTPException(status_code=409, detail="Este nome de jogador já está em uso.")
+            raise ApiError(409, "username_taken", "This player name is already in use.")
 
     for field, value in changes.items():
         setattr(user, field, value)
@@ -71,7 +72,7 @@ def update_profile(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Este nome de jogador já está em uso.")
+        raise ApiError(409, "username_taken", "This player name is already in use.")
     return user
 
 
@@ -104,7 +105,7 @@ def add_game(
     try:
         validate_pgn(payload.pgn)
     except InvalidPGNError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise ApiError(400, "invalid_pgn", str(e))
 
     game = Game(user_id=user.id, pgn=payload.pgn)
     db.add(game)
@@ -126,7 +127,6 @@ def delete_game(game_id: int, user: User = Depends(get_current_user), db: Sessio
 
 # --- Friends ---
 
-ALREADY_FRIENDS = "Vocês já são amigos."
 
 
 def _friend_out(friend: User, online: bool) -> FriendOut:
@@ -156,7 +156,7 @@ def list_friends(user: User = Depends(get_current_user), db: Session = Depends(g
 def remove_friend(friend_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     friend = next((f for f in user.friends if f.id == friend_id), None)
     if friend is None:
-        raise HTTPException(status_code=404, detail="Amigo não encontrado.")
+        raise ApiError(404, "friend_not_found", "Friend not found.")
     user.friends.remove(friend)
     friend.friends.remove(user)
     db.commit()
@@ -186,11 +186,11 @@ def send_friend_request(
     """Asks another user, by player name, to be friends. No friendship exists until they accept."""
     target = db.scalar(select(User).where(func.lower(User.username) == payload.username.lower()))
     if target is None:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+        raise ApiError(404, "user_not_found", "User not found.")
     if target.id == user.id:
-        raise HTTPException(status_code=400, detail="Você não pode adicionar a si mesmo como amigo.")
+        raise ApiError(400, "cannot_befriend_self", "You cannot add yourself as a friend.")
     if target in user.friends:
-        raise HTTPException(status_code=409, detail=ALREADY_FRIENDS)
+        raise ApiError(409, "already_friends", "You are already friends.")
 
     existing = db.scalar(
         select(FriendRequest).where(
@@ -202,10 +202,12 @@ def send_friend_request(
     )
     if existing is not None:
         if existing.sender_id == user.id:
-            raise HTTPException(status_code=409, detail="Você já enviou uma solicitação para este usuário.")
-        raise HTTPException(
-            status_code=409,
-            detail=f"{target.username} já enviou uma solicitação para você. Aceite-a nas solicitações recebidas.",
+            raise ApiError(409, "request_already_sent", "You already sent a request to this user.")
+        raise ApiError(
+            409,
+            "request_already_received",
+            f"{target.username} already sent you a request: accept it among the received ones.",
+            username=target.username,
         )
 
     friend_request = FriendRequest(sender_id=user.id, receiver_id=target.id)
@@ -214,7 +216,7 @@ def send_friend_request(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Você já enviou uma solicitação para este usuário.")
+        raise ApiError(409, "request_already_sent", "You already sent a request to this user.")
     return _request_out(friend_request, target)
 
 
@@ -227,7 +229,7 @@ def _get_request_of(db: Session, user: User, request_id: int) -> FriendRequest:
         )
     )
     if friend_request is None:
-        raise HTTPException(status_code=404, detail="Solicitação não encontrada.")
+        raise ApiError(404, "request_not_found", "Request not found.")
     return friend_request
 
 
@@ -238,7 +240,7 @@ def accept_friend_request(
     """Accepts a request sent to the user. Only now does the (mutual) friendship start."""
     friend_request = _get_request_of(db, user, request_id)
     if friend_request.receiver_id != user.id:
-        raise HTTPException(status_code=403, detail="Só quem recebeu a solicitação pode aceitá-la.")
+        raise ApiError(403, "request_not_received", "Only the user who received the request can accept it.")
 
     sender = friend_request.sender
     db.delete(friend_request)
@@ -249,7 +251,7 @@ def accept_friend_request(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail=ALREADY_FRIENDS)
+        raise ApiError(409, "already_friends", "You are already friends.")
     return _friend_out(sender, sender.id in presence_service.online_ids(db, [sender.id]))
 
 
@@ -272,23 +274,25 @@ async def set_photo(
     db: Session = Depends(get_db),
 ):
     """Sets the profile photo. The body is the raw image (JPEG, PNG or WebP), up to 1 MB."""
-    too_large = HTTPException(status_code=413, detail="A foto deve ter no máximo 1 MB.")
+    def too_large() -> ApiError:
+        return ApiError(413, "photo_too_large", "The photo must be at most 1 MB.", max_mb=MAX_PHOTO_BYTES // 1_000_000)
+
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_PHOTO_BYTES:
-        raise too_large
+        raise too_large()
 
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
         if size > MAX_PHOTO_BYTES:
-            raise too_large
+            raise too_large()
         chunks.append(chunk)
     data = b"".join(chunks)
 
     content_type = detect_image_type(data)
     if content_type is None:
-        raise HTTPException(status_code=415, detail="Envie uma imagem JPEG, PNG ou WebP.")
+        raise ApiError(415, "photo_type", "Send a JPEG, PNG or WebP image.")
 
     if user.photo is None:
         user.photo = UserPhoto(content_type=content_type, data=data)
@@ -302,7 +306,7 @@ async def set_photo(
 @router.get("/photo")
 def get_photo(user: User = Depends(get_current_user)):
     if user.photo is None:
-        raise HTTPException(status_code=404, detail="Você não tem foto de perfil.")
+        raise ApiError(404, "no_photo", "You have no profile photo.")
     return Response(
         content=user.photo.data,
         media_type=user.photo.content_type,
@@ -344,9 +348,9 @@ def set_llm_settings(
     provider = payload.provider.lower()
     option = get_provider_options()["providers"].get(provider)
     if option is None:
-        raise HTTPException(status_code=400, detail="Provedor desconhecido.")
+        raise ApiError(400, "unknown_provider", "Unknown provider.")
     if payload.base_url and not payload.base_url.lower().startswith(("http://", "https://")):
-        raise HTTPException(status_code=400, detail="A URL base deve começar com http:// ou https://.")
+        raise ApiError(400, "invalid_base_url", "The base URL must start with http:// or https://.")
 
     current = user.llm_settings
     new_key = (payload.api_key or "").strip()
@@ -365,7 +369,7 @@ def set_llm_settings(
         api_key_encrypted = current.api_key_encrypted
 
     if option["requires_api_key"] and api_key_encrypted is None:
-        raise HTTPException(status_code=400, detail="Informe a chave de API deste provedor.")
+        raise ApiError(400, "api_key_required", "Enter this provider's API key.")
 
     if current is None:
         current = UserLLMSettings(provider=provider)

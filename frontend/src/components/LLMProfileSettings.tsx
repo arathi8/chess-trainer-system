@@ -4,8 +4,8 @@ import { deleteLLMSettings, saveLLMSettings } from '../api/account'
 import type { LLMSettings } from '../api/account'
 import { fetchLLMProviders } from '../api/coach'
 import type { LLMProviderCatalog } from '../api/coach'
+import { errorText } from '../api/client'
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')
 
 interface FormProps {
   catalog: LLMProviderCatalog

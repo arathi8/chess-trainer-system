@@ -14,7 +14,7 @@ from services.report_service import (
 SYSTEM_PROMPT = "You are a chess expert assistant. Respond using Markdown formatting."
 TIMEOUT = 60.0
 
-MISSING_API_KEY_MESSAGE = "Você precisa configurar sua LLM para avaliar lances."
+MISSING_API_KEY_MESSAGE = "Configure an LLM (provider and API key) for the coach."
 
 DEFAULT_PROVIDER = "gemini"
 

@@ -1,16 +1,15 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
-import type { CSSProperties } from 'react'
 import type { Move } from 'chess.js'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
+import ChessBoardView from './ChessBoardView'
 import LLMSettings from './LLMSettings'
 import GameReport from './GameReport'
 import MoveList from './MoveList'
 import BoardControls from './BoardControls'
 import ConfirmDialog from './ConfirmDialog'
 import CoachMarkdown from './CoachMarkdown'
-import { useFitSquare } from '../useFitSquare'
+import { useMoveNavigation } from '../useMoveNavigation'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
 import type { CoachReport } from './GameReport'
@@ -27,7 +26,7 @@ import type { Outcome, Termination } from '../chess/outcome'
 import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
-import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, navigate, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
+import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
 import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
@@ -64,30 +63,11 @@ const failureText = (err: unknown, fallback: string) => (err instanceof ApiError
 
 const MIN_MOVES_FOR_REPORT = 3
 
-// Tints the origin and destination squares of the move on the board, as lichess does.
-const LAST_MOVE_STYLE = { backgroundColor: 'rgba(155, 199, 0, 0.41)' }
-
 // A player's pawn. On the dark background the solid glyph (♟) reads as the light, white piece and
 // the hollow one (♙) as the black piece, the reverse of their Unicode names.
 const PlayerPiece = ({ color }: { color: Color }) => (
   <span className="player-piece" aria-hidden="true">{color === 'white' ? '♟' : '♙'}</span>
 )
-
-const lastMoveStyles = (move?: MoveNode) =>
-  move ? { [move.from]: LAST_MOVE_STYLE, [move.to]: LAST_MOVE_STYLE } : {}
-
-// Click-to-move: the picked piece's square, and dots on the squares it can move to (rings on captures).
-const PICKED_STYLE = { backgroundColor: 'rgba(20, 85, 30, 0.5)' }
-const TARGET_STYLE = { background: 'radial-gradient(circle, rgba(20, 85, 30, 0.5) 19%, transparent 20%)' }
-const CAPTURE_STYLE = { background: 'radial-gradient(circle, transparent 79%, rgba(20, 85, 30, 0.45) 80%)' }
-
-function pickedStyles(fen: string, square: Square) {
-  const styles: Record<string, CSSProperties> = { [square]: PICKED_STYLE }
-  for (const move of new Chess(fen).moves({ square, verbose: true })) {
-    styles[move.to] = move.captured ? CAPTURE_STYLE : TARGET_STYLE
-  }
-  return styles
-}
 
 // Player name from the PGN headers, ignoring the "?" placeholder.
 function importedName(game: Chess, header: 'White' | 'Black', fallback: string): string {
@@ -135,22 +115,26 @@ export default function GameBoard({
   // The move the coach stays on after one of its PGN links is clicked: the board then shows the line
   // it cites, which the coach keeps explaining until the user picks a move in the history.
   const [coachHoldId, setCoachHoldId] = useState<string | null>(null)
-  // Click-to-move: the square of the piece the user clicked, waiting for a target square.
-  const [pickedSquare, setPickedSquare] = useState<Square | null>(null)
   const [reportMessage, setReportMessage] = useState<string | null>(null)
 
   // The game's moves, and the one shown on the board. The tree also lives in a ref: async work
   // (analyses, the report) must read its latest state, not the one of the render that started it.
   const [tree, setTree] = useState<MoveTree>(() => treeFromGame(initialGame ?? new Chess()))
   const treeRef = useRef(tree)
-  const [cursorId, setCursorId] = useState(() => lineEnd(tree, ROOT))
+  // The move on the board: it follows the game as it is played, until the user navigates elsewhere.
+  const navigation = useMoveNavigation(tree)
+  const { cursorId, goTo } = navigation
 
   // The coach's explanations, per move; explainingId is the move being explained.
   const [explanations, setExplanations] = useState<Record<string, string>>({})
   const [explainingId, setExplainingId] = useState<string | null>(null)
 
+  // The latest game, for async work (engine replies, the end of the game). Updated after each render,
+  // before any handler or effect can read it.
   const gameRef = useRef<Chess>(game)
-  gameRef.current = game
+  useLayoutEffect(() => {
+    gameRef.current = game
+  }, [game])
 
   const updateTree = (update: (current: MoveTree) => MoveTree) => {
     treeRef.current = update(treeRef.current)
@@ -170,8 +154,6 @@ export default function GameBoard({
   const gameStartedRef = useRef(false)
   const moveCoachRef = useRef<HTMLDivElement>(null)
   const reportSlideRef = useSlideOnShift<HTMLDivElement>()
-  // The board fills its area: the largest square that fits, so the centre never scrolls.
-  const { ref: boardAreaRef, size: boardAreaSize } = useFitSquare<HTMLDivElement>()
 
   // Plies are 0-based half-moves: even = White's moves.
   const isUserPly = (ply: number) => (ply % 2 === 0) === (userColor === 'white')
@@ -185,7 +167,6 @@ export default function GameBoard({
       id = added.id
       return added.tree
     })
-    setCursorId(cursor => (cursor === tip ? id : cursor))
     return id
   }
 
@@ -284,8 +265,7 @@ export default function GameBoard({
       isNew = added.tree !== current
       return added.tree
     })
-    setCursorId(id)
-    setPickedSquare(null)
+    goTo(id)
     if (isNew) requestEngineAnalysis(id)
     return true
   }
@@ -314,7 +294,6 @@ export default function GameBoard({
       if (!move) return false
 
       setGame(gameCopy)
-      setPickedSquare(null)
       analyseInBackground(playMainlineMove(move))
 
       if (!gameCopy.isGameOver()) {
@@ -489,26 +468,23 @@ export default function GameBoard({
     }
   }, [game])
 
-  const tipId = lineEnd(tree, ROOT)
-  const viewingPast = cursorId !== tipId
+  const viewingPast = !navigation.atTip
 
-  // Reads the tree from its ref: stable, so the keyboard listener is not re-attached on every move.
   // Navigating counts as picking a move: after the game, the coach opens for a classified one.
+  const navigateTo = navigation.onNavigate
   const onNavigate = useCallback(
     (action: Navigation) => {
-      setCursorId(cursor => navigate(treeRef.current, cursor, action))
-      setPickedSquare(null)
+      navigateTo(action)
       setMovePicked(true)
     },
-    []
+    [navigateTo]
   )
 
   // After the game, picking a move in the history (again, if it is already selected) brings the
   // per-move coach into view.
   const selectMove = (id: string) => {
-    setCursorId(id)
+    goTo(id)
     setCoachHoldId(null)
-    setPickedSquare(null)
     setMovePicked(id !== ROOT)
     if (gameFinished && id !== ROOT) setCoachScrollRequest(n => n + 1)
   }
@@ -527,26 +503,11 @@ export default function GameBoard({
 
   const displayFen = fenAt(tree, cursorId)
 
-  // Click-to-move picks the pieces of the side the user moves: during the game their own (even while
-  // the engine thinks, to move once it has replied), after it the side to move in the position shown.
-  const shownPosition = new Chess(displayFen)
-  const movableColor = gameFinished ? shownPosition.turn() : userColor === 'white' ? 'w' : 'b'
-  const canPick = gameFinished || (!viewingPast && !game.isGameOver())
-  const isPickable = (color?: string) => canPick && color === movableColor
-  // A pick whose piece has since been captured, or that no longer applies, is ignored.
-  const activePick = pickedSquare && isPickable(shownPosition.get(pickedSquare)?.color) ? pickedSquare : null
-
-  const onSquareClick = (square: Square, pieceType?: string) => {
-    if (activePick && square !== activePick && onDrop(activePick, square)) return
-    setPickedSquare(isPickable(pieceType?.[0]) && square !== activePick ? square : null)
-  }
-
-  // react-chessboard keeps the drop handler it had when a drag started: a piece picked up while the
-  // engine was thinking would be dropped with that stale state. The board calls the latest handlers.
-  const boardHandlersRef = useRef({ onDrop, onSquareClick })
-  useLayoutEffect(() => {
-    boardHandlersRef.current = { onDrop, onSquareClick }
-  })
+  // The pieces the user may move: during the game their own (even while the engine thinks, to move once it
+  // has replied) and only on the current position; after it, the side to move in any position shown.
+  const movable: 'w' | 'b' | null = gameFinished
+    ? (displayFen.split(' ')[1] as 'w' | 'b')
+    : !viewingPast && !game.isGameOver() ? (userColor === 'white' ? 'w' : 'b') : null
 
   // A move the coach cites in PGN: its sequence is added to the history up to that move (reusing the
   // moves already there), the board shows that position, and the new moves are classified one at a
@@ -567,8 +528,7 @@ export default function GameBoard({
       }
       return next
     })
-    setCursorId(id)
-    setPickedSquare(null)
+    goTo(id)
     setMovePicked(true)
     void (async () => {
       for (const nodeId of added) await requestEngineAnalysis(nodeId)
@@ -680,80 +640,45 @@ export default function GameBoard({
             </div>
           </div>
 
-          <div
-            className="board-area"
-            ref={boardAreaRef}
-            style={boardAreaSize ? { '--board-size': `${boardAreaSize}px` } as CSSProperties : undefined}
-          >
-            <div className="players">
-              <div>
-                <PlayerPiece color={userColor === 'white' ? 'black' : 'white'} />
-
+          <ChessBoardView
+            position={displayFen}
+            orientation={userColor}
+            movable={movable}
+            onMove={onDrop}
+            lastMove={selectedNode}
+            above={
+              <div className="players">
                 <div>
-                  <b>{isReview ? importedName(game, userColor === 'white' ? 'Black' : 'White', t('game.opponent')) : 'Stockfish'}</b>
-                  <small className={isEngineThinking && !viewingPast ? 'thinking' : undefined}>
-                    {t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
-                  </small>
+                  <PlayerPiece color={userColor === 'white' ? 'black' : 'white'} />
+                  <div>
+                    <b>{isReview ? importedName(game, userColor === 'white' ? 'Black' : 'White', t('game.opponent')) : 'Stockfish'}</b>
+                    <small className={isEngineThinking && !viewingPast ? 'thinking' : undefined}>
+                      {t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
+                    </small>
+                  </div>
                 </div>
               </div>
-            </div>
-
-            <div className="board-wrap" data-fit>
-              <div className="rank-labels">
-                {(userColor === 'white'
-                  ? [8, 7, 6, 5, 4, 3, 2, 1]
-                  : [1, 2, 3, 4, 5, 6, 7, 8]
-                ).map(r => (
-                  <span key={r}>{r}</span>
-                ))}
-              </div>
-
-              <div className="chessboard-container">
-                <Chessboard
-                  options={{
-                    position: displayFen,
-                    squareStyles: {
-                      ...lastMoveStyles(selectedNode),
-                      ...(activePick && pickedStyles(displayFen, activePick))
-                    },
-                    boardOrientation: userColor,
-                    onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                      Boolean(sourceSquare && targetSquare) &&
-                      boardHandlersRef.current.onDrop(sourceSquare as Square, targetSquare as Square),
-                    onSquareClick: ({ square, piece }) =>
-                      boardHandlersRef.current.onSquareClick(square as Square, piece?.pieceType)
-                  }}
+            }
+            below={
+              <>
+                <div className="players bottom">
+                  <div>
+                    <PlayerPiece color={userColor} />
+                    <div>
+                      <b>{isReview ? importedName(game, userColor === 'white' ? 'White' : 'Black', t('game.you')) : t('game.you')}</b>
+                      <small>{t('game.player')}</small>
+                    </div>
+                  </div>
+                </div>
+                <BoardControls
+                  canGoBack={cursorId !== ROOT}
+                  canGoForward={cursorId !== lineEnd(tree, cursorId)}
+                  keyboard={!llmSettingsOpen && !resignOpen}
+                  onNavigate={onNavigate}
                 />
-              </div>
-
-              <div className="file-labels">
-                {(userColor === 'white'
-                  ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
-                  : ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']
-                ).map(f => (
-                  <span key={f}>{f}</span>
-                ))}
-              </div>
-            </div>
-
-            <div className="players bottom">
-              <div>
-                <PlayerPiece color={userColor} />
-
-                <div>
-                  <b>{isReview ? importedName(game, userColor === 'white' ? 'White' : 'Black', t('game.you')) : t('game.you')}</b>
-                  <small>{t('game.player')}</small>
-                </div>
-              </div>
-            </div>
-
-            <BoardControls
-              canGoBack={cursorId !== ROOT}
-              canGoForward={cursorId !== lineEnd(tree, cursorId)}
-              keyboard={!llmSettingsOpen && !resignOpen}
-              onNavigate={onNavigate}
-            />
-          </div>
+              </>
+            }
+          />
         </section>
 
         <aside className="chat-panel">

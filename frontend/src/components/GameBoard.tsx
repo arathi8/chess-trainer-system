@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import type { Move } from 'chess.js'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -11,24 +11,23 @@ import ConfirmDialog from './ConfirmDialog'
 import CoachTextView from './CoachTextView'
 import MoveCoachPanel from './MoveCoachPanel'
 import { useMoveNavigation } from '../useMoveNavigation'
+import { useEngineGame } from '../useEngineGame'
 import { useCoachTexts } from '../useCoachTexts'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
 import { fetchCoachMove, fetchCoachReport } from '../api/coach'
 import type { ReportContext } from '../api/coach'
-import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
 import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
 import { ApiError } from '../api/client'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
-import { cloneGame } from '../chess/utils'
 import { detectTermination, importedOutcome, outcomeOf, pgnResult } from '../chess/outcome'
 import type { Outcome, Termination } from '../chess/outcome'
 import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
-import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, plyFromFen, setAnalysis, treeFromGame } from '../moveTree'
-import type { MoveNode, MoveTree, Navigation } from '../moveTree'
+import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel } from '../moveTree'
+import type { MoveNode, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
@@ -89,8 +88,6 @@ export default function GameBoard({
   onBackHome
 }: GameBoardProps) {
   const { t } = useTranslation()
-  const [game, setGame] = useState<Chess>(initialGame || new Chess())
-  const [isEngineThinking, setIsEngineThinking] = useState(false)
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
   const [resignOpen, setResignOpen] = useState(false)
 
@@ -118,10 +115,11 @@ export default function GameBoard({
   const [coachHoldId, setCoachHoldId] = useState<string | null>(null)
   const [reportMessage, setReportMessage] = useState<string | null>(null)
 
-  // The game's moves, and the one shown on the board. The tree also lives in a ref: async work
-  // (analyses, the report) must read its latest state, not the one of the render that started it.
-  const [tree, setTree] = useState<MoveTree>(() => treeFromGame(initialGame ?? new Chess()))
-  const treeRef = useRef(tree)
+  // The game against Stockfish (or the imported one) and its tree of moves; both sides' moves are
+  // classified in the background while the game goes on, for the history and the report.
+  const engineGame = useEngineGame({ initialGame, userColor, analyse: 'both' })
+  const { game, gameRef, tree, treeRef, updateTree, analyse } = engineGame
+  const isEngineThinking = engineGame.engineThinking
   // The move on the board: it follows the game as it is played, until the user navigates elsewhere.
   const navigation = useMoveNavigation(tree)
   const { cursorId, goTo } = navigation
@@ -129,26 +127,12 @@ export default function GameBoard({
   // The coach's texts: each move's explanation (move:<id>) and the report, kept per language.
   const coachTexts = useCoachTexts(llmConfig)
 
-  // The latest game, for async work (engine replies, the end of the game). Updated after each render,
-  // before any handler or effect can read it.
-  const gameRef = useRef<Chess>(game)
-  useLayoutEffect(() => {
-    gameRef.current = game
-  }, [game])
-
-  const updateTree = (update: (current: MoveTree) => MoveTree) => {
-    treeRef.current = update(treeRef.current)
-    setTree(treeRef.current)
-  }
-
   // The moves of the game itself: the start of the mainline. After the game, moves played past its
   // end extend the mainline for analysis, but take no part in the report.
   const gameMoves = () => mainline(treeRef.current).slice(0, gameRef.current.history().length)
 
   // Refs, not state: the report is assembled after async work, where state would be stale.
   const finishedRef = useRef(isReview)
-  const pendingAnalysesRef = useRef<Set<Promise<void>>>(new Set())
-  const lenientPliesRef = useRef<number[]>([])
   const reportContextRef = useRef<ReportContext | null>(null)
   const autoAnalysisStartedRef = useRef(false)
   const gameStartedRef = useRef(false)
@@ -158,92 +142,12 @@ export default function GameBoard({
   // Plies are 0-based half-moves: even = White's moves.
   const isUserPly = (ply: number) => (ply % 2 === 0) === (userColor === 'white')
 
-  // Appends a move of the running game; the board follows it unless the user is looking at an earlier move.
-  const playMainlineMove = (move: Move): string => {
-    const tip = lineEnd(treeRef.current, ROOT)
-    let id = tip
-    updateTree(current => {
-      const added = addMove(current, tip, move)
-      id = added.id
-      return added.tree
-    })
-    return id
-  }
-
-  // Classifies one move (either side's); the history badges stay hidden until the game ends.
-  const requestEngineAnalysis = async (nodeId: string) => {
-    const node = treeRef.current.nodes[nodeId]
-
-    try {
-      const analysis = await fetchMoveAnalysis(node.fenBefore, node.uci)
-      updateTree(current => setAnalysis(current, nodeId, analysis))
-    } catch (err) {
-      console.error('Classification error:', err)
-    }
-  }
-
-  // Training game: each move is analysed while the game goes on, so the report only waits for the last ones.
-  const analyseInBackground = (nodeId: string) => {
-    const analysis = requestEngineAnalysis(nodeId)
-    pendingAnalysesRef.current.add(analysis)
-    analysis.finally(() => pendingAnalysesRef.current.delete(analysis))
-  }
-
-  const requestEngineMove = async (currentFen: string) => {
-    setIsEngineThinking(true)
-
-    try {
-      const data = await fetchEngineMove(currentFen)
-
-      // The player resigned while the engine was thinking.
-      if (finishedRef.current) return
-
-      // The engine went easy on the user's previous move: the report still counts it as an error.
-      if (data.grace_applied) {
-        lenientPliesRef.current.push(plyFromFen(currentFen) - 1)
-      }
-
-      if (data.engine_move) {
-        const engineMove = data.engine_move
-        const gameCopy = cloneGame(gameRef.current)
-        const move = gameCopy.move({
-          from: engineMove.slice(0, 2) as Square,
-          to: engineMove.slice(2, 4) as Square,
-          promotion: (engineMove[4] || 'q') as 'n' | 'b' | 'r' | 'q'
-        })
-
-        if (move) {
-          setGame(gameCopy)
-          analyseInBackground(playMainlineMove(move))
-        }
-      }
-
-    } catch (err) {
-      console.error('Engine move error:', err)
-    } finally {
-      setIsEngineThinking(false)
-    }
-  }
-
-  const startGame = async () => {
-    const currentGame = gameRef.current
-
-    if (currentGame.isGameOver()) return
-
-    const currentTurn: Color =
-      currentGame.turn() === 'w' ? 'white' : 'black'
-
-    // If it is not the player's turn, the engine must make the first move.
-    if (currentTurn !== userColor) {
-      await requestEngineMove(currentGame.fen())
-    }
-  }
-
   useEffect(() => {
     // Guard: StrictMode runs effects twice in dev, which would request two opening engine moves.
     if (isReview || gameStartedRef.current) return
     gameStartedRef.current = true
-    startGame()
+    // The engine moves first when the user plays Black.
+    engineGame.start(gameRef.current)
   }, [])
 
   // After the game the board is for analysis: a move played from any position opens a variation
@@ -266,7 +170,7 @@ export default function GameBoard({
       return added.tree
     })
     goTo(id)
-    if (isNew) requestEngineAnalysis(id)
+    if (isNew) void analyse(id)
     return true
   }
 
@@ -274,38 +178,8 @@ export default function GameBoard({
     if (gameFinished) return playAnalysisMove(sourceSquare, targetSquare)
 
     // During the game, moves are played from the current position only, not while looking at an earlier one.
-    if (cursorId !== lineEnd(tree, ROOT)) return false
-
-    const currentTurn: Color = game.turn() === 'w' ? 'white' : 'black'
-
-    if (currentTurn !== userColor || isEngineThinking || game.isGameOver()) {
-      return false
-    }
-
-    try {
-      const gameCopy = cloneGame(game)
-
-      const move = gameCopy.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: 'q'
-      })
-
-      if (!move) return false
-
-      setGame(gameCopy)
-      analyseInBackground(playMainlineMove(move))
-
-      if (!gameCopy.isGameOver()) {
-        requestEngineMove(gameCopy.fen())
-      }
-
-      return true
-
-    } catch (err) {
-      console.error('Invalid move:', err)
-      return false
-    }
+    if (!navigation.atTip) return false
+    return engineGame.playUserMove(sourceSquare, targetSquare)
   }
 
   // The coach explains one analysed move (either side's), anchored on its engine analysis.
@@ -362,7 +236,7 @@ export default function GameBoard({
       result,
       termination,
       pgn: finalGame.pgn(),
-      lenient_plies: lenientPliesRef.current,
+      lenient_plies: engineGame.lenientPlies.current,
       imported
     }
     requestCoachReport()
@@ -381,7 +255,7 @@ export default function GameBoard({
 
     const worker = async () => {
       for (let nodeId = queue.shift(); nodeId; nodeId = queue.shift()) {
-        await requestEngineAnalysis(nodeId)
+        await analyse(nodeId)
         done += 1
         onProgress?.(done, total)
       }
@@ -407,13 +281,13 @@ export default function GameBoard({
     setGameFinished(true)
     setMovePicked(false)
     setOutcome(outcomeOf(finalGame, termination, userColor))
-    setIsEngineThinking(false)
+    engineGame.stop()
     setStatsLoading(true)
     onGameFinished?.(finalGame.pgn(), result)
 
     // Moves were analysed during the game: wait for the last ones, then retry any that failed.
     // The badges appear now, with the stats, while the coach's report is generated.
-    await Promise.allSettled([...pendingAnalysesRef.current])
+    await engineGame.waitForAnalyses()
     await analyseMoves('user')
 
     analyseOpponentMoves()
@@ -514,7 +388,7 @@ export default function GameBoard({
     goTo(id)
     setMovePicked(true)
     void (async () => {
-      for (const nodeId of added) await requestEngineAnalysis(nodeId)
+      for (const nodeId of added) await analyse(nodeId)
     })()
   }
 

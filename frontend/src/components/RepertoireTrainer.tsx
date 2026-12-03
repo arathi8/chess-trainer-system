@@ -5,6 +5,8 @@ import type { Move, Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Arrow } from 'react-chessboard'
 import CoachTextView from './CoachTextView'
+import { useEngineGame } from '../useEngineGame'
+import { ROOT, lineEnd, mainline } from '../moveTree'
 import MoveCoachPanel from './MoveCoachPanel'
 import { useCoachTexts } from '../useCoachTexts'
 import Modal from './Modal'
@@ -12,7 +14,7 @@ import LLMSettings from './LLMSettings'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
 import { fetchCoachOpeningIntro, fetchCoachTheoryMove } from '../api/coach'
-import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
+import { fetchMoveAnalysis } from '../api/engine'
 import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
 import { fetchRepertoireTree } from '../api/repertoire'
@@ -30,7 +32,7 @@ import {
   pathKey,
   pickOpponentMove
 } from '../repertoire/drill'
-import { cloneGame, formatMoves, moveNumberLabel, moveToUci, plyFromFen } from '../chess/utils'
+import { cloneGame, formatMoves, moveNumberLabel, moveToUci } from '../chess/utils'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
 import { detectTermination, outcomeOf } from '../chess/outcome'
 import type { Outcome } from '../chess/outcome'
@@ -92,7 +94,7 @@ interface Playout {
   stats: GameStats | null
   statsLoading: boolean
   // Why the stats are missing, translated when shown (repertoire.playout.<code>).
-  statsMessage: 'noMoves' | 'statsFailed' | 'engineFailed' | null
+  statsMessage: 'noMoves' | 'statsFailed' | null
 }
 
 const emptyStats = (): SessionStats => ({ userMoves: 0, firstTry: 0, linesCompleted: 0, errors: {} })
@@ -168,22 +170,14 @@ export default function RepertoireTrainer({
   const [stats, setStats] = useState<SessionStats>(emptyStats)
   const [deviation, setDeviation] = useState<Deviation | null>(null)
   const [playout, setPlayout] = useState<Playout | null>(null)
-  const [engineThinking, setEngineThinking] = useState(false)
+  // The play-out being played, for its end: it may come in the same handler that started it.
+  const playoutRef = useRef<Playout | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
 
   const evalRequestRef = useRef(0)
-  // Latest position, read by async engine replies (state captured in their closures would be stale).
-  const gameRef = useRef(game)
-  // Bumped whenever a play-out starts or is abandoned, so replies and stats from an old one are dropped.
-  const playoutRunRef = useRef(0)
-  // Run id of the play-out that has ended; its late engine replies are ignored.
-  const finishedRunRef = useRef(-1)
-  const playoutAnalysesRef = useRef<Map<number, AnalysedMove>>(new Map())
-  const pendingAnalysesRef = useRef<Set<Promise<void>>>(new Set())
-
-  useEffect(() => {
-    gameRef.current = game
-  }, [game])
+  // The game against Stockfish after theory: only the user's moves are classified, for their accuracy.
+  const playoutGame = useEngineGame({ userColor: color, analyse: 'user', onGameOver: next => finishPlayout(next, false) })
+  const engineThinking = playoutGame.engineThinking
 
   // Coach (LLM) presentation of the opening. Asked automatically when the screen opens with a LLM
   // configured, or right after one is configured in the settings dialog.
@@ -248,12 +242,11 @@ export default function RepertoireTrainer({
   const [phaseBeforeSummary, setPhaseBeforeSummary] = useState<Phase | null>(null)
   const reached = deepestOpening(path)
   const userTurn = Boolean(node && isUserTurn(node, color))
-  const userToMoveInPlayout = (game.turn() === 'w') === (color === 'white')
+  const userToMoveInPlayout = (playoutGame.game.turn() === 'w') === (color === 'white')
 
   const startLine = (repeat: string[] | null) => {
     if (!tree) return
-    playoutRunRef.current++
-    setEngineThinking(false)
+    playoutGame.stop()
     setForcedLine(repeat)
     setGame(new Chess())
     setPath([tree.tree])
@@ -261,6 +254,7 @@ export default function RepertoireTrainer({
     setPending(null)
     setPendingEval(null)
     setDeviation(null)
+    playoutRef.current = null
     setPlayout(null)
     setSelectedPly(null)
     setPhase('drill')
@@ -313,27 +307,9 @@ export default function RepertoireTrainer({
 
   // --- play-out: the game against Stockfish after theory ---
 
-  const storeAnalysis = (move: Move, analysis: MoveAnalysis) => {
-    const ply = plyFromFen(move.before)
-    playoutAnalysesRef.current.set(ply, { ...analysis, ply, san: move.san })
-  }
-
-  // Classifies one of the user's play-out moves without blocking the game.
-  const analyseInBackground = (move: Move) => {
-    const run = playoutRunRef.current
-    const task = fetchMoveAnalysis(move.before, moveToUci(move))
-      .then(analysis => {
-        if (playoutRunRef.current === run) storeAnalysis(move, analysis)
-      })
-      .catch(err => console.error('Play-out analysis error:', err))
-    pendingAnalysesRef.current.add(task)
-    task.finally(() => pendingAnalysesRef.current.delete(task))
-  }
-
   const finishPlayout = async (finalGame: Chess, stopped: boolean) => {
-    const run = playoutRunRef.current
-    finishedRunRef.current = run
-    setEngineThinking(false)
+    const sameGame = playoutGame.runToken()
+    playoutGame.stop()
     setPlayout(prev => prev && {
       ...prev,
       finished: true,
@@ -342,68 +318,34 @@ export default function RepertoireTrainer({
       statsMessage: null
     })
 
-    await Promise.allSettled([...pendingAnalysesRef.current])
-    if (playoutRunRef.current !== run) return
+    await playoutGame.waitForAnalyses()
+    if (!sameGame()) return
 
-    const moves = [...playoutAnalysesRef.current.values()].sort((a, b) => a.ply - b.ply)
+    // Only the user's moves after theory are analysed, so the accuracy covers exactly those.
+    const moves: AnalysedMove[] = mainline(playoutGame.treeRef.current)
+      .filter(node => node.ply >= (playoutRef.current?.theoryPlies ?? 0) && (node.ply % 2 === 0) === (color === 'white'))
+      .flatMap(node => (node.analysis ? [{ ply: node.ply, san: node.san, ...node.analysis }] : []))
     if (moves.length === 0) {
       setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'noMoves' })
       return
     }
     try {
-      // Only the user's moves after theory are analysed, so the accuracy covers exactly those.
-      const gameStats = await fetchGameStats({
-        user_color: color,
-        pgn: finalGame.pgn(),
-        moves,
-        total_user_moves: moves.length
-      })
-      if (playoutRunRef.current !== run) return
-      setPlayout(prev => prev && { ...prev, stats: gameStats, statsLoading: false })
+      const gameStats = await fetchGameStats({ user_color: color, pgn: finalGame.pgn(), moves, total_user_moves: moves.length })
+      if (sameGame()) setPlayout(prev => prev && { ...prev, stats: gameStats, statsLoading: false })
     } catch (err) {
       console.error('Play-out stats error:', err)
-      if (playoutRunRef.current === run) {
-        setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'statsFailed' })
-      }
-    }
-  }
-
-  const requestEngineMove = async (fen: string) => {
-    const run = playoutRunRef.current
-    setEngineThinking(true)
-    try {
-      const { engine_move } = await fetchEngineMove(fen)
-      // Dropped when the play-out was abandoned or ended ("Encerrar partida") while the engine thought.
-      if (playoutRunRef.current !== run || finishedRunRef.current === run) return
-      const next = cloneGame(gameRef.current)
-      next.move({
-        from: engine_move.slice(0, 2) as Square,
-        to: engine_move.slice(2, 4) as Square,
-        promotion: (engine_move[4] || 'q') as 'q' | 'r' | 'b' | 'n'
-      })
-      setGame(next)
-      setEngineThinking(false)
-      if (next.isGameOver()) finishPlayout(next, false)
-    } catch (err) {
-      console.error('Engine move error:', err)
-      if (playoutRunRef.current === run) {
-        setEngineThinking(false)
-        setPlayout(prev => prev && { ...prev, statsMessage: 'engineFailed' })
-      }
+      if (sameGame()) setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'statsFailed' })
     }
   }
 
   // Starts the game against Stockfish from `fromGame`; the engine moves first when it is its turn.
   const enterPlayout = (fromGame: Chess, theoryPlies: number) => {
-    playoutRunRef.current++
-    playoutAnalysesRef.current = new Map()
-    setPlayout({ theoryPlies, finished: false, result: null, stats: null, statsLoading: false, statsMessage: null })
+    const next: Playout = { theoryPlies, finished: false, result: null, stats: null, statsLoading: false, statsMessage: null }
+    playoutRef.current = next
+    setPlayout(next)
     setPhase('playout')
-    if (fromGame.isGameOver()) {
-      finishPlayout(fromGame, false)
-    } else if ((fromGame.turn() === 'w') !== (color === 'white')) {
-      requestEngineMove(fromGame.fen())
-    }
+    playoutGame.start(fromGame)
+    if (fromGame.isGameOver()) void finishPlayout(fromGame, false)
   }
 
   // --- drill input ---
@@ -446,21 +388,8 @@ export default function RepertoireTrainer({
     return true
   }
 
-  const onPlayoutDrop = (from: Square, to: Square): boolean => {
-    if (!playout || playout.finished || engineThinking || !userToMoveInPlayout) return false
-    const next = cloneGame(game)
-    let move: Move
-    try {
-      move = next.move({ from, to, promotion: 'q' })
-    } catch {
-      return false
-    }
-    setGame(next)
-    analyseInBackground(move)
-    if (next.isGameOver()) finishPlayout(next, false)
-    else requestEngineMove(next.fen())
-    return true
-  }
+  const onPlayoutDrop = (from: Square, to: Square): boolean =>
+    Boolean(playout && !playout.finished) && playoutGame.playUserMove(from, to)
 
   // "No": undo the move and guide the user back to theory.
   const stayInTheory = () => {
@@ -483,15 +412,15 @@ export default function RepertoireTrainer({
     })
     setStats(prev => ({ ...prev, userMoves: prev.userMoves + 1 }))
     setGame(pending.game)
-    gameRef.current = pending.game
     const theoryPlies = path.length - 1
     const doneEval = pendingEval?.status === 'done' ? pendingEval.analysis : null
     setPending(null)
     setPendingEval(null)
     enterPlayout(pending.game, theoryPlies)
     // The deviating move is the first play-out move: reuse its evaluation when it already arrived.
-    if (doneEval) storeAnalysis(pending.move, doneEval)
-    else analyseInBackground(pending.move)
+    const deviatingId = lineEnd(playoutGame.treeRef.current, ROOT)
+    if (doneEval) playoutGame.setMoveAnalysis(deviatingId, doneEval)
+    else void playoutGame.analyse(deviatingId)
   }
 
   // Leaves the drill at the current position and plays it out against Stockfish.
@@ -524,7 +453,9 @@ export default function RepertoireTrainer({
   const arrows: Arrow[] =
     hint?.uci && attempts >= 2 ? [{ startSquare: hint.uci.slice(0, 2), endSquare: hint.uci.slice(2, 4), color: '#e8c887' }] : []
 
-  const shownGame = pending ? pending.game : game
+  // During (and after) the play-out the board shows its game; in the drill, the line, with a move awaiting
+  // confirmation when there is one.
+  const shownGame = playout ? playoutGame.game : pending ? pending.game : game
 
   // --- moves the coach cites in PGN: links that show their position ---
 
@@ -712,9 +643,9 @@ export default function RepertoireTrainer({
               : t('repertoire.playout.theoryEnded')}
           </p>
           <p className="message system">{t('repertoire.playout.goldMoves')}</p>
-          {playout.statsMessage && <div className="report-error"><p>⚠️ {t(`repertoire.playout.${playout.statsMessage}`)}</p></div>}
+          {playoutGame.engineFailed && <div className="report-error"><p>⚠️ {t('repertoire.playout.engineFailed')}</p></div>}
           <div className="repertoire-actions">
-            <button className="outline-btn full" onClick={() => finishPlayout(gameRef.current, true)}>{t('repertoire.playout.end')}</button>
+            <button className="outline-btn full" onClick={() => finishPlayout(playoutGame.gameRef.current, true)}>{t('repertoire.playout.end')}</button>
             <button className="outline-btn full" onClick={() => startLine(null)}>{t('repertoire.playout.backToLines')}</button>
           </div>
         </>

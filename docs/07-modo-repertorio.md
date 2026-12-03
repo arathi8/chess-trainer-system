@@ -185,7 +185,7 @@ Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento"
 - Vendo outra posição, o tabuleiro só mostra; um aviso abaixo dele leva de volta à posição atual. Dica e seta só aparecem na posição atual.
 - "Por que esse lance?" explica o lance do tabuleiro se ele estiver na teoria (`theoryNodes`). Ao clicar num link da resposta, o painel continua nesse lance enquanto o tabuleiro mostra a linha citada.
 - Lances fora da teoria ficam em dourado na lista (`MoveList` com `marked`), no drill e no play-out.
-- Links: a sequência citada é procurada na árvore do tabuleiro (a partir do lance explicado) e, se não estiver lá, em toda a teoria (`theoryMoveTree`), trazendo os lances que levam até ela. Saíram a prévia separada (`Preview`) e a busca em listas de SAN (`resolvePgnOnLines`).
+- Links: a sequência citada é procurada na árvore do tabuleiro (a partir do lance explicado) e, se não estiver lá, em toda a teoria (`theoryMoveTree`), trazendo os lances que levam até ela. Saíram a prévia separada (`Preview`) e a busca em listas de SAN (`resolvePgnOnLines`). Antes do play-out, a linha aberta é descartada quando o usuário volta à posição atual (`keepLine`): se ficasse na lista, mostraria os próximos lances da teoria, justamente a resposta que o drill pede.
 - O lance fora da teoria que espera confirmação aparece no tabuleiro, mas só entra na árvore se o usuário sair da teoria.
 
 ## Fora do MVP

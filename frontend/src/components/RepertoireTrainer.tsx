@@ -9,7 +9,7 @@ import MoveList from './MoveList'
 import CoachTextView from './CoachTextView'
 import { useEngineGame } from '../useEngineGame'
 import { useMoveNavigation } from '../useMoveNavigation'
-import { ROOT, addMove, fenAt, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
+import { ROOT, addMove, fenAt, keepLine, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
 import type { MoveTree, Navigation } from '../moveTree'
 import { movesTo, theoryMoveTree, theoryNodes } from '../repertoire/theoryTree'
 import MoveCoachPanel from './MoveCoachPanel'
@@ -518,17 +518,27 @@ export default function RepertoireTrainer({
     navigation.goTo(id)
   }
 
+  // Before the play-out, a line opened from the board (a link in the coach's text) is dropped once the
+  // user is back at the current position: from there it would show the next theory moves, the answer the
+  // drill asks for.
+  const backAtLine = useCallback((id: string) => {
+    if (playoutRef.current || id !== lineRef.current.tip) return
+    lineRef.current = { ...lineRef.current, tree: keepLine(lineRef.current.tree, lineRef.current.tip) }
+    setLine(lineRef.current)
+  }, [])
+
   const selectMove = (id: string) => {
     navigation.goTo(id)
     setHeldId(null)
+    backAtLine(id)
   }
   const navigateTo = navigation.onNavigate
   const onNavigate = useCallback(
     (action: Navigation) => {
-      navigateTo(action)
+      backAtLine(navigateTo(action))
       setHeldId(null)
     },
-    [navigateTo]
+    [navigateTo, backAtLine]
   )
 
   const linesSeen = allLines.filter(line => completed.has(line.key)).length

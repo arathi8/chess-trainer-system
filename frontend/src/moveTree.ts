@@ -128,6 +128,18 @@ export function lineTo(tree: MoveTree, id: string): MoveNode[] {
   return line
 }
 
+// Only the moves from the start to `id`: every line opened from them is dropped.
+export function keepLine(tree: MoveTree, id: string): MoveTree {
+  const line = lineTo(tree, id)
+  const nodes: Record<string, MoveNode> = {}
+  const children: Record<string, string[]> = { [ROOT]: line.length > 0 ? [line[0].id] : [] }
+  line.forEach((node, i) => {
+    nodes[node.id] = node
+    children[node.id] = i + 1 < line.length ? [line[i + 1].id] : []
+  })
+  return { ...tree, nodes, children }
+}
+
 export function mainline(tree: MoveTree): MoveNode[] {
   const first = firstChild(tree, ROOT)
   return first ? lineFrom(tree, first) : []

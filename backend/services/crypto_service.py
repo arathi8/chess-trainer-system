@@ -8,14 +8,13 @@ Generate a key with: python -c "from cryptography.fernet import Fernet; print(Fe
 import logging
 import os
 import threading
-from pathlib import Path
 from typing import Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
-logger = logging.getLogger(__name__)
+from paths import ENCRYPTION_KEY_FILE
 
-KEY_FILE = Path(__file__).parent.parent / "data" / "encryption.key"
+logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _fernet: Optional[Fernet] = None
@@ -26,12 +25,12 @@ def _load_key() -> bytes:
     if from_env:
         return from_env.strip().encode()
 
-    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ENCRYPTION_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
     try:
         # O_EXCL: if two workers start together, only one creates the key and the other reads it.
-        fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(ENCRYPTION_KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
-        return KEY_FILE.read_bytes().strip()
+        return ENCRYPTION_KEY_FILE.read_bytes().strip()
     key = Fernet.generate_key()
     with os.fdopen(fd, "wb") as f:
         f.write(key)

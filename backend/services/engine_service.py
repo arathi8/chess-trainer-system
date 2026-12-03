@@ -9,6 +9,8 @@ from typing import Any, Dict, Optional, Tuple
 import chess
 import chess.engine
 
+from paths import STOCKFISH_DIR
+
 # Training games: during the first GRACE_FULLMOVES the engine avoids moves that push its
 # win probability above GRACE_WIN_CAP, so early mistakes are not punished at once.
 GRACE_FULLMOVES = 12
@@ -26,10 +28,6 @@ VARIETY_WIN_MARGIN = 1.5
 # Candidate moves searched per training move. 3 at depth 20 costs about the same as a plain
 # engine.play at depth 20 (~2s); 5 candidates took 8-10s.
 TRAINING_MULTIPV = 3
-
-# Where a Stockfish binary bundled with the project goes: backend/stockfish/ (git-ignored).
-STOCKFISH_DIR = Path(__file__).resolve().parent.parent / "stockfish"
-
 
 def find_stockfish() -> str:
     """Find the Stockfish executable bundled with the project or on PATH."""

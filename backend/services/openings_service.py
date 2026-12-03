@@ -4,13 +4,13 @@ import csv
 import io
 import threading
 from collections import Counter
-from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 import chess
 import chess.pgn
 
-OPENINGS_FILE = Path(__file__).resolve().parent.parent / "data" / "openings.tsv"
+from paths import OPENINGS_FILE
+
 MAX_THEORY_MOVES = 6
 
 Named = Dict[str, Tuple[str, str, str]]

@@ -4,19 +4,19 @@ The database is chosen by the DATABASE_URL environment variable, so any SQLAlche
 engine works (PostgreSQL, MySQL, ...). Without it, a local SQLite file in data/ is used.
 """
 import os
-from pathlib import Path
 from typing import Iterator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-DEFAULT_DB_PATH = Path(__file__).parent / "data" / "chess_trainer.db"
-DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DEFAULT_DB_PATH}"
+from paths import DATABASE_FILE
+
+DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DATABASE_FILE}"
 
 _is_sqlite = DATABASE_URL.startswith("sqlite")
 
 if _is_sqlite:
-    DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DATABASE_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 engine = create_engine(
     DATABASE_URL,

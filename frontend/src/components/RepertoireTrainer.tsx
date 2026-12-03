@@ -33,7 +33,8 @@ import { CLASSIFICATIONS } from '../chess/classifications'
 import { detectTermination, outcomeOf } from '../chess/outcome'
 import type { Outcome } from '../chess/outcome'
 import { classificationLabel, evaluationLabel } from '../i18n/labels'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import { errorText } from '../api/client'
 import type { RepertoireSelection } from './RepertoirePicker'
 import { resolvePgnOnLines } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
@@ -94,7 +95,8 @@ interface Playout {
   result: Outcome | null
   stats: GameStats | null
   statsLoading: boolean
-  statsMessage: string | null
+  // Why the stats are missing, translated when shown (repertoire.playout.<code>).
+  statsMessage: 'noMoves' | 'statsFailed' | 'engineFailed' | null
 }
 
 const emptyStats = (): SessionStats => ({ userMoves: 0, firstTry: 0, linesCompleted: 0, errors: {} })
@@ -209,7 +211,7 @@ export default function RepertoireTrainer({
       .catch(err => {
         if (!active) return
         console.error('Repertoire tree error:', err)
-        setLoadError(err instanceof Error ? err.message : 'Não foi possível carregar a teoria desta abertura.')
+        setLoadError(err instanceof Error ? errorText(err) : t('repertoire.loadFailed'))
       })
     return () => {
       active = false
@@ -357,7 +359,7 @@ export default function RepertoireTrainer({
 
     const moves = [...playoutAnalysesRef.current.values()].sort((a, b) => a.ply - b.ply)
     if (moves.length === 0) {
-      setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'Nenhum lance seu fora da teoria foi analisado.' })
+      setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'noMoves' })
       return
     }
     try {
@@ -373,7 +375,7 @@ export default function RepertoireTrainer({
     } catch (err) {
       console.error('Play-out stats error:', err)
       if (playoutRunRef.current === run) {
-        setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'Não foi possível calcular a precisão.' })
+        setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'statsFailed' })
       }
     }
   }
@@ -398,7 +400,7 @@ export default function RepertoireTrainer({
       console.error('Engine move error:', err)
       if (playoutRunRef.current === run) {
         setEngineThinking(false)
-        setPlayout(prev => prev && { ...prev, statsMessage: 'O Stockfish não respondeu. Verifique o servidor e tente encerrar a partida.' })
+        setPlayout(prev => prev && { ...prev, statsMessage: 'engineFailed' })
       }
     }
   }
@@ -568,7 +570,7 @@ export default function RepertoireTrainer({
 
   // "Sicilian Defense: Najdorf Variation, English Attack" under the Najdorf -> "English Attack".
   const shortName = (name: string) => {
-    if (name === opening.name) return 'Linha principal'
+    if (name === opening.name) return t('repertoire.progress.mainLine')
     return name.startsWith(opening.name) ? name.slice(opening.name.length).replace(/^[:,]\s*/, '') : name
   }
 
@@ -592,14 +594,12 @@ export default function RepertoireTrainer({
     >
       <summary>
         <span className="repertoire-progress-head">
-          <span>Progresso: {linesSeen} de {totalLines} linhas ({percent(linesSeen, totalLines)}%)</span>
-          <small>{progressOpen ? 'ocultar detalhes ▴' : 'ver detalhes ▾'}</small>
+          <span>{t('repertoire.progress.title', { seen: linesSeen, total: totalLines, percent: percent(linesSeen, totalLines) })}</span>
+          <small>{t(progressOpen ? 'repertoire.progress.hideDetails' : 'repertoire.progress.showDetails')}</small>
         </span>
         <span className="repertoire-bar"><span style={{ width: `${percent(linesSeen, totalLines)}%` }} /></span>
       </summary>
-      <p className="message system">
-        Cada linha vai da posição inicial até o fim da teoria conhecida. Clique em uma linha para treiná-la.
-      </p>
+      <p className="message system">{t('repertoire.progress.explanation')}</p>
       {groups.map(group => (
         // Many groups (a whole family) start collapsed; few (a variation) start open.
         <details key={group.name} className="repertoire-group" open={groups.length <= MAX_OPEN_GROUPS}>
@@ -615,7 +615,7 @@ export default function RepertoireTrainer({
                 <button
                   className={[line.done && 'done', trainingKey === line.key && 'training'].filter(Boolean).join(' ') || undefined}
                   onClick={() => startLine(line.ucis)}
-                  title={line.done ? 'Repetir esta linha' : 'Treinar esta linha'}
+                  title={t(line.done ? 'repertoire.progress.repeat' : 'repertoire.progress.train')}
                 >
                   <span className="repertoire-check">{line.done ? '✓' : '○'}</span>
                   <span>
@@ -624,7 +624,7 @@ export default function RepertoireTrainer({
                     )}
                     {lineLabel(line.sans)}
                   </span>
-                  {trainingKey === line.key && <small>em treino</small>}
+                  {trainingKey === line.key && <small>{t('repertoire.progress.inTraining')}</small>}
                 </button>
               </li>
             ))}
@@ -662,7 +662,7 @@ export default function RepertoireTrainer({
         disabled={!entry.theory}
         className={classes || undefined}
         onClick={() => setSelectedPly(entry.ply)}
-        title={entry.theory ? 'Perguntar ao treinador por que este lance é jogado' : undefined}
+        title={entry.theory ? t('repertoire.askWhy') : undefined}
       >
         <b>{entry.san}</b>
       </button>
@@ -676,23 +676,25 @@ export default function RepertoireTrainer({
     <div className="report-error">
       <p>⚠️ {message}</p>
       <div>
-        <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>Configurar LLM</button>
-        <button className="outline-btn" onClick={onRetry}>Tentar de novo</button>
+        <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>{t('llm.title')}</button>
+        <button className="outline-btn" onClick={onRetry}>{t('repertoire.tryAgain')}</button>
       </div>
     </div>
   )
 
   const whyPanel = tree && phase !== 'intro' && (
     <div className="move-coach">
-      <span className="eyebrow small">POR QUE ESSE LANCE?</span>
+      <span className="eyebrow small">{t('repertoire.why.eyebrow')}</span>
       {selectedSan === null ? (
-        <p className="move-coach-target">
-          Clique em um lance da teoria na lista à esquerda para o treinador explicar por que ele é jogado.
-        </p>
+        <p className="move-coach-target">{t('repertoire.why.pick')}</p>
       ) : (
         <>
           <p className="move-coach-target">
-            Lance selecionado: <b>{moveNumberLabel(selectedPly as number)} {selectedSan}</b> ({selectedIsUsers ? 'seu' : 'do oponente'})
+            <Trans
+              i18nKey="repertoire.why.selected"
+              values={{ move: `${moveNumberLabel(selectedPly as number)} ${selectedSan}`, who: t(selectedIsUsers ? 'game.byUser' : 'game.byOpponent') }}
+              components={{ b: <b /> }}
+            />
           </p>
           {explanation.status !== 'done' && (
             <button
@@ -700,7 +702,7 @@ export default function RepertoireTrainer({
               onClick={requestExplanation}
               disabled={explanation.status === 'loading'}
             >
-              {explanation.status === 'loading' ? 'O treinador está pensando...' : 'Por que esse lance?'}
+              {t(explanation.status === 'loading' ? 'repertoire.why.thinking' : 'repertoire.why.ask')}
             </button>
           )}
           {explanation.status === 'error' && coachError(explanation.message, requestExplanation)}
@@ -716,46 +718,44 @@ export default function RepertoireTrainer({
   const firstTryRate = stats.userMoves > 0 ? Math.round((stats.firstTry / stats.userMoves) * 100) : null
 
   const stageTitle = {
-    intro: 'Apresentação da abertura',
-    drill: userTurn ? 'Sua vez: jogue o lance da teoria' : 'O oponente responde...',
-    'line-complete': 'Fim da teoria: escolha como continuar',
+    intro: t('repertoire.stage.intro'),
+    drill: t(userTurn ? 'repertoire.stage.yourTurn' : 'repertoire.stage.opponentReplies'),
+    'line-complete': t('repertoire.stage.lineComplete'),
     playout: playout?.finished
       ? t(`outcome.${playout.result ?? 'ended'}`)
-      : engineThinking ? 'Stockfish pensando...' : 'Sua vez · partida contra o Stockfish',
-    summary: 'Resumo do treino'
+      : t(engineThinking ? 'repertoire.stage.engineThinking' : 'repertoire.stage.playoutTurn'),
+    summary: t('repertoire.stage.summary')
   }[phase]
 
   const playoutPanel = playout && (
     <div className="repertoire-coach">
-      <span className="eyebrow small">PARTIDA CONTRA O STOCKFISH</span>
+      <span className="eyebrow small">{t('repertoire.playout.eyebrow')}</span>
       {!playout.finished && (
         <>
           <p className="message">
             {deviation
-              ? <>Você saiu da teoria com <b>{deviation.label}</b>. A partida segue a partir daqui: mova as peças no tabuleiro.</>
-              : <>A teoria terminou. A partida segue a partir daqui: mova as peças no tabuleiro.</>}
+              ? <Trans i18nKey="repertoire.playout.leftTheory" values={{ move: deviation.label }} components={{ b: <b /> }} />
+              : t('repertoire.playout.theoryEnded')}
           </p>
-          <p className="message system">
-            Os lances em dourado na lista estão fora da teoria. Ao encerrar, você vê a precisão desses lances.
-          </p>
-          {playout.statsMessage && <div className="report-error"><p>⚠️ {playout.statsMessage}</p></div>}
+          <p className="message system">{t('repertoire.playout.goldMoves')}</p>
+          {playout.statsMessage && <div className="report-error"><p>⚠️ {t(`repertoire.playout.${playout.statsMessage}`)}</p></div>}
           <div className="repertoire-actions">
-            <button className="outline-btn full" onClick={() => finishPlayout(gameRef.current, true)}>Encerrar partida</button>
-            <button className="outline-btn full" onClick={() => startLine(null)}>Voltar ao treino de linhas</button>
+            <button className="outline-btn full" onClick={() => finishPlayout(gameRef.current, true)}>{t('repertoire.playout.end')}</button>
+            <button className="outline-btn full" onClick={() => startLine(null)}>{t('repertoire.playout.backToLines')}</button>
           </div>
         </>
       )}
       {playout.finished && (
         <>
           <p className="message"><b>{t(`outcome.${playout.result ?? 'ended'}`)}</b></p>
-          {playout.statsLoading && <p className="message system">Calculando a precisão dos seus lances...</p>}
-          {playout.statsMessage && <p className="message system">{playout.statsMessage}</p>}
+          {playout.statsLoading && <p className="message system">{t('repertoire.playout.calculating')}</p>}
+          {playout.statsMessage && <p className="message system">{t(`repertoire.playout.${playout.statsMessage}`)}</p>}
           {playout.stats && (
             <>
               <div className="report-accuracy">
-                <span>Precisão fora da teoria</span>
+                <span>{t('repertoire.playout.accuracy')}</span>
                 <b>{playout.stats.accuracy !== null ? `${playout.stats.accuracy}%` : '—'}</b>
-                <small>{playout.stats.analysed_moves} {playout.stats.analysed_moves === 1 ? 'lance seu analisado' : 'lances seus analisados'}</small>
+                <small>{t('repertoire.playout.analysed', { count: playout.stats.analysed_moves })}</small>
               </div>
               <div className="report-counts">
                 {CLASSIFICATIONS.map(classification => (
@@ -768,8 +768,8 @@ export default function RepertoireTrainer({
             </>
           )}
           <div className="repertoire-actions">
-            <button className="primary-action full" onClick={() => startLine(null)}>Voltar ao treino de linhas</button>
-            <button className="outline-btn full" onClick={openSummary}>Ver resumo da sessão</button>
+            <button className="primary-action full" onClick={() => startLine(null)}>{t('repertoire.playout.backToLines')}</button>
+            <button className="outline-btn full" onClick={openSummary}>{t('repertoire.playout.seeSummary')}</button>
           </div>
         </>
       )}
@@ -785,10 +785,10 @@ export default function RepertoireTrainer({
         </button>
         <div className="top-actions">
           {phase !== 'summary' && phase !== 'intro' && tree && (
-            <button className="outline-btn" onClick={openSummary}>Resumo da sessão</button>
+            <button className="outline-btn" onClick={openSummary}>{t('repertoire.sessionSummary')}</button>
           )}
-          <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>Configurar LLM</button>
-          <button className="outline-btn" onClick={onChangeOpening}>Trocar abertura</button>
+          <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>{t('llm.title')}</button>
+          <button className="outline-btn" onClick={onChangeOpening}>{t('repertoire.changeOpening')}</button>
         </div>
       </header>
 
@@ -796,7 +796,7 @@ export default function RepertoireTrainer({
         <aside className="history-panel">
           <div className="panel-title">
             <div>
-              <span className="eyebrow small">LINHA ATUAL</span>
+              <span className="eyebrow small">{t('repertoire.currentLine')}</span>
               <h2>{reached?.name ?? opening.name}</h2>
             </div>
           </div>
@@ -815,7 +815,7 @@ export default function RepertoireTrainer({
           <div className="stage-head">
             <div>
               <span className="eyebrow small">
-                APRENDER REPERTÓRIO · {phase === 'playout' ? 'FORA DA TEORIA' : opening.eco}
+                {t('repertoire.stageEyebrow', { detail: phase === 'playout' ? t('repertoire.outOfTheory') : opening.eco })}
               </span>
               <h1>{stageTitle}</h1>
             </div>
@@ -841,10 +841,10 @@ export default function RepertoireTrainer({
 
           {shownPreview && (
             <div className="repertoire-continue">
-              <p>Posição depois de <b>{shownPreview.label}</b>, citado pelo treinador.</p>
+              <p><Trans i18nKey="repertoire.preview.position" values={{ moves: shownPreview.label }} components={{ b: <b /> }} /></p>
               <div>
                 <button className="outline-btn" onClick={() => setPreview(null)}>
-                  {phase === 'intro' ? 'Voltar à linha de referência' : 'Voltar ao treino'}
+                  {t(phase === 'intro' ? 'repertoire.preview.backToReference' : 'repertoire.preview.backToTraining')}
                 </button>
               </div>
             </div>
@@ -852,26 +852,35 @@ export default function RepertoireTrainer({
 
           {phase === 'line-complete' && !shownPreview && (
             <div className="repertoire-continue">
-              <p>Você chegou ao fim da teoria conhecida{reached ? <> de <b>{reached.name}</b></> : null}. Como quer continuar?</p>
+              <p>
+                {reached
+                  ? <Trans i18nKey="repertoire.lineComplete.endOfTheoryOf" values={{ name: reached.name }} components={{ b: <b /> }} />
+                  : t('repertoire.lineComplete.endOfTheory')}
+              </p>
               <div>
-                <button className="primary-action" onClick={playFromHere}>Jogar a partir daqui contra o Stockfish</button>
-                <button className="outline-btn" onClick={() => startLine(null)}>Próxima linha</button>
-                <button className="outline-btn" onClick={() => startLine(ucisOf(path))}>Repetir esta linha</button>
+                <button className="primary-action" onClick={playFromHere}>{t('repertoire.lineComplete.playFromHere')}</button>
+                <button className="outline-btn" onClick={() => startLine(null)}>{t('repertoire.lineComplete.nextLine')}</button>
+                <button className="outline-btn" onClick={() => startLine(ucisOf(path))}>{t('repertoire.lineComplete.repeatLine')}</button>
               </div>
             </div>
           )}
 
           {loadError && <div className="report-error"><p>⚠️ {loadError}</p></div>}
-          {!tree && !loadError && <p className="message system">Carregando a teoria...</p>}
+          {!tree && !loadError && <p className="message system">{t('repertoire.loadingTheory')}</p>}
         </section>
 
         <aside className="chat-panel">
           <div className="chat-head">
             <div className="bot-avatar">A</div>
             <div>
-              <b>Treinador de repertório</b>
+              <b>{t('repertoire.coachName')}</b>
               <span>
-                Você joga com as {color === 'white' ? 'brancas' : 'pretas'} · {linesSeen} de {totalLines} linhas ({percent(linesSeen, totalLines)}%)
+                {t('repertoire.coachSubtitle', {
+                  side: t(color === 'white' ? 'common.white' : 'common.black').toLocaleLowerCase(),
+                  seen: linesSeen,
+                  total: totalLines,
+                  percent: percent(linesSeen, totalLines)
+                })}
               </span>
             </div>
           </div>
@@ -879,20 +888,18 @@ export default function RepertoireTrainer({
           <div className="chat-content">
             {phase === 'intro' && (
               <div className="repertoire-coach">
-                <span className="eyebrow small">{opening.eco} · LINHA DE REFERÊNCIA NO TABULEIRO</span>
+                <span className="eyebrow small">{t('repertoire.intro.eyebrow', { eco: opening.eco })}</span>
                 {!coach.source && intro.status === 'idle' && (
                   <>
-                    <p className="message">
-                      Configure uma LLM para o treinador apresentar a abertura: ideias, planos típicos e cuidados.
-                    </p>
-                    <button className="outline-btn full" onClick={() => setLlmSettingsOpen(true)}>Configurar LLM</button>
+                    <p className="message">{t('repertoire.intro.setUpLLM')}</p>
+                    <button className="outline-btn full" onClick={() => setLlmSettingsOpen(true)}>{t('llm.title')}</button>
                   </>
                 )}
                 {coach.source && intro.status === 'idle' && (
-                  <button className="outline-btn full" onClick={() => requestIntro()}>Apresentar a abertura</button>
+                  <button className="outline-btn full" onClick={() => requestIntro()}>{t('repertoire.intro.present')}</button>
                 )}
                 {intro.status === 'loading' && (
-                  <p className="message system">O treinador está preparando a apresentação...</p>
+                  <p className="message system">{t('repertoire.intro.preparing')}</p>
                 )}
                 {intro.status === 'error' && coachError(intro.message, () => requestIntro())}
                 {intro.status === 'done' && (
@@ -900,7 +907,7 @@ export default function RepertoireTrainer({
                 )}
                 <div className="repertoire-actions">
                   <button className="primary-action full" onClick={() => setPhase('drill')} disabled={!tree}>
-                    {intro.status === 'done' ? 'Começar o treino' : 'Pular e começar o treino'}
+                    {t(intro.status === 'done' ? 'repertoire.intro.start' : 'repertoire.intro.skip')}
                   </button>
                 </div>
               </div>
@@ -908,7 +915,7 @@ export default function RepertoireTrainer({
 
             {phase === 'drill' && intro.status === 'done' && (
               <details className="repertoire-intro">
-                <summary>Apresentação da abertura</summary>
+                <summary>{t('repertoire.intro.collapsed')}</summary>
                 <div className="message markdown-body"><CoachMarkdown text={intro.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
               </details>
             )}
@@ -917,35 +924,37 @@ export default function RepertoireTrainer({
               <div className="repertoire-coach">
                 {trainingLine && (
                   <p className="message">
-                    Treinando a linha <b>{shortName(trainingLine.opening?.name ?? opening.name)}</b>: {lineLabel(trainingLine.sans)}
+                    <Trans
+                      i18nKey="repertoire.drill.trainingLine"
+                      values={{ name: shortName(trainingLine.opening?.name ?? opening.name), line: lineLabel(trainingLine.sans) }}
+                      components={{ b: <b /> }}
+                    />
                   </p>
                 )}
                 {userTurn ? (
                   <>
                     <p className="message">
-                      {expectedMoves(node).length === 1
-                        ? 'Há 1 lance teórico nesta posição.'
-                        : `Há ${expectedMoves(node).length} lances teóricos nesta posição; qualquer um deles vale.`}
+                      {t('repertoire.drill.theoryMoves', { count: expectedMoves(node).length })}
                     </p>
                     {attempts === 1 && hint && (
                       <p className="message system">
-                        Dica: a peça destacada é a que se move {forcedUserMove ? 'na linha escolhida' : 'na linha principal'}.
+                        {t(forcedUserMove ? 'repertoire.drill.hintChosenLine' : 'repertoire.drill.hintMainLine')}
                       </p>
                     )}
                     {attempts >= 2 && hint && (
-                      <p className="message system">A seta mostra o lance: {hint.san}. Jogue-o para continuar.</p>
+                      <p className="message system">{t('repertoire.drill.arrow', { move: hint.san })}</p>
                     )}
                     {attempts < 2 && (
                       <button className="outline-btn full" onClick={askHint}>
-                        {attempts === 0 ? 'Mostrar dica' : 'Mostrar o lance'}
+                        {t(attempts === 0 ? 'repertoire.drill.showHint' : 'repertoire.drill.showMove')}
                       </button>
                     )}
                     <button className="outline-btn full" onClick={playFromHere}>
-                      Jogar contra o Stockfish a partir daqui
+                      {t('repertoire.drill.playFromHere')}
                     </button>
                   </>
                 ) : (
-                  <p className="message system">O oponente está escolhendo uma resposta teórica...</p>
+                  <p className="message system">{t('repertoire.drill.opponentThinking')}</p>
                 )}
               </div>
             )}
@@ -953,14 +962,16 @@ export default function RepertoireTrainer({
             {phase === 'line-complete' && (
               <div className="repertoire-coach">
                 <p className="message">
-                  Linha concluída{reached ? <>: <b>{reached.name}</b></> : null}.
+                  {reached
+                    ? <Trans i18nKey="repertoire.lineComplete.doneOf" values={{ name: reached.name }} components={{ b: <b /> }} />
+                    : t('repertoire.lineComplete.done')}
                 </p>
                 <p className="message system">
                   {linesSeen >= totalLines
-                    ? `Você já percorreu todas as ${totalLines} linhas desta abertura. Continue repetindo para fixar.`
-                    : `${linesSeen} de ${totalLines} linhas percorridas nesta sessão.`}
+                    ? t('repertoire.lineComplete.allSeen', { total: totalLines })
+                    : t('repertoire.lineComplete.seen', { seen: linesSeen, total: totalLines })}
                 </p>
-                <p className="message system">Escolha abaixo do tabuleiro como continuar.</p>
+                <p className="message system">{t('repertoire.lineComplete.chooseBelow')}</p>
               </div>
             )}
 
@@ -968,20 +979,28 @@ export default function RepertoireTrainer({
 
             {phase === 'summary' && (
               <div className="repertoire-coach">
-                <span className="eyebrow small">RESUMO DA SESSÃO</span>
+                <span className="eyebrow small">{t('repertoire.summary.eyebrow')}</span>
                 <div className="report-accuracy">
-                  <span>Acertos de primeira</span>
+                  <span>{t('repertoire.summary.firstTry')}</span>
                   <b>{firstTryRate !== null ? `${firstTryRate}%` : '—'}</b>
-                  <small>{stats.firstTry} de {stats.userMoves} lances seus · {stats.linesCompleted} linhas concluídas · {linesSeen} de {totalLines} linhas diferentes</small>
+                  <small>
+                    {t('repertoire.summary.details', {
+                      firstTry: stats.firstTry,
+                      moves: stats.userMoves,
+                      completed: stats.linesCompleted,
+                      seen: linesSeen,
+                      total: totalLines
+                    })}
+                  </small>
                 </div>
 
                 {errorsList.length > 0 && (
                   <div className="report-moments">
-                    <span className="eyebrow small">ONDE VOCÊ MAIS ERROU</span>
+                    <span className="eyebrow small">{t('repertoire.summary.mostErrors')}</span>
                     {errorsList.map(error => (
                       <div key={error.label + error.expected.join()} className="repertoire-error">
                         <b>{error.label} {error.expected.join(' / ')}</b>
-                        <span>{error.count} {error.count === 1 ? 'erro ou dica' : 'erros ou dicas'}</span>
+                        <span>{t('repertoire.summary.errors', { count: error.count })}</span>
                       </div>
                     ))}
                   </div>
@@ -989,37 +1008,41 @@ export default function RepertoireTrainer({
 
                 {deviation && (
                   <div className="report-opening">
-                    <span>SAÍDA DA TEORIA</span>
+                    <span>{t('repertoire.summary.leftTheory')}</span>
                     <b>{deviation.label}</b>
-                    <small>Teoria nesta posição: {deviation.theory.join(', ')}{deviation.opening ? ` (${deviation.opening})` : ''}.</small>
+                    <small>
+                      {deviation.opening
+                        ? t('repertoire.summary.theoryHereOf', { moves: deviation.theory.join(', '), name: deviation.opening })
+                        : t('repertoire.summary.theoryHere', { moves: deviation.theory.join(', ') })}
+                    </small>
                   </div>
                 )}
 
                 {playout?.finished && (
                   <div className="report-opening">
-                    <span>PARTIDA FORA DA TEORIA</span>
+                    <span>{t('repertoire.summary.playout')}</span>
                     <b>{t(`outcome.${playout.result ?? 'ended'}`)}</b>
-                    {playout.stats?.accuracy != null && <small>Precisão dos seus lances: {playout.stats.accuracy}%</small>}
+                    {playout.stats?.accuracy != null && <small>{t('repertoire.summary.playoutAccuracy', { accuracy: playout.stats.accuracy })}</small>}
                   </div>
                 )}
 
                 <div className="repertoire-actions">
                   {canResume && phaseBeforeSummary && (
                     <button className="primary-action full" onClick={() => setPhase(phaseBeforeSummary)}>
-                      {phaseBeforeSummary === 'playout'
-                        ? (playout?.finished ? 'Voltar ao resultado da partida' : 'Voltar à partida')
-                        : 'Voltar ao treino de onde parei'}
+                      {t(phaseBeforeSummary === 'playout'
+                        ? (playout?.finished ? 'repertoire.summary.backToResult' : 'repertoire.summary.backToGame')
+                        : 'repertoire.summary.backToDrill')}
                     </button>
                   )}
                   {canPlayFromSummary && (
                     <button className="outline-btn full" onClick={playFromHere}>
-                      Jogar contra o Stockfish a partir da posição atual
+                      {t('repertoire.summary.playCurrent')}
                     </button>
                   )}
                   <button className={canResume ? 'outline-btn full' : 'primary-action full'} onClick={() => startLine(null)}>
-                    Começar uma nova linha
+                    {t('repertoire.summary.newLine')}
                   </button>
-                  <button className="outline-btn full" onClick={onChangeOpening}>Trocar abertura</button>
+                  <button className="outline-btn full" onClick={onChangeOpening}>{t('repertoire.changeOpening')}</button>
                 </div>
               </div>
             )}
@@ -1049,29 +1072,38 @@ export default function RepertoireTrainer({
 
       {pending && node && (
         <Modal
-          eyebrow="FORA DA TEORIA"
-          title="Sair da teoria?"
-          description={`${moveNumberLabel(node.ply)} ${pending.move.san} não faz parte da teoria de ${reached?.name ?? opening.name}. Quer sair da teoria e continuar a partida contra o Stockfish a partir daqui?`}
+          eyebrow={t('repertoire.offBook.eyebrow')}
+          title={t('repertoire.offBook.title')}
+          description={t('repertoire.offBook.description', {
+            move: `${moveNumberLabel(node.ply)} ${pending.move.san}`,
+            name: reached?.name ?? opening.name
+          })}
           onCancel={stayInTheory}
         >
           <div className="repertoire-offbook">
             <p>
-              Teoria nesta posição: <b>{expectedMoves(node).map(child => child.san).join(', ')}</b>
+              <Trans
+                i18nKey="repertoire.offBook.theory"
+                values={{ moves: expectedMoves(node).map(child => child.san).join(', ') }}
+                components={{ b: <b /> }}
+              />
             </p>
-            {pendingEval?.status === 'loading' && <p className="message system">Stockfish avaliando seu lance...</p>}
-            {pendingEval?.status === 'error' && <p className="message system">Avaliação do Stockfish indisponível.</p>}
+            {pendingEval?.status === 'loading' && <p className="message system">{t('repertoire.offBook.evaluating')}</p>}
+            {pendingEval?.status === 'error' && <p className="message system">{t('repertoire.offBook.unavailable')}</p>}
             {pendingEval?.status === 'done' && (
               <p>
-                Stockfish (ponto de vista das brancas): {evaluationLabel(t, pendingEval.analysis.before_move_analysis.evaluation)} antes,{' '}
-                {evaluationLabel(t, pendingEval.analysis.after_move_analysis.evaluation)} depois do seu lance
-                {' '}({classificationLabel(t, pendingEval.analysis.move_classification).toLocaleLowerCase()},
-                {' '}−{pendingEval.analysis.move_delta}% de chance de vitória).
+                {t('repertoire.offBook.evaluation', {
+                  before: evaluationLabel(t, pendingEval.analysis.before_move_analysis.evaluation),
+                  after: evaluationLabel(t, pendingEval.analysis.after_move_analysis.evaluation),
+                  classification: classificationLabel(t, pendingEval.analysis.move_classification).toLocaleLowerCase(),
+                  delta: pendingEval.analysis.move_delta
+                })}
               </p>
             )}
           </div>
           <div className="repertoire-actions">
-            <button className="primary-action full" onClick={stayInTheory}>Não, quero seguir a teoria</button>
-            <button className="outline-btn full" onClick={leaveTheory}>Sim, jogar contra o Stockfish daqui</button>
+            <button className="primary-action full" onClick={stayInTheory}>{t('repertoire.offBook.stay')}</button>
+            <button className="outline-btn full" onClick={leaveTheory}>{t('repertoire.offBook.leave')}</button>
           </div>
         </Modal>
       )}

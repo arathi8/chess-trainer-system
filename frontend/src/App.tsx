@@ -19,6 +19,7 @@ import type { UserProfile } from './api/account'
 import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
 import { useCoachSettings } from './useCoachSettings'
+import i18n from './i18n'
 import { useLanguage } from './i18n/useLanguage'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
@@ -130,7 +131,7 @@ function App() {
         setGameMode('review')
       } catch (err) {
         console.error('Invalid PGN:', err)
-        alert('PGN inválido. Iniciando jogo novo.')
+        alert(i18n.t('pgnLoader.invalidStartingNew'))
         setGame(new Chess())
         setGameMode('training')
       }

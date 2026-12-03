@@ -4,6 +4,7 @@ import { Chessboard } from 'react-chessboard'
 import { fetchRepertoireCatalog } from '../api/repertoire'
 import type { RepertoireFamily, RepertoireOpening } from '../api/repertoire'
 import type { Color } from '../api/types'
+import { useTranslation } from 'react-i18next'
 
 const X = ({ size = 19 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -46,8 +47,9 @@ function finalFen(pgn: string): string {
 }
 
 export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerProps) {
+  const { t } = useTranslation()
   const [catalog, setCatalog] = useState<RepertoireFamily[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [selected, setSelected] = useState<RepertoireOpening | null>(null)
@@ -58,7 +60,7 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
       .then(setCatalog)
       .catch(err => {
         console.error('Repertoire catalog error:', err)
-        setLoadError('Não foi possível carregar o catálogo de aberturas. Verifique se o servidor está rodando.')
+        setLoadFailed(true)
       })
   }, [])
 
@@ -96,29 +98,29 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
           <span className="brand-mark">♞</span>
           <span>chess<span className="gold">trainer</span></span>
         </button>
-        <button className="icon-btn" onClick={onBack} aria-label="Fechar">
+        <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
           <X />
         </button>
       </header>
 
       <section className="repertoire-layout">
         <div className="repertoire-catalog">
-          <span className="eyebrow small">APRENDER REPERTÓRIO</span>
-          <h1>Escolha uma abertura ou defesa</h1>
-          <p>Treine as linhas teóricas do catálogo Lichess. Escolha a família inteira ou uma variante específica.</p>
+          <span className="eyebrow small">{t('picker.eyebrow')}</span>
+          <h1>{t('picker.title')}</h1>
+          <p>{t('picker.description')}</p>
 
           <input
             className="repertoire-search"
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou ECO (ex.: Sicilian, Najdorf, C60)"
-            aria-label="Buscar abertura"
+            placeholder={t('picker.search')}
+            aria-label={t('picker.searchLabel')}
           />
 
-          {loadError && <div className="report-error"><p>⚠️ {loadError}</p></div>}
-          {!catalog && !loadError && <p className="message system">Carregando aberturas...</p>}
-          {catalog && visible.length === 0 && <p className="message system">Nenhuma abertura encontrada.</p>}
+          {loadFailed && <div className="report-error"><p>⚠️ {t('picker.loadFailed')}</p></div>}
+          {!catalog && !loadFailed && <p className="message system">{t('picker.loading')}</p>}
+          {catalog && visible.length === 0 && <p className="message system">{t('picker.noMatch')}</p>}
 
           <ul className="repertoire-list">
             {visible.map(({ family, variations }) => {
@@ -132,14 +134,14 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
                     >
                       <span className="repertoire-eco">{family.eco}</span>
                       <b>{family.name}</b>
-                      <small>{family.lines} {family.lines === 1 ? 'linha' : 'linhas'}</small>
+                      <small>{t('picker.lines', { count: family.lines })}</small>
                     </button>
                     {family.variations.length > 0 && !searching && (
                       <button
                         className="repertoire-toggle"
                         onClick={() => setExpanded(open ? null : family.name)}
                         aria-expanded={open}
-                        aria-label={`${open ? 'Ocultar' : 'Mostrar'} variantes de ${family.name}`}
+                        aria-label={t(open ? 'picker.hideVariations' : 'picker.showVariations', { name: family.name })}
                       >
                         {open ? '−' : `+${family.variations.length}`}
                       </button>
@@ -155,7 +157,7 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
                           >
                             <span className="repertoire-eco">{variation.eco}</span>
                             <b>{variation.name.slice(family.name.length + 2)}</b>
-                            <small>{variation.lines} {variation.lines === 1 ? 'linha' : 'linhas'}</small>
+                            <small>{t('picker.lines', { count: variation.lines })}</small>
                           </button>
                         </li>
                       ))}
@@ -183,12 +185,10 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
               <span className="eyebrow small">{selected.eco}</span>
               <h2>{selected.name}</h2>
               <p className="repertoire-line">{selected.reference_line}</p>
-              <p className="repertoire-meta">
-                {selected.lines} {selected.lines === 1 ? 'linha teórica' : 'linhas teóricas'} para treinar
-              </p>
+              <p className="repertoire-meta">{t('picker.theoryLines', { count: selected.lines })}</p>
 
-              <span className="eyebrow small">VOCÊ VAI JOGAR COM</span>
-              <div className="repertoire-colors" role="radiogroup" aria-label="Cor">
+              <span className="eyebrow small">{t('picker.youPlay')}</span>
+              <div className="repertoire-colors" role="radiogroup" aria-label={t('picker.color')}>
                 {(['white', 'black'] as const).map(c => (
                   <button
                     key={c}
@@ -197,18 +197,18 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
                     className={color === c ? 'active' : undefined}
                     onClick={() => setColor(c)}
                   >
-                    {c === 'white' ? '♙ Brancas' : '♟ Pretas'}
-                    {selected.default_color === c && <small>sugerido</small>}
+                    {c === 'white' ? '♙' : '♟'} {t(c === 'white' ? 'common.white' : 'common.black')}
+                    {selected.default_color === c && <small>{t('picker.suggested')}</small>}
                   </button>
                 ))}
               </div>
 
               <button className="primary-action full" onClick={() => onStart({ opening: selected, color })}>
-                Começar treino <ArrowRight />
+                {t('picker.start')} <ArrowRight />
               </button>
             </>
           ) : (
-            <p className="message system">Selecione uma abertura para ver a linha de referência e começar.</p>
+            <p className="message system">{t('picker.selectPrompt')}</p>
           )}
         </aside>
       </section>

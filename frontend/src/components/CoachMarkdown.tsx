@@ -1,9 +1,9 @@
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
 import type { Components } from 'react-markdown'
-import type { MouseEvent } from 'react'
 import { splitPgn } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
+import { keepFocusOff } from '../focus'
 
 // How many moves of a sequence can be played on the game's tree (0: none, shown as plain text).
 export type PgnPlayable = (startPly: number, sans: string[]) => number
@@ -50,8 +50,6 @@ function rehypePgnMoves() {
   return (tree: HastNode) => visit(tree)
 }
 
-// A click does not leave the link focused: Enter would replay it while the arrow keys navigate.
-const keepFocusOff = (event: MouseEvent) => event.preventDefault()
 
 interface CoachMarkdownProps {
   text: string

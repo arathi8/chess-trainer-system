@@ -5,7 +5,7 @@ import { fetchLLMProviders } from '../api/coach'
 import type { LLMProviderCatalog } from '../api/coach'
 import type { LLMConfig } from '../llmConfig'
 import { useTranslation } from 'react-i18next'
-import { providerLabel } from '../i18n/labels'
+import LLMProviderFields from './LLMProviderFields'
 
 const emptyConfig = (provider: string): LLMConfig => ({
   provider,
@@ -27,7 +27,6 @@ function LLMSettingsForm({ catalog, config, onSave }: LLMSettingsFormProps) {
       ? config
       : emptyConfig(catalog.default_provider)
   )
-  const defaults = catalog.providers[draft.provider]
 
   const updateField = (field: 'api_key' | 'model' | 'base_url', value: string) => {
     setDraft(prev => ({ ...prev, [field]: value }))
@@ -45,57 +44,13 @@ function LLMSettingsForm({ catalog, config, onSave }: LLMSettingsFormProps) {
 
   return (
     <form className="settings-form" onSubmit={handleSubmit}>
-      <label>
-        {t('llm.provider')}
-        <select
-          value={draft.provider}
-          // Key, model and URL belong to one provider: never carry them over to another.
-          onChange={e => setDraft(emptyConfig(e.target.value))}
-        >
-          {Object.entries(catalog.providers).map(([id, { label }]) => (
-            <option key={id} value={id}>{providerLabel(t, id, label)}</option>
-          ))}
-        </select>
-      </label>
-
-      {defaults.uses_llm ? (
-        <>
-          <label>
-            {t('llm.apiKey')}
-            <input
-              type="password"
-              autoComplete="off"
-              required={defaults.requires_api_key}
-              value={draft.api_key}
-              onChange={e => updateField('api_key', e.target.value)}
-              placeholder={t(defaults.requires_api_key ? 'llm.apiKeyPlaceholder' : 'llm.apiKeyNotNeeded')}
-            />
-          </label>
-
-          <label>
-            {t('llm.model')}
-            <input
-              value={draft.model}
-              onChange={e => updateField('model', e.target.value)}
-              placeholder={defaults.model}
-            />
-          </label>
-
-          <label>
-            {t('llm.baseUrl')}
-            <input
-              type="url"
-              value={draft.base_url}
-              onChange={e => updateField('base_url', e.target.value)}
-              placeholder={defaults.base_url}
-            />
-          </label>
-        </>
-      ) : (
-        <p className="message system">
-          {t('llm.promptOnly')}
-        </p>
-      )}
+      <LLMProviderFields
+        catalog={catalog}
+        value={draft}
+        // Key, model and URL belong to one provider: never carry them over to another.
+        onProviderChange={provider => setDraft(emptyConfig(provider))}
+        onChange={updateField}
+      />
 
       <button type="submit" className="primary-action full">
         {t('common.save')}

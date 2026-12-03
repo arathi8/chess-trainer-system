@@ -5,19 +5,7 @@ import { fetchRepertoireCatalog } from '../api/repertoire'
 import type { RepertoireFamily, RepertoireOpening } from '../api/repertoire'
 import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
-
-const X = ({ size = 19 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-)
-
-const ArrowRight = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M5 12h14M12 5l7 7-7 7" />
-  </svg>
-)
+import { ArrowRight, Close } from './icons'
 
 export interface RepertoireSelection {
   opening: RepertoireOpening
@@ -99,7 +87,7 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
           <span>chess<span className="gold">trainer</span></span>
         </button>
         <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
-          <X />
+          <Close />
         </button>
       </header>
 

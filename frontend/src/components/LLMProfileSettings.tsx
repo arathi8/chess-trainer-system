@@ -6,7 +6,7 @@ import { fetchLLMProviders } from '../api/coach'
 import type { LLMProviderCatalog } from '../api/coach'
 import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
-import { providerLabel } from '../i18n/labels'
+import LLMProviderFields from './LLMProviderFields'
 
 
 interface FormProps {
@@ -26,7 +26,6 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const defaults = catalog.providers[provider]
   const keyIsSaved = saved?.provider === provider && saved.has_api_key
 
   // Key, model and URL belong to one provider: never carry them over to another.
@@ -79,47 +78,13 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
 
   return (
     <form className="settings-form" onSubmit={handleSubmit}>
-      <label>
-        {t('llm.provider')}
-        <select value={provider} onChange={e => changeProvider(e.target.value)}>
-          {Object.entries(catalog.providers).map(([id, { label }]) => (
-            <option key={id} value={id}>{providerLabel(t, id, label)}</option>
-          ))}
-        </select>
-      </label>
-
-      {defaults.uses_llm ? (
-        <>
-          <label>
-            {t('llm.apiKey')}
-            <input
-              type="password"
-              autoComplete="off"
-              required={defaults.requires_api_key && !keyIsSaved}
-              value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
-              placeholder={t(keyIsSaved ? 'llm.apiKeySaved' : 'llm.apiKeyPlaceholder')}
-            />
-          </label>
-          <label>
-            {t('llm.model')}
-            <input value={model} onChange={e => setModel(e.target.value)} placeholder={defaults.model} />
-          </label>
-          <label>
-            {t('llm.baseUrl')}
-            <input
-              type="url"
-              value={baseUrl}
-              onChange={e => setBaseUrl(e.target.value)}
-              placeholder={defaults.base_url}
-            />
-          </label>
-        </>
-      ) : (
-        <p className="message system">
-          {t('llm.promptOnly')}
-        </p>
-      )}
+      <LLMProviderFields
+        catalog={catalog}
+        value={{ provider, api_key: apiKey, model, base_url: baseUrl }}
+        onProviderChange={changeProvider}
+        onChange={(field, value) => ({ api_key: setApiKey, model: setModel, base_url: setBaseUrl })[field](value)}
+        keySaved={keyIsSaved}
+      />
 
       {message && (
         <div className={message.ok ? 'form-success' : 'form-error'} role="status">{message.text}</div>

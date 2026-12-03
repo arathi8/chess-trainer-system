@@ -4,21 +4,7 @@ import type { Friend } from '../api/account'
 import type { FriendsState } from '../useFriends'
 import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
-
-
-const UsersIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-)
-
-const CloseIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M18 6 6 18M6 6l12 12" />
-  </svg>
-)
+import { Close, Users } from './icons'
 
 // Friends online first, then by name.
 const byStatusThenName = (a: Friend, b: Friend) =>
@@ -82,7 +68,7 @@ export default function FriendsBar({ state }: FriendsBarProps) {
               <small>{friends === null ? t('common.loading') : t('friends.onlineCount', { online: onlineCount, total: sorted.length })}</small>
             </span>
             <button className="icon-btn" onClick={() => setOpen(false)} aria-label={t('friends.close')}>
-              <CloseIcon />
+              <Close size={14} />
             </button>
           </header>
 
@@ -196,7 +182,7 @@ export default function FriendsBar({ state }: FriendsBarProps) {
           aria-expanded={false}
           aria-controls="friends-panel"
         >
-          <UsersIcon />
+          <Users />
           <span>{t('friends.title')}</span>
           <span className="friends-online-count">
             <span className="status-dot online inline" /> {onlineCount}

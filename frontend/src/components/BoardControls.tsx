@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Navigation } from '../moveTree'
+import { keepFocusOff } from '../focus'
 
 const icon = (points: string) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
@@ -62,8 +63,7 @@ export default function BoardControls({ canGoBack, canGoForward, keyboard, onNav
           title={t(`boardControls.${control.action}`)}
           aria-label={t(`boardControls.${control.action}`)}
           disabled={!enabled(control.action)}
-          // A click leaves no focus behind, so Enter does not repeat it while the arrow keys navigate.
-          onMouseDown={event => event.preventDefault()}
+          onMouseDown={keepFocusOff}
           onClick={() => onNavigate(control.action)}
         >
           {control.icon}

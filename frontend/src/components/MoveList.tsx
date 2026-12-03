@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
-import type { MouseEvent } from 'react'
 import { ROOT, lineFrom, mainline, moveNumberLabel, variationsAt } from '../moveTree'
 import type { MoveNode, MoveTree } from '../moveTree'
 import { useTranslation } from 'react-i18next'
 import { classificationOf } from '../chess/classifications'
 import { classificationLabel } from '../i18n/labels'
+import { keepFocusOff } from '../focus'
 
 
 type HistoryItem =
@@ -44,9 +44,6 @@ interface MoveListProps {
   onSelect: (id: string) => void
 }
 
-// A mouse click does not leave the move focused: the arrow keys then step through the moves, and a
-// stale focus would show a focus ring there and replay that move on Enter.
-const keepFocusOff = (event: MouseEvent) => event.preventDefault()
 
 export default function MoveList({ tree, cursorId, showBadges, onSelect }: MoveListProps) {
   const { t } = useTranslation()

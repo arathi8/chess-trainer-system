@@ -8,13 +8,7 @@ import Avatar from './Avatar'
 import LLMProfileSettings from './LLMProfileSettings'
 import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
-
-const ArrowLeft = ({ size = 15 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M19 12H5M12 19l-7-7 7-7"/>
-  </svg>
-)
-
+import { ArrowLeft } from './icons'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
 const formatDate = (iso: string, language: string) =>

@@ -1,35 +1,7 @@
 import { useState } from 'react'
 import { Chess } from 'chess.js'
 import { useTranslation } from 'react-i18next'
-
-const ArrowRight = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M5 12h14M12 5l7 7-7 7"/>
-  </svg>
-)
-
-const ArrowLeft = ({ size = 15 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M19 12H5M12 19l-7-7 7-7"/>
-  </svg>
-)
-
-const X = ({ size = 19 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <line x1="18" y1="6" x2="6" y2="18"/>
-    <line x1="6" y1="6" x2="18" y2="18"/>
-  </svg>
-)
-
-const FileUp = ({ size = 24 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-    <polyline points="14 2 14 8 20 8"/>
-    <line x1="12" y1="18" x2="12" y2="12"/>
-    <line x1="9" y1="15" x2="12" y2="12"/>
-    <line x1="15" y1="15" x2="12" y2="12"/>
-  </svg>
-)
+import { ArrowLeft, ArrowRight, Close, FileUp } from './icons'
 
 interface LoadPGNPageProps {
   onPGNLoaded: (pgn: string) => void
@@ -85,7 +57,7 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           <span>chess<span className="gold">trainer</span></span>
         </button>
         <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
-          <X />
+          <Close />
         </button>
       </header>
       <section className="loader-card">

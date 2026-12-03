@@ -92,6 +92,8 @@ export default function ChessBoardView({
             options={{
               position,
               boardOrientation: orientation,
+              // The coordinates are drawn around the board (rank-labels, file-labels), not inside its squares.
+              showNotation: false,
               allowDragging: movable !== null,
               squareStyles: {
                 ...(lastMove && { [lastMove.from]: LAST_MOVE_STYLE, [lastMove.to]: LAST_MOVE_STYLE }),

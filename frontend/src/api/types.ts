@@ -1,4 +1,4 @@
-// Shapes shared by several groups of the API (mirrors backend/schemas.py).
+// Shapes shared by several groups of the API (mirrors backend/app/schemas.py).
 
 export type Color = 'white' | 'black'
 

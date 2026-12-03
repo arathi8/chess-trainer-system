@@ -27,21 +27,21 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 
 | Objetivo | Arquivo(s) | Função / símbolo |
 |---|---|---|
-| Mudar faixas de classificação (Blunder, Mistake…) | [engine_service.py](../backend/services/engine_service.py) | `get_move_classification`; cores e glifos em `CLASSIFICATIONS` ([chess/classifications.ts](../frontend/src/chess/classifications.ts)) |
-| Mudar força/comportamento do motor no treino | [engine_service.py](../backend/services/engine_service.py) | constantes `GRACE_*`, `VARIETY_*`, `TRAINING_MULTIPV`; `choose_lenient_move`, `choose_varied_move`, `get_engine_move` |
-| Mudar fórmula de precisão, fases, temas táticos, momentos-chave | [report_service.py](../backend/services/report_service.py) | `move_accuracy`, `game_phase`, `error_tags`, `compute_game_stats`, `KEY_MOMENTS` |
-| Mudar o texto de qualquer prompt (relatório, lance, repertório) | [llm_service.py](../backend/services/llm_service.py), [report_service.py](../backend/services/report_service.py) | texto em inglês, só aqui; a instrução de idioma em [language.py](../backend/services/language.py) (`answer_language`); `generate_report_prompt` ([report_service.py](../backend/services/report_service.py)), `generate_prompt`, `format_analysis_block` e os do repertório ([llm_service.py](../backend/services/llm_service.py)) |
+| Mudar faixas de classificação (Blunder, Mistake…) | [engine_service.py](../backend/app/services/engine_service.py) | `get_move_classification`; cores e glifos em `CLASSIFICATIONS` ([chess/classifications.ts](../frontend/src/chess/classifications.ts)) |
+| Mudar força/comportamento do motor no treino | [engine_service.py](../backend/app/services/engine_service.py) | constantes `GRACE_*`, `VARIETY_*`, `TRAINING_MULTIPV`; `choose_lenient_move`, `choose_varied_move`, `get_engine_move` |
+| Mudar fórmula de precisão, fases, temas táticos, momentos-chave | [report_service.py](../backend/app/services/report_service.py) | `move_accuracy`, `game_phase`, `error_tags`, `compute_game_stats`, `KEY_MOMENTS` |
+| Mudar o texto de qualquer prompt (relatório, lance, repertório) | [llm_service.py](../backend/app/services/llm_service.py), [report_service.py](../backend/app/services/report_service.py) | texto em inglês, só aqui; a instrução de idioma em [language.py](../backend/app/services/language.py) (`answer_language`); `generate_report_prompt` ([report_service.py](../backend/app/services/report_service.py)), `generate_prompt`, `format_analysis_block` e os do repertório ([llm_service.py](../backend/app/services/llm_service.py)) |
 | Mudar um texto da interface | [i18n/locales/](../frontend/src/i18n/locales) | `pt.ts` **e** `en.ts`; rótulos de códigos do backend em [i18n/labels.ts](../frontend/src/i18n/labels.ts) |
-| Novo erro mostrado ao usuário | [routers/errors.py](../backend/routers/errors.py) | `ApiError(status, code, detail, **params)` + chave `errors.<code>` nos dois idiomas |
-| Idioma: escolha, perfil, requisição | [i18n/index.ts](../frontend/src/i18n/index.ts), [useLanguage.ts](../frontend/src/i18n/useLanguage.ts), [routers/coach.py](../backend/routers/coach.py) | `currentLanguage`, `useLanguage`; `request_language` (Accept-Language) |
-| Adicionar provedor LLM | [llm_service.py](../backend/services/llm_service.py) | entrada em `PROVIDER_DEFAULTS` (o frontend lê o catálogo de `/api/coach/providers` automaticamente) |
-| Mudar identificação de abertura | [openings_service.py](../backend/services/openings_service.py) | `identify_opening`, `book_moves_from`; dados em `backend/data/openings.tsv` |
+| Novo erro mostrado ao usuário | [routers/errors.py](../backend/app/routers/errors.py) | `ApiError(status, code, detail, **params)` + chave `errors.<code>` nos dois idiomas |
+| Idioma: escolha, perfil, requisição | [i18n/index.ts](../frontend/src/i18n/index.ts), [useLanguage.ts](../frontend/src/i18n/useLanguage.ts), [routers/coach.py](../backend/app/routers/coach.py) | `currentLanguage`, `useLanguage`; `request_language` (Accept-Language) |
+| Adicionar provedor LLM | [llm_service.py](../backend/app/services/llm_service.py) | entrada em `PROVIDER_DEFAULTS` (o frontend lê o catálogo de `/api/coach/providers` automaticamente) |
+| Mudar identificação de abertura | [openings_service.py](../backend/app/services/openings_service.py) | `identify_opening`, `book_moves_from`; dados em `backend/resources/openings.tsv` |
 | Regras do drill de repertório (resposta do oponente, cobertura, dica) | [drill.ts](../frontend/src/repertoire/drill.ts) | `pickOpponentMove`, `hintMove`, `classifyUserMove` |
 | Progresso por variante (agrupamento, rótulo das linhas) | [drill.ts](../frontend/src/repertoire/drill.ts), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) | `listLines`, `groupLines`, `subOpeningName`; `progressPanel`, `lineLabel`, `MAX_OPEN_GROUPS` |
 | Tela de treino de repertório (fases, modal fora da teoria, resumo) | [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) | `onDrop`, `advance`, `stayInTheory`, `leaveTheory`, `startLine`, `enterPlayout`, `finishPlayout`, `showPgnMove` |
-| Apresentação da abertura e "por que esse lance?" | [llm_service.py](../backend/services/llm_service.py) | `generate_opening_intro_prompt`, `generate_theory_move_prompt` (dados vêm de `opening_overview` / `theory_move_context`) |
-| Catálogo e árvore do modo repertório | [repertoire_service.py](../backend/services/repertoire_service.py) | `list_repertoire_catalog`, `build_repertoire_tree`, `belongs_to`, `side_of_last_move` |
-| Novo endpoint | `backend/routers/<grupo>.py` + [schemas.py](../backend/schemas.py) + `frontend/src/api/<grupo>.ts` | contrato Pydantic + rota no router do grupo certo (motor em `engine`, LLM em `coach`); lógica num serviço, não na rota; uma função tipada no módulo `api/` correspondente |
+| Apresentação da abertura e "por que esse lance?" | [llm_service.py](../backend/app/services/llm_service.py) | `generate_opening_intro_prompt`, `generate_theory_move_prompt` (dados vêm de `opening_overview` / `theory_move_context`) |
+| Catálogo e árvore do modo repertório | [repertoire_service.py](../backend/app/services/repertoire_service.py) | `list_repertoire_catalog`, `build_repertoire_tree`, `belongs_to`, `side_of_last_move` |
+| Novo endpoint | `backend/app/routers/<grupo>.py` + [schemas.py](../backend/app/schemas.py) + `frontend/src/api/<grupo>.ts` | contrato Pydantic + rota no router do grupo certo (motor em `engine`, LLM em `coach`); lógica num serviço, não na rota; uma função tipada no módulo `api/` correspondente |
 | Chamadas HTTP do frontend | [api/client.ts](../frontend/src/api/client.ts) | `apiFetch`, `apiRequest`, `apiGet`, `apiPost`, `ApiError`; nunca chame `fetch` fora daqui |
 | Partida contra o Stockfish (treino e play-out do repertório) | [useEngineGame.ts](../frontend/src/useEngineGame.ts) | `start`, `playUserMove`, `requestEngineMove`, `analyse`, `waitForAnalyses`, `stop`, `runToken` |
 | Fluxo da partida, fim de jogo, relatório | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | `onDrop`, `playAnalysisMove`, `finishGame`, `analyseMoves`, `analyseImportedGame`, `submitReport`, `requestGameStats`, `requestCoachReport`, `explainMove` |
@@ -49,10 +49,10 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 | Navegação, variantes, lista de lances | [moveTree.ts](../frontend/src/moveTree.ts), [useMoveNavigation.ts](../frontend/src/useMoveNavigation.ts), [MoveList.tsx](../frontend/src/components/MoveList.tsx), [BoardControls.tsx](../frontend/src/components/BoardControls.tsx) | `addMove`, `navigate`, `variationsAt`, `lineTo`; `cursorId`/`tipId`; `KEYS` dos atalhos |
 | Textos do treinador na tela (estado, erro, tradução ao trocar de idioma) | [useCoachTexts.ts](../frontend/src/useCoachTexts.ts), [CoachTextView.tsx](../frontend/src/components/CoachTextView.tsx), [MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx) | `request`, `translate`, `view`; chaves `move:<id>`, `report`, `intro`, `theory:<ucis>`; prompt de tradução em `generate_translation` (`llm_service`) |
 | Lances citados pelo treinador como links | [pgnLinks.ts](../frontend/src/pgnLinks.ts), [CoachMarkdown.tsx](../frontend/src/components/CoachMarkdown.tsx), [theoryTree.ts](../frontend/src/repertoire/theoryTree.ts) | `splitPgn`, `resolvePgnLine`, `playableMoves`; no repertório, `theoryMoveTree`; regra de notação em `PGN_NOTATION_RULE` (`report_service`) |
-| De onde vem a configuração de LLM | [useCoachSettings.ts](../frontend/src/useCoachSettings.ts), [llm_settings_service.py](../backend/services/llm_settings_service.py) | `coach.source`; `resolve_llm_settings` |
-| Progresso do repertório (salvo no perfil) | [routers/users.py](../backend/routers/users.py), [repertoire_service.py](../backend/services/repertoire_service.py), [api/account.ts](../frontend/src/api/account.ts) | `list_repertoire_progress`, `complete_line`; `line_keys` (mesmo formato do `pathKey` do drill), `opening_entry`; `fetchCompletedLines`, `saveCompletedLine` |
-| PGN salvo no histórico | [gameHistory.ts](../frontend/src/gameHistory.ts), [game_service.py](../backend/services/game_service.py) | `historyPgn`; `HISTORY_HEADERS` / `read_headers` |
-| Conta, perfil, amigos, presença | [routers/users.py](../backend/routers/users.py), [api/account.ts](../frontend/src/api/account.ts), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | modelos em [models.py](../backend/models.py) |
+| De onde vem a configuração de LLM | [useCoachSettings.ts](../frontend/src/useCoachSettings.ts), [llm_settings_service.py](../backend/app/services/llm_settings_service.py) | `coach.source`; `resolve_llm_settings` |
+| Progresso do repertório (salvo no perfil) | [routers/users.py](../backend/app/routers/users.py), [repertoire_service.py](../backend/app/services/repertoire_service.py), [api/account.ts](../frontend/src/api/account.ts) | `list_repertoire_progress`, `complete_line`; `line_keys` (mesmo formato do `pathKey` do drill), `opening_entry`; `fetchCompletedLines`, `saveCompletedLine` |
+| PGN salvo no histórico | [gameHistory.ts](../frontend/src/gameHistory.ts), [game_service.py](../backend/app/services/game_service.py) | `historyPgn`; `HISTORY_HEADERS` / `read_headers` |
+| Conta, perfil, amigos, presença | [routers/users.py](../backend/app/routers/users.py), [api/account.ts](../frontend/src/api/account.ts), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | modelos em [models.py](../backend/app/models.py) |
 | Exibição do relatório | [GameReport.tsx](../frontend/src/components/GameReport.tsx), [api/report.ts](../frontend/src/api/report.ts) | tipo `GameStats` (em `api/report.ts`), `CoachReport`; `TAG_LABELS`, `PHASE_LABELS`, `COUNT_ROWS` |
 | Navegação entre telas | [App.tsx](../frontend/src/App.tsx) | estado `screen`, handlers `handle*` |
 | Tema/cores | `frontend/src/index.css`, [CUSTOMIZATION.md](../frontend/CUSTOMIZATION.md) | variáveis CSS em `:root` |
@@ -75,9 +75,8 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 cd backend
 python -m venv .venv && .venv/Scripts/activate   # Linux/macOS: source .venv/bin/activate
 # (pode já existir um .venv na RAIZ do repositório: nesse caso use ../.venv/Scripts/python.exe)
-pip install -r requirements.txt
-pip install pytest httpx requests                 # não estão no requirements.txt
-python chess_trainer_system_server.py            # cria backend/data/chess_trainer.db (e encryption.key) se faltarem
+pip install -r requirements-dev.txt               # requirements.txt + pytest, httpx2 e requests (testes e CLI)
+python -m app.main                                # o app fica em backend/app/; cria backend/data/chess_trainer.db (e encryption.key) se faltarem
 
 # testes (testes com motor são pulados se o Stockfish não for encontrado)
 cd backend && python -m pytest tests -q
@@ -94,8 +93,8 @@ Stockfish: `STOCKFISH_PATH`, ou binário em `backend/stockfish/`, ou no `PATH`. 
 - Branches: `feat/<nome>`; integração em `develop`; principal `main`.
 - Textos de UI só em `frontend/src/i18n/locales/` (`t('chave')`; o TypeScript recusa chave inexistente e tradução faltando). Frases com trecho em destaque usam `<Trans>`; contagens usam plural (`_one`/`_other`). Estado que vira texto (resultado da partida, mensagens do play-out) é guardado como código e traduzido ao mostrar. Identificadores, comentários e logs em inglês.
 - Backend: funções puras sempre que possível, constantes de ajuste em MAIÚSCULAS no topo do módulo, testes em `backend/tests/` com análises sintéticas (sem motor) e `@needs_stockfish` para os que precisam do motor. Endpoints do treinador recebem a análise na requisição, então seus testes não precisam do motor. Testes que usam o banco pegam a fixture `api` (banco vazio) e `register` do [conftest.py](../backend/tests/conftest.py), que aponta o banco para um arquivo temporário.
-- Prompts: escritos uma vez, em inglês, em `llm_service`/`report_service` (`backend/services/`), terminando com `answer_language(language)`; o treinador responde no idioma da requisição. Um prompt novo mantém persona, "não invente lances fora dos dados", limite de tamanho e a instrução de idioma.
-- Erros que o usuário vê: `raise ApiError(status, "codigo", "English detail", **params)` ([routers/errors.py](../backend/routers/errors.py)) e a tradução do código em `errors` nos dois arquivos de idioma.
+- Prompts: escritos uma vez, em inglês, em `llm_service`/`report_service` (`backend/app/services/`), terminando com `answer_language(language)`; o treinador responde no idioma da requisição. Um prompt novo mantém persona, "não invente lances fora dos dados", limite de tamanho e a instrução de idioma.
+- Erros que o usuário vê: `raise ApiError(status, "codigo", "English detail", **params)` ([routers/errors.py](../backend/app/routers/errors.py)) e a tradução do código em `errors` nos dois arquivos de idioma.
 - Frontend: componentes funcionais com hooks; sem biblioteca de estado nem roteador; estado usado em código assíncrono fica em `useRef`; chamadas ao backend só pelo pacote `api/`.
 
 ## 6.6 Armadilhas conhecidas
@@ -105,6 +104,8 @@ Stockfish: `STOCKFISH_PATH`, ou binário em `backend/stockfish/`, ou no `PATH`. 
 - React `StrictMode` executa efeitos duas vezes em desenvolvimento: efeitos de inicialização usam *refs* de guarda (`gameStartedRef`, `autoAnalysisStartedRef`).
 - Não derive número do lance/cor do estado do React dentro de callbacks assíncronos (ele pode estar desatualizado); use o id do nó da árvore, o objeto `Move` do `chess.js` ou a FEN (`plyFromFen`), e leia a árvore atual por `treeRef`.
 - Não há migrações: depois de mudar um modelo em `models.py`, apague `backend/data/chess_trainer.db` (os testes usam um banco temporário próprio).
+- Caminhos de arquivo só em [app/paths.py](../backend/app/paths.py): não calcule caminhos a partir de `__file__` num módulo (foi assim que o Stockfish era procurado em `backend/services/stockfish/`, corrigido em `e11a80f`). Arquivos do projeto vão em `backend/resources/`; `backend/data/` é só estado local e fica inteira fora do git.
+- O backend roda de dentro de `backend/` (`python -m app.main`, `python -m pytest`), e os imports internos usam o prefixo `app.` (`from app.schemas import …`).
 - Ply é 0-based: par = brancas. `turnNumber = floor(ply/2) + 1`.
 - Avaliações em `PositionAnalysis.evaluation` são sempre do ponto de vista das brancas; `move_delta` é do ponto de vista de quem jogou.
 - O relatório exige pelo menos 3 lances do usuário analisados (`MIN_MOVES_FOR_REPORT`).

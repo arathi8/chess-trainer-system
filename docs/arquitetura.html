@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Documentação técnica</span>
   <h1>Chess Trainer System — Arquitetura</h1>
-  <p class="lead">Visão visual do estado atual do projeto (branch <code>feat/repertoire-profile</code>, sincronizada com o commit <code>b0f4bdd</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
+  <p class="lead">Visão visual do estado atual do projeto (branch <code>refactor/backend-layout</code>, sincronizada com o commit <code>51abefc</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
   <nav>
     <a href="#principio">Princípio</a>
     <a href="#contexto">Contexto</a>
@@ -329,7 +329,7 @@ flowchart LR
 
     subgraph BE["Backend — Python 3.10+ / FastAPI"]
         direction TB
-        Server["chess_trainer_system_server.py<br/>app, CORS, pré-carga"]
+        Server["app/main.py<br/>app, CORS, pré-carga"]
         Routers["routers/<br/>engine · coach · report · repertoire<br/>auth · users"]
         Schemas["schemas.py<br/>contratos Pydantic"]
         Svc["services/<br/>engine · llm · report · openings · repertoire<br/>auth · llm_settings · crypto · presence · photo · game"]

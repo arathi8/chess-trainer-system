@@ -4,13 +4,13 @@ Documentação técnica do estado atual do projeto, extraída diretamente da lei
 
 | Sincronização | |
 |---|---|
-| Branch | `feat/repertoire-profile` (empilhada sobre `refactor/shared-board` → `feat/i18n` → `refactor/coach-settings` → `develop`) |
-| Último commit coberto | `b0f4bdd` — *feat: show the repertoire progress on the profile* |
+| Branch | `refactor/backend-layout` (empilhada sobre `feat/repertoire-profile` → `refactor/shared-board` → `feat/i18n` → `refactor/coach-settings` → `develop`) |
+| Último commit coberto | `51abefc` — *chore: list the development dependencies in requirements-dev.txt* |
 | Data | 2026-12-03 |
 | Alterações não commitadas consideradas | nenhuma |
-| Situação | Os três modos usam o mesmo tabuleiro, navegação e painel do treinador; treino e play-out do repertório usam a mesma partida contra o Stockfish (débito C10 resolvido). Os textos do treinador são traduzidos ao trocar de idioma. Com login, os play-outs do repertório vão para o histórico e o progresso das linhas fica salvo no perfil. Próximo passo planejado: reorganizar o backend num pacote `app/` (Refactor Final) |
+| Situação | Os três modos usam o mesmo tabuleiro, navegação e painel do treinador; treino e play-out do repertório usam a mesma partida contra o Stockfish (débito C10 resolvido). Os textos do treinador são traduzidos ao trocar de idioma. Com login, os play-outs do repertório vão para o histórico e o progresso das linhas fica salvo no perfil. O backend está no layout esperado pelo FastAPI (`backend/app/`, `resources/` × `data/`). Todas as fases do plano de integração estão concluídas |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline b0f4bdd..HEAD` e `git diff b0f4bdd HEAD --stat`.
+Para saber o que mudou no código desde esta documentação: `git log --oneline 51abefc..HEAD` e `git diff 51abefc HEAD --stat`.
 
 ## Princípio central
 
@@ -49,12 +49,12 @@ Os diagramas estão em [Mermaid](https://mermaid.js.org/): renderizam no GitHub,
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
 | Frontend (SPA) | React 19 + TypeScript + Vite, `chess.js`, `react-chessboard`, `react-markdown` | Tabuleiro interativo com navegação e variantes, validação local de lances, orquestração das chamadas (cliente único em `src/api/`), relatório, perfil e amigos |
-| API | FastAPI + Pydantic (`backend/routers/`, contratos em `backend/schemas.py`) | Grupos `/engine` (só ele roda o Stockfish), `/coach` (só ele chama a LLM), `/report`, `/repertoire`, `/auth` e `/users/me`; tradução de erros em HTTP; pré-carga das aberturas na inicialização |
-| Serviços | Python (`backend/services/`) | `engine_service` (Stockfish), `report_service` (estatísticas + prompt do relatório), `openings_service` (teoria), `repertoire_service` (catálogo e árvore), `llm_service` (provedores LLM e prompts), `llm_settings_service` (configuração da requisição ou do perfil), serviços de conta (`auth`, `crypto`, `presence`, `photo`, `game`) |
+| API | FastAPI + Pydantic (`backend/app/routers/`, contratos em `backend/app/schemas.py`) | Grupos `/engine` (só ele roda o Stockfish), `/coach` (só ele chama a LLM), `/report`, `/repertoire`, `/auth` e `/users/me`; tradução de erros em HTTP; pré-carga das aberturas na inicialização |
+| Serviços | Python (`backend/app/services/`) | `engine_service` (Stockfish), `report_service` (estatísticas + prompt do relatório), `openings_service` (teoria), `repertoire_service` (catálogo e árvore), `llm_service` (provedores LLM e prompts), `llm_settings_service` (configuração da requisição ou do perfil), serviços de conta (`auth`, `crypto`, `presence`, `photo`, `game`) |
 | Banco | SQLAlchemy; SQLite em `backend/data/` por padrão (`DATABASE_URL` para outro) | Contas, logins, histórico de partidas, amigos, presença, foto e configuração de LLM salva (chave criptografada) |
 | Motor | Stockfish via protocolo UCI (`python-chess`) | Jogar e avaliar posições (profundidade 20) |
 | LLM | Qualquer API compatível com OpenAI (Gemini configurado por padrão) — chave do próprio usuário (BYOK), da aba ou salva no perfil | Explicação de lance, relatório pós-partida, apresentação da abertura e "por que esse lance?" |
-| Dados | `backend/data/openings.tsv` (Lichess chess-openings, CC0) | Identificação de abertura e desvio da teoria |
+| Dados | `backend/resources/openings.tsv` (Lichess chess-openings, CC0) | Identificação de abertura e desvio da teoria |
 
 Pontos de entrada:
 
@@ -63,4 +63,4 @@ Pontos de entrada:
 - **Aprender repertório** → escolher abertura/defesa do catálogo Lichess → apresentação pelo treinador (LLM) → drill das linhas teóricas (com confirmação ao sair da teoria e "por que esse lance?") → partida contra o Stockfish a partir da posição → resumo da sessão.
 - **Idioma** → seletor PT | EN em todas as telas; o treinador responde no idioma escolhido, que fica salvo no perfil.
 - **Conta (opcional)** → cadastro e login → perfil com histórico de partidas (abre no modo análise), amigos com status online e configuração de LLM salva.
-- **CLI** (`backend/chess_trainer_system_cli.py`) → avaliação de um lance (FEN + UCI) via API, interativa ou por arquivos.
+- **CLI** (`backend/cli.py`) → avaliação de um lance (FEN + UCI) via API, interativa ou por arquivos.

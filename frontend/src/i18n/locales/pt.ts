@@ -402,7 +402,7 @@ export const pt = {
     translating: 'Traduzindo o texto do treinador...',
     tryAgain: 'Tentar de novo'
   },
-  // Codes the backend answers errors with (backend/routers/errors.py), plus the client's own.
+  // Codes the backend answers errors with (backend/app/routers/errors.py), plus the client's own.
   errors: {
     generic: 'Algo deu errado. Tente novamente.',
     network: 'Não foi possível conectar ao servidor.',

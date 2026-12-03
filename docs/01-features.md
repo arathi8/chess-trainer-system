@@ -73,7 +73,7 @@ mindmap
 
 ## F3. Partida de treino contra o Stockfish
 
-Implementado em [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (modo `training`) e [engine_service.py](../backend/services/engine_service.py) (`get_engine_move`).
+Implementado em [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (modo `training`) e [engine_service.py](../backend/app/services/engine_service.py) (`get_engine_move`).
 
 - O usuário move peças arrastando ou clicando na peça e depois na casa (desde `3cfb08a`, com as casas possíveis marcadas); `chess.js` valida o lance localmente antes de qualquer chamada ao servidor. Promoção é sempre para dama.
 - Se o usuário joga de pretas, o motor faz o primeiro lance automaticamente.
@@ -86,7 +86,7 @@ Implementado em [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (modo 
 
 ## F4. Classificação de lances (motor)
 
-[engine_service.py](../backend/services/engine_service.py) — `get_move_analysis` e `get_move_classification`. Exposto em `POST /api/engine/analysis`.
+[engine_service.py](../backend/app/services/engine_service.py) — `get_move_analysis` e `get_move_classification`. Exposto em `POST /api/engine/analysis`.
 
 1. Stockfish avalia a posição **antes** e **depois** do lance (profundidade 20 cada).
 2. A avaliação em centipawns, do ponto de vista de quem jogou, é convertida em probabilidade de vitória por uma sigmoide (mesma curva usada pelo Lichess):
@@ -121,7 +121,7 @@ As classificações dos dois lados colorem os lances do histórico (com o glifo 
 
 ## F6. Relatório pós-partida
 
-Cálculo em [report_service.py](../backend/services/report_service.py) e [openings_service.py](../backend/services/openings_service.py); exibição em [GameReport.tsx](../frontend/src/components/GameReport.tsx).
+Cálculo em [report_service.py](../backend/app/services/report_service.py) e [openings_service.py](../backend/app/services/openings_service.py); exibição em [GameReport.tsx](../frontend/src/components/GameReport.tsx).
 
 Exige pelo menos 3 lances analisados do usuário. Desde o commit `2ab6da0`, é dividido em **duas requisições sequenciais**, para que as estatísticas apareçam na tela sem esperar a LLM:
 
@@ -149,7 +149,7 @@ Os momentos-chave são clicáveis e levam o tabuleiro para a posição anterior 
 
 ## F7. Explicação de lance pelo treinador
 
-Endpoint `POST /api/coach/move`; prompt em `generate_prompt` ([llm_service.py](../backend/services/llm_service.py)). O painel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) é o mesmo do "por que esse lance?" do repertório; muda só a pergunta.
+Endpoint `POST /api/coach/move`; prompt em `generate_prompt` ([llm_service.py](../backend/app/services/llm_service.py)). O painel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) é o mesmo do "por que esse lance?" do repertório; muda só a pergunta.
 
 - Disponível após o fim da partida. Ao selecionar um lance classificado (clicando no histórico ou navegando), o painel do treinador aparece acima do relatório (`5cdcc58`, `9395507`) com **Avaliar lance selecionado**.
 - Vale para qualquer lance, seu ou do oponente, inclusive de uma variante criada na análise.
@@ -186,11 +186,11 @@ Provedor `prompt`: nenhuma LLM é chamada e a resposta é o prompt completo (sys
 
 ## F11. CLI de análise
 
-[chess_trainer_system_cli.py](../backend/chess_trainer_system_cli.py)
+[cli.py](../backend/cli.py) (`python backend/cli.py`, de qualquer pasta; dependências em `requirements-dev.txt`)
 
 - `--mode interactive`: pede FEN e lance UCI no terminal.
 - `--mode files`: processa todos os `.json` (`{"fen", "move"}`) de `backend/inputs/` e grava em `backend/output/`.
-- Sobe o servidor FastAPI automaticamente se estiver offline e consome `/engine/analysis` + `/coach/move` (sem enviar configuração de LLM, portanto cai no provedor padrão sem chave).
+- Sobe o servidor FastAPI automaticamente se estiver offline e consome `/engine/analysis` + `/coach/move` com o provedor "Somente prompt" (`61cdbe5`): mostra o prompt que o treinador enviaria. Antes, sem configuração de LLM, o pedido caía no provedor padrão sem chave e terminava em `llm_not_configured`.
 
 ## F12. Pré-carga da base de aberturas
 
@@ -220,7 +220,7 @@ Detalhes de implementação em [07-modo-repertorio.md](07-modo-repertorio.md).
 
 Como nos outros modos, o treinador do repertório recebe a análise do Stockfish pronta: o frontend pede `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e depois `/api/coach/opening-intro` ou `/api/coach/theory-move` (`4694e18`). Os lances que o treinador cita em PGN viram links (F17).
 
-Backend (Fase 1, commit `a719b4c`), em [repertoire_service.py](../backend/services/repertoire_service.py):
+Backend (Fase 1, commit `a719b4c`), em [repertoire_service.py](../backend/app/services/repertoire_service.py):
 
 - **Catálogo** (`GET /api/repertoire/catalog`): 150 famílias e 1.306 variantes, agrupadas pelo nome do dataset (`Família: Variante, Subvariante`). Cada item traz ECO, linha de referência, número de linhas e a **cor sugerida**: o lado que joga o lance que define a família (Siciliana → pretas, Ruy Lopez → brancas); variantes herdam a cor da família.
 - **Árvore de teoria** (`GET /api/repertoire/tree?name=...`): todas as linhas da abertura (incluindo subvariantes) fundidas numa árvore de lances a partir da posição inicial. Cada nó tem SAN, UCI, FEN, ply, popularidade (quantas linhas do dataset passam pela posição) e o nome da linha que termina ali; filhos ordenados do mais popular ao menos popular; nó sem filhos = fim da linha. Ex.: Najdorf = 33 linhas, 86 nós, 16 KB; Siciliana inteira = 400 linhas, 900 nós, 174 KB.
@@ -238,7 +238,7 @@ A maioria usa análises sintéticas (sem motor); os que precisam do Stockfish re
 
 ## F16. Conta e perfil
 
-Desde o PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/AuthModal.tsx), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx), [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx); backend em [routers/auth.py](../backend/routers/auth.py) e [routers/users.py](../backend/routers/users.py).
+Desde o PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/AuthModal.tsx), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx), [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx); backend em [routers/auth.py](../backend/app/routers/auth.py) e [routers/users.py](../backend/app/routers/users.py).
 
 - **Opcional**: sem conta, o app funciona como antes.
 - **Cadastro e login** por email e senha (Argon2). O login é um token de 30 dias guardado no `localStorage`; o servidor guarda só o hash dele.
@@ -262,7 +262,7 @@ Desde a fase de i18n (`bbe934a` … `f4a4098`):
 
 - **Toda a interface** existe nos dois idiomas, com o seletor **PT | EN** no cabeçalho de todas as telas ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). Os textos ficam em [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); o TypeScript recusa chave inexistente e tradução faltando.
 - **Escolha do idioma:** a do navegador (guardada no `localStorage`) ou, sem escolha, o idioma do próprio navegador, com português como reserva. Com login, a escolha fica no perfil (`user_preferences`) e acompanha o usuário em outro dispositivo.
-- **Treinador:** os prompts são escritos uma vez, em inglês, e terminam com a instrução do idioma da resposta ([language.py](../backend/services/language.py)); o frontend envia o idioma em cada requisição (`Accept-Language`), e o treinador responde nele. Os dados do prompt (classificações, fases, temas, término da partida) ficam em inglês; a resposta sai no idioma pedido.
+- **Treinador:** os prompts são escritos uma vez, em inglês, e terminam com a instrução do idioma da resposta ([language.py](../backend/app/services/language.py)); o frontend envia o idioma em cada requisição (`Accept-Language`), e o treinador responde nele. Os dados do prompt (classificações, fases, temas, término da partida) ficam em inglês; a resposta sai no idioma pedido.
 - **Erros:** o backend responde com um código estável (`ApiError`), e o frontend mostra a mensagem no idioma da interface; erros de validação dizem quais campos estão errados.
 - **Troca no meio do uso:** resultado da partida e mensagens que viram texto são guardados como código e traduzidos ao mostrar, então mudam junto com o idioma.
 - **Textos do treinador já gerados** (`2cc6e01`, `402e676`): ao trocar de idioma, os que estão na tela são traduzidos pela LLM (`POST /api/coach/translate`), uma vez cada, mantendo o Markdown e os lances em PGN (os links continuam funcionando). Cada texto fica guardado nos dois idiomas, então voltar ao anterior não faz nova requisição. Enquanto traduz, mostra o texto antigo com "Traduzindo..."; se falhar, ele fica, com "Tentar de novo".

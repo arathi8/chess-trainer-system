@@ -49,11 +49,12 @@ python3 -m venv .venv
 source .venv/bin/activate       # On Windows use: .venv\Scripts\activate
 
 # Upgrade pip and install required packages
+# (requirements-dev.txt instead also installs what the tests and the CLI need)
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# Start the FastAPI server
-python3 chess_trainer_system_server.py
+# Start the FastAPI server (the application lives in backend/app/)
+python3 -m app.main
 
 ```
 > **The API will be available at:** `http://localhost:8000`

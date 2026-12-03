@@ -8,7 +8,7 @@ export const API_BASE_URL = 'http://localhost:8000/api'
 
 export class ApiError extends Error {
   status: number
-  // The backend's error code (backend/routers/errors.py), or a client one ('network', 'unexpected').
+  // The backend's error code (backend/app/routers/errors.py), or a client one ('network', 'unexpected').
   code: string
 
   constructor(message: string, status: number, code: string) {

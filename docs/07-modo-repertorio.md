@@ -17,7 +17,7 @@ Plano aprovado, status e decisões de implementação da feature, desenvolvida n
 
 ## Objetivo e decisões de produto
 
-- **Fonte do repertório:** catálogo Lichess (`backend/data/openings.tsv`). Repertório próprio via PGN fica para depois.
+- **Fonte do repertório:** catálogo Lichess (`backend/resources/openings.tsv`). Repertório próprio via PGN fica para depois.
 - **Mecânica:** drill de linhas (o sistema joga as respostas teóricas, o jogador acerta os lances do repertório) e, ao fim da linha, partida contra o Stockfish a partir da posição.
 - **Saída da teoria:** quando o jogador faz um lance fora da teoria, o sistema **pergunta primeiro** se o jogador quer sair da teoria. Sim → o lance é mantido e começa a partida contra o Stockfish dali. Não → o lance é desfeito e o sistema orienta como se manter na teoria (dica com destaque da peça; depois, seta com o lance principal).
 - **Progresso:** sem persistência no MVP; o estado vale só para a sessão. *Depois:* com login, salvo no perfil (`d353fba`).
@@ -48,7 +48,7 @@ stateDiagram-v2
 
 ### Fase 1 — Backend: catálogo e árvore ✅
 
-Ver [01-features.md F15](01-features.md) e a tabela da API em [02-arquitetura.md](02-arquitetura.md). Arquivos: `backend/services/repertoire_service.py`, `backend/services/openings_service.py` (índice com `lines`), rotas em `chess_trainer_system_server.py`, `backend/tests/test_repertoire.py`.
+Ver [01-features.md F15](01-features.md) e a tabela da API em [02-arquitetura.md](02-arquitetura.md). Arquivos: `backend/app/services/repertoire_service.py`, `backend/app/services/openings_service.py` (índice com `lines`), rotas em `chess_trainer_system_server.py`, `backend/tests/test_repertoire.py`.
 
 Diferenças em relação ao plano original: a lógica ficou num módulo próprio (`repertoire_service`) em vez de dentro do `openings_service`; a árvore é `GET /api/repertoire/tree?name=` sem `color` (a cor não muda a árvore, e o frontend decide o lado).
 
@@ -106,7 +106,7 @@ Diferença em relação ao plano original: o cliente de API ficou em `frontend/s
   - Qualquer lance da teoria na lista de lances (os do caminho atual, inclusive durante a partida fora da teoria) pode ser selecionado. O painel **Por que esse lance?** pede a explicação, guardada em cache por sequência de lances na sessão.
   - Botão "Configurar LLM" na barra superior, usando o mesmo `LLMSettings` do resto do app.
   - O pedido automático acontece no carregamento da árvore e ao salvar a configuração, não num efeito, para seguir a regra `react-hooks/set-state-in-effect`. Uma flag `active` impede o pedido em dobro do `StrictMode`.
-- **Testes:** `test_repertoire.py` substitui o Stockfish por análises fixas (`monkeypatch` em `chess_trainer_system_server`) e verifica os prompts (português, ECO, linha, avaliação, "aluno" × "oponente") e os erros (400 sem chave, 404 abertura desconhecida, 400 lance fora da teoria). Total do backend: 33 testes.
+- **Testes:** `test_repertoire.py` substitui o Stockfish por análises fixas (`monkeypatch` em `chess_trainer_system_server`, hoje `app.main`) e verifica os prompts (português, ECO, linha, avaliação, "aluno" × "oponente") e os erros (400 sem chave, 404 abertura desconhecida, 400 lance fora da teoria). Total do backend: 33 testes.
 
 **Plano original da fase:**
 

@@ -2,7 +2,7 @@
 import { apiGet } from './client'
 import type { Color } from './types'
 
-// Mirrors RepertoireOpening / RepertoireFamily in backend/schemas.py.
+// Mirrors RepertoireOpening / RepertoireFamily in backend/app/schemas.py.
 export interface RepertoireOpening {
   name: string
   eco: string

@@ -55,7 +55,7 @@ flowchart LR
 
     subgraph BE["Backend — Python 3.10+ / FastAPI"]
         direction TB
-        Server["chess_trainer_system_server.py<br/>app, CORS, pré-carga"]
+        Server["app/main.py<br/>app, CORS, pré-carga"]
         Routers["routers/<br/>engine · coach · report · repertoire<br/>auth · users"]
         Schemas["schemas.py<br/>contratos Pydantic"]
         Svc["services/<br/>engine · llm · report · openings · repertoire<br/>auth · llm_settings · crypto · presence · photo · game"]
@@ -119,28 +119,42 @@ flowchart LR
 
 ### Backend
 
+Pastas (desde a reorganização final, `33cf9c1` e `f74cf62`), no layout da documentação do FastAPI (*Bigger Applications*) e do seu template full-stack:
+
+```
+backend/
+  app/                 a aplicação: main.py, paths.py, database.py, models.py, schemas.py, routers/, services/
+  resources/           arquivos do projeto (versionados): openings.tsv
+  data/                estado desta máquina (fora do git): chess_trainer.db, encryption.key
+  stockfish/           binário do Stockfish incluído (opcional, fora do git)
+  cli.py  inputs/      cliente de linha de comando e seus exemplos
+  tests/               pytest; configuração em pyproject.toml
+  requirements.txt     o que o servidor precisa; requirements-dev.txt acrescenta testes e CLI
+```
+
 | Módulo | Responsabilidade | Depende de |
 |---|---|---|
-| [chess_trainer_system_server.py](../backend/chess_trainer_system_server.py) | Só monta o app: `lifespan` (cria tabelas e dispara a pré-carga das aberturas em *thread*), CORS e registro dos routers | `routers/` |
-| [routers/engine.py](../backend/routers/engine.py) | `/api/engine/*`: **os únicos endpoints que rodam o Stockfish** | `engine_service` |
-| [routers/coach.py](../backend/routers/coach.py) | `/api/coach/*`: **os únicos que chamam a LLM**. Recebem os resultados do motor prontos; `answer()` resolve a configuração de LLM (da requisição ou do perfil) e traduz os erros da LLM em `ApiError` para todos; `request_language` lê o idioma do `Accept-Language` |
-| [routers/errors.py](../backend/routers/errors.py) | `ApiError(status, code, detail, **params)` e os handlers que respondem `{code, params, detail}`, inclusive para erros de validação (`validation_error` com os campos) | `llm_service`, `llm_settings_service`, `repertoire_service` |
-| [routers/report.py](../backend/routers/report.py) | `/api/report/stats`: estatísticas determinísticas | `report_service`, `openings_service` |
-| [routers/repertoire.py](../backend/routers/repertoire.py) | `/api/repertoire/*`: catálogo e árvore de teoria | `repertoire_service` |
-| [routers/auth.py](../backend/routers/auth.py), [routers/users.py](../backend/routers/users.py) | Conta, login, perfil, partidas, amigos, presença, foto e configuração de LLM salva | serviços de conta, `database` |
-| [schemas.py](../backend/schemas.py) | Contratos Pydantic de todos os routers (conta e perfil; motor; relatório; treinador, com a base `LLMRequest` e a resposta única `CoachResponse {text}`; repertório) | — |
-| [database.py](../backend/database.py), [models.py](../backend/models.py) | SQLAlchemy: banco escolhido por `DATABASE_URL` (SQLite em `backend/data/` por padrão), tabelas criadas na subida (sem migrações) | `sqlalchemy` |
-| [engine_service.py](../backend/services/engine_service.py) | Localizar o Stockfish, validar FEN/UCI, escolher lance do motor (normal, leniente, variado), analisar antes/depois (`get_move_analysis`) ou uma posição isolada (`get_position_analysis`), converter cp → Win%, classificar | `python-chess`, Stockfish |
-| [language.py](../backend/services/language.py) | Os idiomas em que o treinador responde (`LANGUAGES`, `DEFAULT_LANGUAGE`) e a instrução de idioma que fecha cada prompt (`answer_language`); os prompts são escritos uma vez, em inglês | — |
-| [llm_service.py](../backend/services/llm_service.py) | Catálogo de provedores, cliente OpenAI-compatível, modo somente prompt, os prompts de lance e do repertório (em inglês, com a instrução de idioma), fachadas `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation` | `openai`, `report_service` |
-| [report_service.py](../backend/services/report_service.py) | Funções puras: precisão, fase, temas táticos, estatísticas da partida, momentos-chave, prompt do relatório, regra de notação PGN | `python-chess` |
-| [openings_service.py](../backend/services/openings_service.py) | Indexar `openings.tsv` uma única vez (`load_openings`: cache global + `threading.Lock`) num `OpeningsIndex(named, book, lines)`; identificar abertura, ponto de desvio e lances teóricos | `python-chess`, TSV |
-| [repertoire_service.py](../backend/services/repertoire_service.py) | Catálogo família → variante com cor sugerida, árvore de teoria, dados da apresentação (`opening_overview`) e contexto de um lance teórico (`theory_move_context`) | `openings_service`, `python-chess` |
-| [auth_service.py](../backend/services/auth_service.py) | Senhas (Argon2), logins por token (só o hash SHA-256 é guardado; 30 dias), dependências `get_current_user` e `OptionalUser` | `argon2`, `database` |
-| [llm_settings_service.py](../backend/services/llm_settings_service.py) | `resolve_llm_settings`: a configuração da requisição vence; sem nenhuma, um usuário logado usa a salva | `crypto_service` |
-| [crypto_service.py](../backend/services/crypto_service.py) | Criptografia (Fernet) das chaves de API salvas; chave de `ENCRYPTION_KEY` ou de `backend/data/encryption.key` | `cryptography` |
-| [presence_service.py](../backend/services/presence_service.py), [photo_service.py](../backend/services/photo_service.py), [game_service.py](../backend/services/game_service.py) | Online por heartbeat (janela de 90 s); tipo da foto detectado pelos bytes; validação e cabeçalhos do PGN salvo | `database`, `python-chess` |
-| [chess_trainer_system_cli.py](../backend/chess_trainer_system_cli.py) | Cliente de linha de comando (`/engine/analysis` + `/coach/move`) | `requests` |
+| [app/main.py](../backend/app/main.py) | Só monta o app: `lifespan` (cria tabelas e dispara a pré-carga das aberturas em *thread*), CORS e registro dos routers; `python -m app.main` o sobe com reload | `routers/` |
+| [app/paths.py](../backend/app/paths.py) | Todos os caminhos de arquivo do backend: `DATA_DIR` (banco e chave locais), `RESOURCES_DIR` (`openings.tsv`), `STOCKFISH_DIR`. Nenhum módulo calcula caminho a partir da própria localização | — |
+| [routers/engine.py](../backend/app/routers/engine.py) | `/api/engine/*`: **os únicos endpoints que rodam o Stockfish** | `engine_service` |
+| [routers/coach.py](../backend/app/routers/coach.py) | `/api/coach/*`: **os únicos que chamam a LLM**. Recebem os resultados do motor prontos; `answer()` resolve a configuração de LLM (da requisição ou do perfil) e traduz os erros da LLM em `ApiError` para todos; `request_language` lê o idioma do `Accept-Language` |
+| [routers/errors.py](../backend/app/routers/errors.py) | `ApiError(status, code, detail, **params)` e os handlers que respondem `{code, params, detail}`, inclusive para erros de validação (`validation_error` com os campos) | `llm_service`, `llm_settings_service`, `repertoire_service` |
+| [routers/report.py](../backend/app/routers/report.py) | `/api/report/stats`: estatísticas determinísticas | `report_service`, `openings_service` |
+| [routers/repertoire.py](../backend/app/routers/repertoire.py) | `/api/repertoire/*`: catálogo e árvore de teoria | `repertoire_service` |
+| [routers/auth.py](../backend/app/routers/auth.py), [routers/users.py](../backend/app/routers/users.py) | Conta, login, perfil, partidas, amigos, presença, foto e configuração de LLM salva | serviços de conta, `database` |
+| [schemas.py](../backend/app/schemas.py) | Contratos Pydantic de todos os routers (conta e perfil; motor; relatório; treinador, com a base `LLMRequest` e a resposta única `CoachResponse {text}`; repertório) | — |
+| [database.py](../backend/app/database.py), [models.py](../backend/app/models.py) | SQLAlchemy: banco escolhido por `DATABASE_URL` (SQLite em `backend/data/` por padrão), tabelas criadas na subida (sem migrações) | `sqlalchemy` |
+| [engine_service.py](../backend/app/services/engine_service.py) | Localizar o Stockfish, validar FEN/UCI, escolher lance do motor (normal, leniente, variado), analisar antes/depois (`get_move_analysis`) ou uma posição isolada (`get_position_analysis`), converter cp → Win%, classificar | `python-chess`, Stockfish |
+| [language.py](../backend/app/services/language.py) | Os idiomas em que o treinador responde (`LANGUAGES`, `DEFAULT_LANGUAGE`) e a instrução de idioma que fecha cada prompt (`answer_language`); os prompts são escritos uma vez, em inglês | — |
+| [llm_service.py](../backend/app/services/llm_service.py) | Catálogo de provedores, cliente OpenAI-compatível, modo somente prompt, os prompts de lance e do repertório (em inglês, com a instrução de idioma), fachadas `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation` | `openai`, `report_service` |
+| [report_service.py](../backend/app/services/report_service.py) | Funções puras: precisão, fase, temas táticos, estatísticas da partida, momentos-chave, prompt do relatório, regra de notação PGN | `python-chess` |
+| [openings_service.py](../backend/app/services/openings_service.py) | Indexar `openings.tsv` uma única vez (`load_openings`: cache global + `threading.Lock`) num `OpeningsIndex(named, book, lines)`; identificar abertura, ponto de desvio e lances teóricos | `python-chess`, TSV |
+| [repertoire_service.py](../backend/app/services/repertoire_service.py) | Catálogo família → variante com cor sugerida, árvore de teoria, dados da apresentação (`opening_overview`) e contexto de um lance teórico (`theory_move_context`) | `openings_service`, `python-chess` |
+| [auth_service.py](../backend/app/services/auth_service.py) | Senhas (Argon2), logins por token (só o hash SHA-256 é guardado; 30 dias), dependências `get_current_user` e `OptionalUser` | `argon2`, `database` |
+| [llm_settings_service.py](../backend/app/services/llm_settings_service.py) | `resolve_llm_settings`: a configuração da requisição vence; sem nenhuma, um usuário logado usa a salva | `crypto_service` |
+| [crypto_service.py](../backend/app/services/crypto_service.py) | Criptografia (Fernet) das chaves de API salvas; chave de `ENCRYPTION_KEY` ou de `backend/data/encryption.key` | `cryptography` |
+| [presence_service.py](../backend/app/services/presence_service.py), [photo_service.py](../backend/app/services/photo_service.py), [game_service.py](../backend/app/services/game_service.py) | Online por heartbeat (janela de 90 s); tipo da foto detectado pelos bytes; validação e cabeçalhos do PGN salvo | `database`, `python-chess` |
+| [cli.py](../backend/cli.py) | Cliente de linha de comando (`/engine/analysis` + `/coach/move` com o provedor "Somente prompt"); fora do `app/`, sobe o servidor se preciso | `requests` |
 
 Grafo de dependências entre os módulos de xadrez do backend (não há ciclos):
 
@@ -208,7 +222,7 @@ Observações:
 
 ## 2.4 Modelo de dados
 
-Contratos de xadrez (em [schemas.py](../backend/schemas.py), espelhados em [api/types.ts](../frontend/src/api/types.ts) e [api/report.ts](../frontend/src/api/report.ts)):
+Contratos de xadrez (em [schemas.py](../backend/app/schemas.py), espelhados em [api/types.ts](../frontend/src/api/types.ts) e [api/report.ts](../frontend/src/api/report.ts)):
 
 ```mermaid
 classDiagram
@@ -273,7 +287,7 @@ Formatos dos campos de `PositionAnalysis` (gerados por `stringfy_engine_analysis
 | `line` | `1. e4 e5 2. Nf3 ...` | Linha principal em SAN numerada |
 | `move_delta` | `18.42` | Perda de Win% do jogador que moveu |
 
-Banco de dados ([models.py](../backend/models.py)):
+Banco de dados ([models.py](../backend/app/models.py)):
 
 ```mermaid
 erDiagram

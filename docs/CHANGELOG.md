@@ -2,6 +2,17 @@
 
 Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
 
+## 2026-12-03 — sincronizado até `51abefc` (branch `refactor/backend-layout`)
+
+| Commit(s) | Mudança no código | Documentos atualizados |
+|---|---|---|
+| `e11a80f` | O Stockfish incluído é procurado em `backend/stockfish/` (procurava em `backend/services/stockfish/`) | 06 (armadilhas) |
+| `9f55084` | `paths.py`: todos os caminhos de arquivo do backend num módulo | 02, 06 |
+| `33cf9c1` | Aplicação em `backend/app/` (`main.py` no lugar de `chess_trainer_system_server.py`, imports com `app.`); `pyproject.toml` com a configuração do pytest | todos os que citam caminhos do backend; `CLAUDE.md`; README da raiz; HTML |
+| `f74cf62` | `openings.tsv` em `backend/resources/`; `backend/data/` inteira fora do git | 02, 06 |
+| `fc257c3`, `61cdbe5` | CLI renomeado para `cli.py`; passa a pedir o provedor "Somente prompt" | 01 (F11), 02 |
+| `51abefc` | `requirements-dev.txt` (pytest, httpx2, requests) | 05 (A1, A2), 06, `CLAUDE.md`, README da raiz |
+
 ## 2026-12-03 — sincronizado até `b0f4bdd` (branch `feat/repertoire-profile`)
 
 | Commit(s) | Mudança no código | Documentos atualizados |

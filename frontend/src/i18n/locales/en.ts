@@ -49,6 +49,9 @@ export const en: Messages = {
     next: 'Next move (→)',
     last: 'Last move (↓ / End)'
   },
+  moveList: {
+    start: 'STARTING POSITION'
+  },
   coachLinks: {
     title: 'Show this position on the board'
   },
@@ -176,7 +179,6 @@ export const en: Messages = {
     currentLine: 'CURRENT LINE',
     stageEyebrow: 'LEARN A REPERTOIRE · {{detail}}',
     outOfTheory: 'OUT OF THEORY',
-    askWhy: 'Ask the coach why this move is played',
     loadFailed: "Could not load this opening's theory.",
     loadingTheory: 'Loading the theory...',
     coachName: 'Repertoire coach',
@@ -200,10 +202,10 @@ export const en: Messages = {
       skip: 'Skip and start training',
       collapsed: 'Opening presentation'
     },
-    preview: {
-      position: 'Position after <b>{{moves}}</b>, cited by the coach.',
+    browsing: {
+      notice: 'You are looking at another position. The training goes on from the current one.',
       backToReference: 'Back to the reference line',
-      backToTraining: 'Back to training'
+      back: 'Back to the current position'
     },
     why: {
       eyebrow: 'WHY THIS MOVE?',

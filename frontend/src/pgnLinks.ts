@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Move } from 'chess.js'
-import { ROOT, fenAt, mainline, plyFromFen } from './moveTree'
+import { ROOT, fenAt, lineTo, mainline, plyFromFen } from './moveTree'
 import type { MoveTree } from './moveTree'
 
 // Moves the coach writes in PGN notation ("14. Nxe5 dxe5 15. Qh5", "14... Nf6") become links that
@@ -71,12 +71,6 @@ export interface ResolvedLine {
   moves: Move[]
 }
 
-function pathTo(tree: MoveTree, id: string | undefined): string[] {
-  const path: string[] = []
-  for (let current = id; current && current !== ROOT; current = tree.nodes[current]?.parentId) path.push(current)
-  return path
-}
-
 function legalPrefix(fen: string, sans: string[]): Move[] {
   const game = new Chess(fen)
   const moves: Move[] = []
@@ -97,7 +91,9 @@ export function resolvePgnLine(tree: MoveTree, startPly: number, sans: string[],
   const reachesStart = (id: string) =>
     id === ROOT ? plyFromFen(tree.startFen) === startPly : tree.nodes[id].ply + 1 === startPly
 
-  const ordered = [...pathTo(tree, contextId), ...mainline(tree).map(node => node.id), ROOT, ...Object.keys(tree.nodes)]
+  // The line to the context, from its latest move back.
+  const context = contextId && (contextId === ROOT || contextId in tree.nodes) ? lineTo(tree, contextId).reverse() : []
+  const ordered = [...context.map(node => node.id), ...mainline(tree).map(node => node.id), ROOT, ...Object.keys(tree.nodes)]
   const candidates = [...new Set(ordered)].filter(reachesStart)
 
   let best: ResolvedLine | null = null
@@ -124,47 +120,4 @@ export function playableMoves(tree: MoveTree, startPly: number, sans: string[], 
     cache.set(key, count)
   }
   return count
-}
-
-// The repertoire mode has no move tree: its sequences are resolved on lines of SAN moves from the
-// starting position (the line on the board, the reference line, the theory lines), in that order.
-// `base` holds the moves that lead to the sequence's first move.
-export interface ResolvedSanLine {
-  base: string[]
-  moves: Move[]
-}
-
-function resolveOnLines(lines: string[][], startPly: number, sans: string[]): ResolvedSanLine | null {
-  const tried = new Set<string>()
-  let best: ResolvedSanLine | null = null
-  for (const line of lines) {
-    if (line.length < startPly) continue
-    const base = line.slice(0, startPly)
-    // Theory lines share their first moves: each starting position is tried once.
-    const key = base.join(' ')
-    if (tried.has(key)) continue
-    tried.add(key)
-
-    const game = new Chess()
-    try {
-      base.forEach(san => game.move(san))
-    } catch {
-      continue
-    }
-    const moves = legalPrefix(game.fen(), sans)
-    if (moves.length > (best?.moves.length ?? 0)) best = { base, moves }
-    if (moves.length === sans.length) break
-  }
-  return best
-}
-
-// Cached per array of lines, as playableMoves is per tree: rendering asks for every move of every sequence.
-const sanLineCache = new WeakMap<string[][], Map<string, ResolvedSanLine | null>>()
-
-export function resolvePgnOnLines(lines: string[][], startPly: number, sans: string[]): ResolvedSanLine | null {
-  let cache = sanLineCache.get(lines)
-  if (!cache) sanLineCache.set(lines, (cache = new Map()))
-  const key = `${startPly}|${sans.join(' ')}`
-  if (!cache.has(key)) cache.set(key, resolveOnLines(lines, startPly, sans))
-  return cache.get(key) ?? null
 }

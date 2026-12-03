@@ -6,7 +6,6 @@ import { classificationOf } from '../chess/classifications'
 import { classificationLabel } from '../i18n/labels'
 import { keepFocusOff } from '../focus'
 
-
 type HistoryItem =
   | { kind: 'row'; turnNumber: number; white?: MoveNode; black?: MoveNode; interrupted?: boolean }
   | { kind: 'variations'; after: MoveNode; starts: MoveNode[] }
@@ -42,10 +41,11 @@ interface MoveListProps {
   // Classifications stay hidden while a training game is running.
   showBadges: boolean
   onSelect: (id: string) => void
+  // Moves shown in gold: in the repertoire, those outside theory.
+  marked?: (move: MoveNode) => boolean
 }
 
-
-export default function MoveList({ tree, cursorId, showBadges, onSelect }: MoveListProps) {
+export default function MoveList({ tree, cursorId, showBadges, onSelect, marked }: MoveListProps) {
   const { t } = useTranslation()
 
   // Once classified, a move's text takes the colour of its classification, followed by the usual
@@ -54,7 +54,9 @@ export default function MoveList({ tree, cursorId, showBadges, onSelect }: MoveL
     showBadges && move.analysis ? classificationOf(move.analysis.move_classification) : undefined
 
   const moveClass = (move: MoveNode) =>
-    [classification(move)?.moveClass, move.id === cursorId && 'selected-move'].filter(Boolean).join(' ') || undefined
+    [classification(move)?.moveClass, marked?.(move) && 'marked-move', move.id === cursorId && 'selected-move']
+      .filter(Boolean)
+      .join(' ') || undefined
 
   const moveTitle = (move: MoveNode) => {
     const found = classification(move)
@@ -109,7 +111,7 @@ export default function MoveList({ tree, cursorId, showBadges, onSelect }: MoveL
         onMouseDown={keepFocusOff}
         onClick={() => onSelect(ROOT)}
       >
-        JOGO INICIADO
+        {t('moveList.start')}
       </button>
 
       {toHistoryItems(tree).map(item =>

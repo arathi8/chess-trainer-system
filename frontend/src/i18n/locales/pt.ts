@@ -48,6 +48,9 @@ export const pt = {
     next: 'Próximo lance (→)',
     last: 'Último lance (↓ / End)'
   },
+  moveList: {
+    start: 'POSIÇÃO INICIAL'
+  },
   coachLinks: {
     title: 'Ver esta posição no tabuleiro'
   },
@@ -175,7 +178,6 @@ export const pt = {
     currentLine: 'LINHA ATUAL',
     stageEyebrow: 'APRENDER REPERTÓRIO · {{detail}}',
     outOfTheory: 'FORA DA TEORIA',
-    askWhy: 'Perguntar ao treinador por que este lance é jogado',
     loadFailed: 'Não foi possível carregar a teoria desta abertura.',
     loadingTheory: 'Carregando a teoria...',
     coachName: 'Treinador de repertório',
@@ -199,10 +201,10 @@ export const pt = {
       skip: 'Pular e começar o treino',
       collapsed: 'Apresentação da abertura'
     },
-    preview: {
-      position: 'Posição depois de <b>{{moves}}</b>, citado pelo treinador.',
+    browsing: {
+      notice: 'Você está vendo outra posição. O treino continua na posição atual.',
       backToReference: 'Voltar à linha de referência',
-      backToTraining: 'Voltar ao treino'
+      back: 'Voltar à posição atual'
     },
     why: {
       eyebrow: 'POR QUE ESSE LANCE?',

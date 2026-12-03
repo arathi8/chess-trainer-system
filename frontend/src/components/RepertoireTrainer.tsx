@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
 import type { Arrow } from 'react-chessboard'
+import ChessBoardView from './ChessBoardView'
+import BoardControls from './BoardControls'
+import MoveList from './MoveList'
 import CoachTextView from './CoachTextView'
 import { useEngineGame } from '../useEngineGame'
-import { ROOT, lineEnd, mainline } from '../moveTree'
+import { useMoveNavigation } from '../useMoveNavigation'
+import { ROOT, addMove, fenAt, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
+import type { MoveTree, Navigation } from '../moveTree'
+import { movesTo, theoryMoveTree, theoryNodes } from '../repertoire/theoryTree'
 import MoveCoachPanel from './MoveCoachPanel'
 import { useCoachTexts } from '../useCoachTexts'
 import Modal from './Modal'
@@ -32,7 +37,7 @@ import {
   pathKey,
   pickOpponentMove
 } from '../repertoire/drill'
-import { cloneGame, formatMoves, moveNumberLabel, moveToUci } from '../chess/utils'
+import { cloneGame, formatMoves, moveNumberLabel } from '../chess/utils'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
 import { detectTermination, outcomeOf } from '../chess/outcome'
 import type { Outcome } from '../chess/outcome'
@@ -40,7 +45,7 @@ import { classificationLabel, evaluationLabel } from '../i18n/labels'
 import { Trans, useTranslation } from 'react-i18next'
 import { errorText } from '../api/client'
 import type { RepertoireSelection } from './RepertoirePicker'
-import { resolvePgnOnLines } from '../pgnLinks'
+import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
 
@@ -86,7 +91,7 @@ interface SessionStats {
 
 // The game played against Stockfish once theory ends.
 interface Playout {
-  // Plies played inside theory; later moves are highlighted in the move list.
+  // Plies played inside theory: the accuracy covers the user's moves after them.
   theoryPlies: number
   finished: boolean
   // Translated when shown, so a language change also changes it.
@@ -101,29 +106,28 @@ const emptyStats = (): SessionStats => ({ userMoves: 0, firstTry: 0, linesComple
 
 const ucisOf = (path: RepertoireNode[]) => path.slice(1).map(node => node.uci as string)
 
-// Position at the end of a PGN line (the opening's reference line), shown during the presentation.
-function fenAfter(pgn: string): string {
+// A PGN line (the opening's reference line) played out, shown during the presentation.
+function gameFromPgn(pgn: string): Chess {
   const game = new Chess()
   try {
     game.loadPgn(pgn)
   } catch {
     // Dataset lines are validated by the backend; keep the starting position otherwise.
   }
-  return game.fen()
+  return game
 }
 
-// A position the coach cites, shown on the board until the user goes back to the training.
-interface Preview {
-  fen: string
-  from: string
-  to: string
-  // The moves played to reach it, from the clicked sequence's first move: '6. Be3 e5 7. Nb3'.
-  label: string
-  // The board it replaced (phase and position): once the training moves on, the preview is dropped.
-  basis: string
+// The board's moves outside the play-out (the reference line during the presentation, then the line
+// being drilled), with the lines the user opened from them, and the latest move of the line.
+interface BoardLine {
+  tree: MoveTree
+  tip: string
 }
 
-const PREVIEW_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(155, 199, 0, 0.41)' }
+function boardLine(game: Chess): BoardLine {
+  const tree = treeFromGame(game)
+  return { tree, tip: lineEnd(tree, ROOT) }
+}
 
 interface RepertoireTrainerProps {
   selection: RepertoireSelection
@@ -146,7 +150,8 @@ export default function RepertoireTrainer({
   const { t } = useTranslation()
   const { opening, color } = selection
   // Shown during the presentation, which the coach analyses: known from the selection, before the tree loads.
-  const referenceFen = useMemo(() => fenAfter(opening.reference_line), [opening.reference_line])
+  const referenceGame = useMemo(() => gameFromPgn(opening.reference_line), [opening.reference_line])
+  const referenceFen = referenceGame.fen()
   const [tree, setTree] = useState<RepertoireTree | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -155,10 +160,11 @@ export default function RepertoireTrainer({
   const coachTexts = useCoachTexts(llmConfig)
   const intro = coachTexts.view('intro')
   const introIdle = !intro.text && !intro.loading && !intro.error
-  // Index (0-based ply) of the theory move selected in the move list, for "why this move?".
-  const [selectedPly, setSelectedPly] = useState<number | null>(null)
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
   const [game, setGame] = useState(() => new Chess())
+  // Read and changed by handlers that add moves and then show them, in the same event.
+  const lineRef = useRef<BoardLine>(boardLine(referenceGame))
+  const [line, setLine] = useState(lineRef.current)
   const [path, setPath] = useState<RepertoireNode[]>([])
   // Wrong answers (or hints asked) at the current position: 1 highlights the piece, 2+ draws the arrow.
   const [attempts, setAttempts] = useState(0)
@@ -172,12 +178,28 @@ export default function RepertoireTrainer({
   const [playout, setPlayout] = useState<Playout | null>(null)
   // The play-out being played, for its end: it may come in the same handler that started it.
   const playoutRef = useRef<Playout | null>(null)
-  const [preview, setPreview] = useState<Preview | null>(null)
+  // The move "why this move?" stays on while the board shows a line cited in its answer.
+  const [heldId, setHeldId] = useState<string | null>(null)
 
   const evalRequestRef = useRef(0)
   // The game against Stockfish after theory: only the user's moves are classified, for their accuracy.
   const playoutGame = useEngineGame({ userColor: color, analyse: 'user', onGameOver: next => finishPlayout(next, false) })
   const engineThinking = playoutGame.engineThinking
+
+  const updateLine = (update: (current: BoardLine) => BoardLine) => {
+    lineRef.current = update(lineRef.current)
+    setLine(lineRef.current)
+  }
+
+  // The tree on the board: the play-out's once it starts, the line's before. The board follows its tip
+  // (the latest move) until the user goes to another move.
+  const shownTree = playout ? playoutGame.tree : line.tree
+  const navigation = useMoveNavigation(shownTree, playout ? playoutGame.tipId : line.tip)
+  const { cursorId, atTip } = navigation
+  const updateShownTree = (update: (current: MoveTree) => MoveTree) => {
+    if (playoutRef.current) playoutGame.updateTree(update)
+    else updateLine(current => ({ ...current, tree: update(current.tree) }))
+  }
 
   // Coach (LLM) presentation of the opening. Asked automatically when the screen opens with a LLM
   // configured, or right after one is configured in the settings dialog.
@@ -210,15 +232,18 @@ export default function RepertoireTrainer({
 
   // --- coach (LLM): "why this move?" ---
 
-  const theoryUcis = ucisOf(path)
-  const selectedUcis = selectedPly !== null && selectedPly < theoryUcis.length ? theoryUcis.slice(0, selectedPly + 1) : null
-  const selectedKey = selectedUcis ? pathKey(selectedUcis) : null
+  // The theory reached by each move on the board; the others are out of theory (marked in the move list).
+  const inTheory = useMemo(() => (tree ? theoryNodes(shownTree, tree.tree) : null), [shownTree, tree])
+  // The move to explain: the one on the board, or the one held while the board shows a line it cited.
+  const explainedId = heldId !== null && heldId in shownTree.nodes ? heldId : cursorId
+  const explained = explainedId !== ROOT && inTheory?.has(explainedId) ? shownTree.nodes[explainedId] : null
+  const explainedUcis = explained ? lineTo(shownTree, explained.id).map(move => move.uci) : null
   // Explanations are kept per move, by the UCI path of the move.
-  const explanationKey = selectedKey ? `theory:${selectedKey}` : null
+  const explanationKey = explainedUcis ? `theory:${pathKey(explainedUcis)}` : null
 
   const requestExplanation = () => {
-    if (!selectedUcis || !explanationKey) return
-    coachTexts.request(explanationKey, () => fetchCoachTheoryMove(opening.name, color, selectedUcis, llmConfig))
+    if (!explainedUcis || !explanationKey) return
+    coachTexts.request(explanationKey, () => fetchCoachTheoryMove(opening.name, color, explainedUcis, llmConfig))
   }
 
   const node = path[path.length - 1] as RepertoireNode | undefined
@@ -242,13 +267,15 @@ export default function RepertoireTrainer({
   const [phaseBeforeSummary, setPhaseBeforeSummary] = useState<Phase | null>(null)
   const reached = deepestOpening(path)
   const userTurn = Boolean(node && isUserTurn(node, color))
-  const userToMoveInPlayout = (playoutGame.game.turn() === 'w') === (color === 'white')
 
   const startLine = (repeat: string[] | null) => {
     if (!tree) return
     playoutGame.stop()
     setForcedLine(repeat)
     setGame(new Chess())
+    updateLine(() => boardLine(new Chess()))
+    navigation.followTip()
+    setHeldId(null)
     setPath([tree.tree])
     setAttempts(0)
     setPending(null)
@@ -256,16 +283,20 @@ export default function RepertoireTrainer({
     setDeviation(null)
     playoutRef.current = null
     setPlayout(null)
-    setSelectedPly(null)
     setPhase('drill')
   }
 
   // Plays a theoretical move (either side's) and detects the end of the line.
   const advance = (child: RepertoireNode) => {
     const next = cloneGame(game)
-    next.move(child.san as string)
+    const move = next.move(child.san as string)
     const nextPath = [...path, child]
     setGame(next)
+    // The line's own move goes on as its main line, ahead of lines the user opened from there.
+    updateLine(current => {
+      const added = addMove(current.tree, current.tip, move, true)
+      return { tree: added.tree, tip: added.id }
+    })
     setPath(nextPath)
     setAttempts(0)
 
@@ -322,7 +353,7 @@ export default function RepertoireTrainer({
     if (!sameGame()) return
 
     // Only the user's moves after theory are analysed, so the accuracy covers exactly those.
-    const moves: AnalysedMove[] = mainline(playoutGame.treeRef.current)
+    const moves: AnalysedMove[] = lineTo(playoutGame.treeRef.current, playoutGame.tipRef.current)
       .filter(node => node.ply >= (playoutRef.current?.theoryPlies ?? 0) && (node.ply % 2 === 0) === (color === 'white'))
       .flatMap(node => (node.analysis ? [{ ply: node.ply, san: node.san, ...node.analysis }] : []))
     if (moves.length === 0) {
@@ -344,6 +375,8 @@ export default function RepertoireTrainer({
     playoutRef.current = next
     setPlayout(next)
     setPhase('playout')
+    navigation.followTip()
+    setHeldId(null)
     playoutGame.start(fromGame)
     if (fromGame.isGameOver()) void finishPlayout(fromGame, false)
   }
@@ -351,6 +384,8 @@ export default function RepertoireTrainer({
   // --- drill input ---
 
   const onDrop = (from: Square, to: Square): boolean => {
+    // Moves are played on the current position only, not while looking at another one.
+    if (!atTip) return false
     if (phase === 'playout') return onPlayoutDrop(from, to)
     if (phase !== 'drill' || !node || pending || !userTurn || isLineEnd(node)) return false
 
@@ -362,7 +397,7 @@ export default function RepertoireTrainer({
       return false // illegal
     }
 
-    const verdict = classifyUserMove(node, moveToUci(move))
+    const verdict = classifyUserMove(node, moveUci(move))
     if (verdict.kind === 'theory') {
       setStats(prev => ({
         ...prev,
@@ -377,7 +412,7 @@ export default function RepertoireTrainer({
     const id = ++evalRequestRef.current
     setPending({ game: next, move, id })
     setPendingEval({ status: 'loading' })
-    fetchMoveAnalysis(game.fen(), moveToUci(move))
+    fetchMoveAnalysis(game.fen(), moveUci(move))
       .then(analysis => {
         if (evalRequestRef.current === id) setPendingEval({ status: 'done', analysis })
       })
@@ -418,7 +453,7 @@ export default function RepertoireTrainer({
     setPendingEval(null)
     enterPlayout(pending.game, theoryPlies)
     // The deviating move is the first play-out move: reuse its evaluation when it already arrived.
-    const deviatingId = lineEnd(playoutGame.treeRef.current, ROOT)
+    const deviatingId = playoutGame.tipRef.current
     if (doneEval) playoutGame.setMoveAnalysis(deviatingId, doneEval)
     else void playoutGame.analyse(deviatingId)
   }
@@ -444,7 +479,7 @@ export default function RepertoireTrainer({
   // When training a chosen line, the hint points along it; otherwise towards lines not seen yet.
   const forcedUserMove = forcedLine && node ? node.children.find(c => c.uci === forcedLine[path.length - 1]) ?? null : null
   const hint =
-    phase === 'drill' && node && userTurn && !pending && attempts > 0
+    phase === 'drill' && atTip && node && userTurn && !pending && attempts > 0
       ? forcedUserMove ?? hintMove(node, key, completed)
       : null
   const hintFrom = hint?.uci?.slice(0, 2)
@@ -453,37 +488,49 @@ export default function RepertoireTrainer({
   const arrows: Arrow[] =
     hint?.uci && attempts >= 2 ? [{ startSquare: hint.uci.slice(0, 2), endSquare: hint.uci.slice(2, 4), color: '#e8c887' }] : []
 
-  // During (and after) the play-out the board shows its game; in the drill, the line, with a move awaiting
-  // confirmation when there is one.
-  const shownGame = playout ? playoutGame.game : pending ? pending.game : game
-
   // --- moves the coach cites in PGN: links that show their position ---
 
-  // Where a cited sequence is looked for: the line on the board, the reference line, then every theory line.
-  const theoryLineSans = useMemo(() => allLines.map(line => line.sans), [allLines])
-  const pgnLines = useMemo(
-    () => [shownGame.history(), referenceSans, ...theoryLineSans],
-    [shownGame, referenceSans, theoryLineSans]
-  )
-  const pgnPlayable = (startPly: number, sans: string[]) => resolvePgnOnLines(pgnLines, startPly, sans)?.moves.length ?? 0
+  // A cited sequence is looked for on the board's tree (from the move being discussed), then in the whole
+  // theory; the board shows it as a line opened from where it starts.
+  const theoryTree = useMemo(() => (tree ? theoryMoveTree(tree.tree) : null), [tree])
+  const pgnPlayable = (contextId?: string) => (startPly: number, sans: string[]) =>
+    Math.max(playableMoves(shownTree, startPly, sans, contextId), theoryTree ? playableMoves(theoryTree, startPly, sans) : 0)
 
-  const introFen = phase === 'intro' && tree ? referenceFen : null
-  const boardBasis = `${phase}|${introFen ?? shownGame.fen()}`
-  const shownPreview = preview && preview.basis === boardBasis ? preview : null
+  const showPgnMove = (move: PgnMoveRef, contextId?: string) => {
+    const boardTree = playoutRef.current ? playoutGame.treeRef.current : lineRef.current.tree
+    const onBoard = resolvePgnLine(boardTree, move.startPly, move.sans, contextId)
+    const inTheory = theoryTree ? resolvePgnLine(theoryTree, move.startPly, move.sans) : null
+    // In the theory, the moves that lead to the sequence come along, played from the start.
+    const found =
+      onBoard && onBoard.moves.length >= (inTheory?.moves.length ?? 0)
+        ? { parentId: onBoard.parentId, before: [], moves: onBoard.moves }
+        : inTheory && theoryTree && { parentId: ROOT, before: movesTo(theoryTree, inTheory.parentId), moves: inTheory.moves }
+    if (!found || move.index >= found.moves.length) return
 
-  const showPgnMove = (move: PgnMoveRef) => {
-    const line = resolvePgnOnLines(pgnLines, move.startPly, move.sans)
-    if (!line || move.index >= line.moves.length) return
-    const played = line.moves.slice(0, move.index + 1)
-    const last = played[played.length - 1]
-    setPreview({
-      fen: last.after,
-      from: last.from,
-      to: last.to,
-      label: formatMoves(played.map(m => m.san), move.startPly),
-      basis: boardBasis
+    let id = found.parentId
+    updateShownTree(current => {
+      let next = current
+      for (const played of [...found.before, ...found.moves.slice(0, move.index + 1)]) {
+        ;({ tree: next, id } = addMove(next, id, played))
+      }
+      return next
     })
+    navigation.goTo(id)
   }
+
+  const selectMove = (id: string) => {
+    navigation.goTo(id)
+    setHeldId(null)
+  }
+  const navigateTo = navigation.onNavigate
+  const onNavigate = useCallback(
+    (action: Navigation) => {
+      navigateTo(action)
+      setHeldId(null)
+    },
+    [navigateTo]
+  )
+
   const linesSeen = allLines.filter(line => completed.has(line.key)).length
   const percent = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
@@ -552,47 +599,17 @@ export default function RepertoireTrainer({
       ))}
     </details>
   )
-  const canDrag =
-    (phase === 'drill' && userTurn && !pending) ||
-    (phase === 'playout' && !!playout && !playout.finished && !engineThinking && userToMoveInPlayout)
-
-  // Move list of the current game, two plies per row; moves after theory are highlighted.
-  const theoryPlies = playout?.theoryPlies ?? null
-  // Theory moves (those of the current path) can be selected to ask "why this move?".
-  type MoveEntry = { san: string; ply: number; offBook: boolean; theory: boolean }
-  const rows: { number: number; white?: MoveEntry; black?: MoveEntry }[] = []
-  const shownHistory = shownGame.history()
-  shownHistory.forEach((san, ply) => {
-    const entry = {
-      san,
-      ply,
-      offBook: theoryPlies !== null ? ply >= theoryPlies : pending !== null && ply === shownHistory.length - 1,
-      theory: ply < theoryUcis.length
-    }
-    if (ply % 2 === 0) rows.push({ number: ply / 2 + 1, white: entry })
-    else rows[rows.length - 1].black = entry
-  })
-
-  const moveButton = (entry?: MoveEntry) => {
-    if (!entry) return <button disabled />
-    const classes = [entry.offBook && 'offbook-move', selectedPly === entry.ply && 'selected-move'].filter(Boolean).join(' ')
-    return (
-      <button
-        disabled={!entry.theory}
-        className={classes || undefined}
-        onClick={() => setSelectedPly(entry.ply)}
-        title={entry.theory ? t('repertoire.askWhy') : undefined}
-      >
-        <b>{entry.san}</b>
-      </button>
-    )
-  }
-
-  const selectedSan = selectedPly !== null && selectedPly < shownHistory.length ? shownHistory[selectedPly] : null
-  const selectedIsUsers = selectedPly !== null && (selectedPly % 2 === 0) === (color === 'white')
+  // The pieces the user may move: their own, on the current position, in the drill or the play-out.
+  const movable: 'w' | 'b' | null =
+    atTip && ((phase === 'drill' && userTurn && !pending) || (phase === 'playout' && !!playout && !playout.finished))
+      ? color === 'white' ? 'w' : 'b'
+      : null
+  // A move awaiting confirmation (off theory) is shown on the board, not yet in the tree.
+  const boardFen = pending ? pending.game.fen() : fenAt(shownTree, cursorId)
+  const lastMove = pending ? pending.move : cursorId !== ROOT ? shownTree.nodes[cursorId] : undefined
 
   const whyPanel = tree && phase !== 'intro' && (
-    selectedSan === null || !explanationKey ? (
+    !explained ? (
       <div className="move-coach">
         <span className="eyebrow small">{t('repertoire.why.eyebrow')}</span>
         <p className="move-coach-target">{t('repertoire.why.pick')}</p>
@@ -603,18 +620,26 @@ export default function RepertoireTrainer({
         target={
           <Trans
             i18nKey="repertoire.why.selected"
-            values={{ move: `${moveNumberLabel(selectedPly as number)} ${selectedSan}`, who: t(selectedIsUsers ? 'game.byUser' : 'game.byOpponent') }}
+            values={{
+              move: `${moveNumberLabel(explained.ply)} ${explained.san}`,
+              who: t((explained.ply % 2 === 0) === (color === 'white') ? 'game.byUser' : 'game.byOpponent')
+            }}
             components={{ b: <b /> }}
           />
         }
         askLabel={t('repertoire.why.ask')}
         thinkingLabel={t('repertoire.why.thinking')}
         texts={coachTexts}
-        textKey={explanationKey}
+        textKey={explanationKey as string}
         onAsk={requestExplanation}
         onConfigureLLM={() => setLlmSettingsOpen(true)}
-        playable={pgnPlayable}
-        onPlayMove={showPgnMove}
+        // Its sequences start on the explained move's line; a click keeps the coach on that move while the
+        // board shows the line.
+        playable={pgnPlayable(explained.id)}
+        onPlayMove={move => {
+          setHeldId(explained.id)
+          showPgnMove(move, explained.id)
+        }}
       />
     )
   )
@@ -699,15 +724,13 @@ export default function RepertoireTrainer({
               <h2>{reached?.name ?? opening.name}</h2>
             </div>
           </div>
-          <div className="moves">
-            {rows.map(row => (
-              <div className="move-row" key={row.number}>
-                <span className="move-number">{String(row.number).padStart(2, '0')}</span>
-                {moveButton(row.white)}
-                {moveButton(row.black)}
-              </div>
-            ))}
-          </div>
+          <MoveList
+            tree={shownTree}
+            cursorId={cursorId}
+            showBadges={false}
+            onSelect={selectMove}
+            marked={move => inTheory !== null && !inTheory.has(move.id)}
+          />
         </aside>
 
         <section className="center-stage">
@@ -716,53 +739,53 @@ export default function RepertoireTrainer({
               <span className="eyebrow small">
                 {t('repertoire.stageEyebrow', { detail: phase === 'playout' ? t('repertoire.outOfTheory') : opening.eco })}
               </span>
-              <h1>{stageTitle}</h1>
+              <h1>{atTip ? stageTitle : t('game.reviewing')}</h1>
             </div>
           </div>
 
-          <div className="board-wrap">
-            <div className="chessboard-container">
-              <Chessboard
-                options={{
-                  position: shownPreview?.fen ?? introFen ?? shownGame.fen(),
-                  boardOrientation: color,
-                  allowDragging: canDrag && !shownPreview,
-                  squareStyles: shownPreview
-                    ? { [shownPreview.from]: PREVIEW_MOVE_STYLE, [shownPreview.to]: PREVIEW_MOVE_STYLE }
-                    : squareStyles,
-                  arrows: shownPreview ? [] : arrows,
-                  onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                    Boolean(targetSquare) && onDrop(sourceSquare as Square, targetSquare as Square)
-                }}
-              />
-            </div>
-          </div>
-
-          {shownPreview && (
-            <div className="repertoire-continue">
-              <p><Trans i18nKey="repertoire.preview.position" values={{ moves: shownPreview.label }} components={{ b: <b /> }} /></p>
-              <div>
-                <button className="outline-btn" onClick={() => setPreview(null)}>
-                  {t(phase === 'intro' ? 'repertoire.preview.backToReference' : 'repertoire.preview.backToTraining')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {phase === 'line-complete' && !shownPreview && (
-            <div className="repertoire-continue">
-              <p>
-                {reached
-                  ? <Trans i18nKey="repertoire.lineComplete.endOfTheoryOf" values={{ name: reached.name }} components={{ b: <b /> }} />
-                  : t('repertoire.lineComplete.endOfTheory')}
-              </p>
-              <div>
-                <button className="primary-action" onClick={playFromHere}>{t('repertoire.lineComplete.playFromHere')}</button>
-                <button className="outline-btn" onClick={() => startLine(null)}>{t('repertoire.lineComplete.nextLine')}</button>
-                <button className="outline-btn" onClick={() => startLine(ucisOf(path))}>{t('repertoire.lineComplete.repeatLine')}</button>
-              </div>
-            </div>
-          )}
+          <ChessBoardView
+            position={boardFen}
+            orientation={color}
+            movable={movable}
+            onMove={onDrop}
+            lastMove={lastMove}
+            squareStyles={squareStyles}
+            arrows={arrows}
+            below={
+              <>
+                <BoardControls
+                  canGoBack={cursorId !== ROOT}
+                  canGoForward={cursorId !== lineEnd(shownTree, cursorId)}
+                  keyboard={!llmSettingsOpen && !pending}
+                  onNavigate={onNavigate}
+                />
+                {!atTip && (
+                  <div className="repertoire-continue">
+                    <p>{t('repertoire.browsing.notice')}</p>
+                    <div>
+                      <button className="outline-btn" onClick={() => selectMove(navigation.tipId)}>
+                        {t(phase === 'intro' ? 'repertoire.browsing.backToReference' : 'repertoire.browsing.back')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {phase === 'line-complete' && atTip && (
+                  <div className="repertoire-continue">
+                    <p>
+                      {reached
+                        ? <Trans i18nKey="repertoire.lineComplete.endOfTheoryOf" values={{ name: reached.name }} components={{ b: <b /> }} />
+                        : t('repertoire.lineComplete.endOfTheory')}
+                    </p>
+                    <div>
+                      <button className="primary-action" onClick={playFromHere}>{t('repertoire.lineComplete.playFromHere')}</button>
+                      <button className="outline-btn" onClick={() => startLine(null)}>{t('repertoire.lineComplete.nextLine')}</button>
+                      <button className="outline-btn" onClick={() => startLine(ucisOf(path))}>{t('repertoire.lineComplete.repeatLine')}</button>
+                    </div>
+                  </div>
+                )}
+              </>
+            }
+          />
 
           {loadError && <div className="report-error"><p>⚠️ {loadError}</p></div>}
           {!tree && !loadError && <p className="message system">{t('repertoire.loadingTheory')}</p>}
@@ -803,11 +826,11 @@ export default function RepertoireTrainer({
                   loadingLabel={t('repertoire.intro.preparing')}
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
-                  playable={pgnPlayable}
-                  onPlayMove={showPgnMove}
+                  playable={pgnPlayable()}
+                  onPlayMove={move => showPgnMove(move)}
                 />
                 <div className="repertoire-actions">
-                  <button className="primary-action full" onClick={() => setPhase('drill')} disabled={!tree}>
+                  <button className="primary-action full" onClick={() => startLine(null)} disabled={!tree}>
                     {t(intro.text ? 'repertoire.intro.start' : 'repertoire.intro.skip')}
                   </button>
                 </div>
@@ -822,8 +845,8 @@ export default function RepertoireTrainer({
                   textKey="intro"
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
-                  playable={pgnPlayable}
-                  onPlayMove={showPgnMove}
+                  playable={pgnPlayable()}
+                  onPlayMove={move => showPgnMove(move)}
                 />
               </details>
             )}

@@ -26,6 +26,9 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
   const gameRef = useRef(game)
   const [tree, setTree] = useState<MoveTree>(() => treeFromGame(initialGame ?? new Chess()))
   const treeRef = useRef(tree)
+  // The latest move of the game: the end of the main line, unless the user opened lines from there.
+  const [tipId, setTipId] = useState(() => lineEnd(tree, ROOT))
+  const tipRef = useRef(tipId)
   const [engineThinking, setEngineThinking] = useState(false)
   const [engineFailed, setEngineFailed] = useState(false)
 
@@ -74,15 +77,21 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
   const setMoveAnalysis = (nodeId: string, analysis: MoveAnalysis) =>
     updateTree(current => setAnalysis(current, nodeId, analysis))
 
-  // Appends a move at the end of the main line and classifies it if the policy says so.
+  const setTip = (id: string) => {
+    tipRef.current = id
+    setTipId(id)
+  }
+
+  // Appends a move to the game, as the main line, and classifies it if the policy says so.
   const appendMove = (move: Move): string => {
-    const tip = lineEnd(treeRef.current, ROOT)
+    const tip = tipRef.current
     let id = tip
     updateTree(current => {
-      const added = addMove(current, tip, move)
+      const added = addMove(current, tip, move, true)
       id = added.id
       return added.tree
     })
+    setTip(id)
     if (analysePolicy === 'both' || isUserPly(plyFromFen(move.before))) void analyse(id)
     return id
   }
@@ -124,6 +133,7 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
     setPosition(from)
     treeRef.current = treeFromGame(from)
     setTree(treeRef.current)
+    setTip(lineEnd(treeRef.current, ROOT))
     setEngineThinking(false)
     setEngineFailed(false)
     const engineToMove = (from.turn() === 'w') !== (userColor === 'white')
@@ -169,6 +179,8 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
     gameRef,
     tree,
     treeRef,
+    tipId,
+    tipRef,
     updateTree,
     engineThinking,
     engineFailed,

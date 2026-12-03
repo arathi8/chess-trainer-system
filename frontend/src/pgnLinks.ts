@@ -125,3 +125,46 @@ export function playableMoves(tree: MoveTree, startPly: number, sans: string[], 
   }
   return count
 }
+
+// The repertoire mode has no move tree: its sequences are resolved on lines of SAN moves from the
+// starting position (the line on the board, the reference line, the theory lines), in that order.
+// `base` holds the moves that lead to the sequence's first move.
+export interface ResolvedSanLine {
+  base: string[]
+  moves: Move[]
+}
+
+function resolveOnLines(lines: string[][], startPly: number, sans: string[]): ResolvedSanLine | null {
+  const tried = new Set<string>()
+  let best: ResolvedSanLine | null = null
+  for (const line of lines) {
+    if (line.length < startPly) continue
+    const base = line.slice(0, startPly)
+    // Theory lines share their first moves: each starting position is tried once.
+    const key = base.join(' ')
+    if (tried.has(key)) continue
+    tried.add(key)
+
+    const game = new Chess()
+    try {
+      base.forEach(san => game.move(san))
+    } catch {
+      continue
+    }
+    const moves = legalPrefix(game.fen(), sans)
+    if (moves.length > (best?.moves.length ?? 0)) best = { base, moves }
+    if (moves.length === sans.length) break
+  }
+  return best
+}
+
+// Cached per array of lines, as playableMoves is per tree: rendering asks for every move of every sequence.
+const sanLineCache = new WeakMap<string[][], Map<string, ResolvedSanLine | null>>()
+
+export function resolvePgnOnLines(lines: string[][], startPly: number, sans: string[]): ResolvedSanLine | null {
+  let cache = sanLineCache.get(lines)
+  if (!cache) sanLineCache.set(lines, (cache = new Map()))
+  const key = `${startPly}|${sans.join(' ')}`
+  if (!cache.has(key)) cache.set(key, resolveOnLines(lines, startPly, sans))
+  return cache.get(key) ?? null
+}

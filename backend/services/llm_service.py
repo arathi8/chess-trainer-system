@@ -251,7 +251,12 @@ REPERTOIRE_COACH = (
     "Responda em português do Brasil, em Markdown, com linguagem didática e direta. "
     "Baseie-se apenas nos dados abaixo: não invente lances ou sequências fora das linhas fornecidas, "
     "e cite nomes de variantes somente se aparecerem nos dados. A avaliação do Stockfish está do ponto de "
-    "vista das brancas (valores positivos favorecem as brancas)."
+    "vista das brancas (valores positivos favorecem as brancas). "
+    # The interface turns moves cited this way into links that show their positions on the board.
+    "Notação dos lances: sempre que citar um lance ou uma sequência, escreva em notação PGN (SAN em inglês, "
+    'com o número do lance), copiada dos dados, por exemplo "5. Nc3", "5... a6" ou "6. Be3 e5 7. Nb3". '
+    'Ponha sempre o número antes do primeiro lance de uma sequência, com "..." quando ela começa com um lance '
+    "das pretas. Mantenha cada sequência junta, sem comentários no meio, e não use crases nem blocos de código."
 )
 
 
@@ -311,8 +316,12 @@ def generate_theory_move_prompt(
         "--- CONTEXTO DA TEORIA ---",
         f"Linha até o lance: {format_san_line(context['line_sans'])}",
         f"Variante nesta altura: {context['opening']['name'] if context['opening'] else opening_name}",
-        f"Outros lances teóricos nesta posição: {', '.join(context['alternatives']) or 'nenhum'}",
-        f"Respostas teóricas depois do lance: {', '.join(context['next_theory']) or 'a teoria da base termina aqui'}",
+        # Numbered, so the model cites them the way the interface links them.
+        "Outros lances teóricos nesta posição: "
+        + (", ".join(format_san_line([san], context["ply"]) for san in context["alternatives"]) or "nenhum"),
+        "Respostas teóricas depois do lance: "
+        + (", ".join(format_san_line([san], context["ply"] + 1) for san in context["next_theory"])
+           or "a teoria da base termina aqui"),
     ]
     if move_analysis:
         lines.append(format_analysis_block({**move_analysis["before_move_analysis"], "label": "ANTES DO LANCE"}))

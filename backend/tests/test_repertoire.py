@@ -175,6 +175,9 @@ def test_explain_move_endpoint_prompt(client):
     prompt = response.json()["explanation"]
     assert "5... a6" in prompt and "jogado pelo aluno" in prompt
     assert "Best Move" in prompt and "Be3" in prompt
+    # Moves are numbered and the model is asked to cite them in PGN, which the interface links.
+    assert "Respostas teóricas depois do lance: 6. " in prompt
+    assert "notação PGN" in prompt
 
     # The opponent's move is explained from the user's side
     response = client.post(

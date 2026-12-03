@@ -2,6 +2,7 @@ from typing import Dict, Any, List, Optional
 
 from openai import OpenAI, APIError as OpenAIAPIError
 
+from services.language import DEFAULT_LANGUAGE, answer_language
 from services.report_service import (
     PGN_NOTATION_RULE,
     format_san_line,
@@ -149,7 +150,7 @@ def format_analysis_block(analysis: Dict[str, Any]) -> str:
         f"---------------------------\n"
     )
 
-def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user") -> str:
+def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language: str = DEFAULT_LANGUAGE) -> str:
     """Builds the complete semantic prompt anchoring the LLM to the engine's mathematical evaluation.
 
     `mover` is "user" when the user played the move, "opponent" when their opponent did.
@@ -176,7 +177,7 @@ def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user") -> str:
             "Focus on a short answer."
         )
 
-    prompt += " " + PGN_NOTATION_RULE
+    prompt += " " + PGN_NOTATION_RULE + " " + answer_language(language)
 
     played = played_move(before["fen"], after["fen"])
     if played:
@@ -199,6 +200,7 @@ def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user") -> str:
 def generate_move_evaluation(
     move_analysis: Dict[str, Any],
     mover: str = "user",
+    language: str = DEFAULT_LANGUAGE,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
@@ -210,7 +212,7 @@ def generate_move_evaluation(
     Instantiates the LLM service on demand using user-provided credentials or defaults.
     With the prompt-only provider, returns the generated prompt without calling any LLM.
     """
-    return complete_prompt(generate_prompt(move_analysis, mover), provider, api_key, model, base_url)
+    return complete_prompt(generate_prompt(move_analysis, mover, language), provider, api_key, model, base_url)
 
 
 def generate_game_report(
@@ -220,6 +222,7 @@ def generate_game_report(
     pgn: str = "",
     lenient_plies: Optional[List[int]] = None,
     imported: bool = False,
+    language: str = DEFAULT_LANGUAGE,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
@@ -238,100 +241,108 @@ def generate_game_report(
         pgn=pgn,
         lenient_plies=lenient_plies,
         imported=imported,
+        language=language,
     )
     return complete_prompt(prompt, provider, api_key, model, base_url)
 
 
-# --- repertoire training (prompts in Portuguese: the user interface is in Portuguese) ---
+# --- repertoire training ---
 
-COLOR_PT = {"white": "brancas", "black": "pretas"}
+COLORS = {"white": "White", "black": "Black"}
 
+# The coach's persona and rules, which open the repertoire prompts.
 REPERTOIRE_COACH = (
-    "Você é um treinador de xadrez ensinando repertório de aberturas a um aluno. "
-    "Responda em português do Brasil, em Markdown, com linguagem didática e direta. "
-    "Baseie-se apenas nos dados abaixo: não invente lances ou sequências fora das linhas fornecidas, "
-    "e cite nomes de variantes somente se aparecerem nos dados. A avaliação do Stockfish está do ponto de "
-    "vista das brancas (valores positivos favorecem as brancas). "
-    # The interface turns moves cited this way into links that show their positions on the board.
-    "Notação dos lances: sempre que citar um lance ou uma sequência, escreva em notação PGN (SAN em inglês, "
-    'com o número do lance), copiada dos dados, por exemplo "5. Nc3", "5... a6" ou "6. Be3 e5 7. Nb3". '
-    'Ponha sempre o número antes do primeiro lance de uma sequência, com "..." quando ela começa com um lance '
-    "das pretas. Mantenha cada sequência junta, sem comentários no meio, e não use crases nem blocos de código."
+    "You are a chess coach teaching a student an opening repertoire. Answer in Markdown, in a clear and "
+    "didactic way. Rely only on the data below: do not invent moves or sequences outside the given lines, and "
+    "name variations only if they appear in the data. Stockfish's evaluation is from White's point of view "
+    "(positive values favour White). "
+    + PGN_NOTATION_RULE
 )
+
+ENGINE_UNAVAILABLE = "Stockfish evaluation unavailable: do not quote numeric evaluations."
 
 
 def generate_opening_intro_prompt(
-    overview: Dict[str, Any], color: str, position_analysis: Optional[Dict[str, Any]] = None
+    overview: Dict[str, Any],
+    color: str,
+    position_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
 ) -> str:
     """Prompt to present an opening before the drill, from repertoire_service.opening_overview."""
-    side = COLOR_PT.get(color, color)
+    side = COLORS.get(color, color)
     lines = [
         REPERTOIRE_COACH,
+        answer_language(language),
         "",
-        f"O aluno vai treinar a abertura abaixo jogando com as {side}. Apresente-a antes do treino, em até "
-        "300 palavras, com exatamente estas seções:",
-        "1. **Ideia geral**: o que a abertura busca e por que é jogada.",
-        f"2. **Planos típicos para as {side}**: o que o aluno deve buscar depois da linha de referência.",
-        "3. **Estrutura de peões e casas-chave**.",
-        "4. **Cuidados e erros comuns** para o lado do aluno.",
-        "5. **Como treinar**: em que prestar atenção ao repetir as linhas.",
+        f"The student will train the opening below playing {side}. Present it before the training, in up to "
+        "300 words, with exactly these sections:",
+        "1. **Main idea**: what the opening aims for and why it is played.",
+        f"2. **Typical plans for {side}**: what the student should aim for after the reference line.",
+        "3. **Pawn structure and key squares**.",
+        "4. **Pitfalls and common mistakes** for the student's side.",
+        "5. **How to train**: what to pay attention to when repeating the lines.",
         "",
-        "--- ABERTURA (base de aberturas do Lichess) ---",
-        f"Nome: {overview['eco']} {overview['name']}",
-        f"Linha de referência: {overview['reference_line']}",
-        f"Linhas teóricas no treino: {overview['lines']}",
+        "--- OPENING (Lichess opening database) ---",
+        f"Name: {overview['eco']} {overview['name']}",
+        f"Reference line: {overview['reference_line']}",
+        f"Theoretical lines in the training: {overview['lines']}",
     ]
     if overview["variations"]:
-        lines.append("Principais variantes (mais linhas teóricas primeiro):")
+        lines.append("Main variations (most theoretical lines first):")
         lines += [
-            f"- {v['name']} ({v['lines']} {'linha' if v['lines'] == 1 else 'linhas'}): {v['line']}"
+            f"- {v['name']} ({v['lines']} {'line' if v['lines'] == 1 else 'lines'}): {v['line']}"
             for v in overview["variations"]
         ]
 
     if position_analysis:
-        lines.append(format_analysis_block({**position_analysis, "label": "POSIÇÃO AO FIM DA LINHA DE REFERÊNCIA"}))
+        lines.append(format_analysis_block({**position_analysis, "label": "POSITION AT THE END OF THE REFERENCE LINE"}))
     else:
-        lines += ["", "Avaliação do Stockfish indisponível: não cite avaliações numéricas."]
+        lines += ["", ENGINE_UNAVAILABLE]
     return "\n".join(lines)
 
 
 def generate_theory_move_prompt(
-    opening_name: str, color: str, context: Dict[str, Any], move_analysis: Optional[Dict[str, Any]] = None
+    opening_name: str,
+    color: str,
+    context: Dict[str, Any],
+    move_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
 ) -> str:
     """Prompt to explain why theory plays a move, from repertoire_service.theory_move_context."""
-    side = COLOR_PT.get(color, color)
+    side = COLORS.get(color, color)
     by_user = context["mover"] == color
     move_label = f"{format_san_line([context['move_san']], context['ply'])}"
     lines = [
         REPERTOIRE_COACH,
+        answer_language(language),
         "",
-        f"O aluno treina {opening_name} com as {side} e quer entender o lance {move_label}, "
-        + ("jogado pelo aluno (lance da teoria do seu repertório)." if by_user
-           else "jogado pelo oponente (uma resposta teórica)."),
-        "Explique em até 150 palavras: a ideia do lance, o que ele prepara ou impede, e por que a teoria o "
-        "prefere nesta posição. "
-        + ("Se houver alternativas teóricas, compare brevemente."
-           if by_user else "Depois diga como o aluno deve responder, usando os lances teóricos indicados."),
+        f"The student is training {opening_name} with {side} and wants to understand the move {move_label}, "
+        + ("played by the student (a theory move of their repertoire)." if by_user
+           else "played by the opponent (a theoretical reply)."),
+        "Explain in up to 150 words: the idea of the move, what it prepares or prevents, and why theory prefers "
+        "it in this position. "
+        + ("If there are theoretical alternatives, compare them briefly."
+           if by_user else "Then say how the student should reply, using the theoretical moves given."),
         "",
-        "--- CONTEXTO DA TEORIA ---",
-        f"Linha até o lance: {format_san_line(context['line_sans'])}",
-        f"Variante nesta altura: {context['opening']['name'] if context['opening'] else opening_name}",
+        "--- THEORY CONTEXT ---",
+        f"Line up to the move: {format_san_line(context['line_sans'])}",
+        f"Variation at this point: {context['opening']['name'] if context['opening'] else opening_name}",
         # Numbered, so the model cites them the way the interface links them.
-        "Outros lances teóricos nesta posição: "
-        + (", ".join(format_san_line([san], context["ply"]) for san in context["alternatives"]) or "nenhum"),
-        "Respostas teóricas depois do lance: "
+        "Other theoretical moves in this position: "
+        + (", ".join(format_san_line([san], context["ply"]) for san in context["alternatives"]) or "none"),
+        "Theoretical replies after the move: "
         + (", ".join(format_san_line([san], context["ply"] + 1) for san in context["next_theory"])
-           or "a teoria da base termina aqui"),
+           or "the database's theory ends here"),
     ]
     if move_analysis:
-        lines.append(format_analysis_block({**move_analysis["before_move_analysis"], "label": "ANTES DO LANCE"}))
-        lines.append(format_analysis_block({**move_analysis["after_move_analysis"], "label": "DEPOIS DO LANCE"}))
+        lines.append(format_analysis_block({**move_analysis["before_move_analysis"], "label": "BEFORE THE MOVE"}))
+        lines.append(format_analysis_block({**move_analysis["after_move_analysis"], "label": "AFTER THE MOVE"}))
         lines.append(
-            f"Classificação do lance pelo sistema: {move_analysis['move_classification']} "
-            f"(perda de {move_analysis['move_delta']}% de chance de vitória)"
+            f"System classification of the move: {move_analysis['move_classification']} "
+            f"(loss of {move_analysis['move_delta']}% winning chance)"
         )
     else:
-        lines += ["", "Avaliação do Stockfish indisponível: não cite avaliações numéricas."]
+        lines += ["", ENGINE_UNAVAILABLE]
     return "\n".join(lines)
 
 
@@ -339,13 +350,14 @@ def generate_opening_intro(
     overview: Dict[str, Any],
     color: str,
     position_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
     """The coach's presentation of an opening. With the prompt-only provider, returns the prompt."""
-    prompt = generate_opening_intro_prompt(overview, color, position_analysis)
+    prompt = generate_opening_intro_prompt(overview, color, position_analysis, language)
     return complete_prompt(prompt, provider, api_key, model, base_url)
 
 
@@ -354,11 +366,13 @@ def generate_theory_move_explanation(
     color: str,
     context: Dict[str, Any],
     move_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
     """Why theory plays a move. With the prompt-only provider, returns the prompt."""
-    prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis)
+    prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis, language)
     return complete_prompt(prompt, provider, api_key, model, base_url)
+

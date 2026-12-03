@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 
 import chess
 
+from services.language import DEFAULT_LANGUAGE, answer_language
+
 ERROR_CLASSIFICATIONS = ("Inaccuracy", "Mistake", "Blunder")
 SERIOUS_CLASSIFICATIONS = ("Mistake", "Blunder")
 CLASSIFICATION_ORDER = ("Best Move", "Good Move", "Inaccuracy", "Mistake", "Blunder")
@@ -303,6 +305,7 @@ def generate_report_prompt(
     pgn: str = "",
     lenient_plies: Optional[List[int]] = None,
     imported: bool = False,
+    language: str = DEFAULT_LANGUAGE,
 ) -> str:
     intro = (
         "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
@@ -311,7 +314,7 @@ def generate_report_prompt(
         "The game was a test to gauge the user's skill. "
     )
     lines = [
-        intro + "Write a post-game report in English, using Markdown, with exactly these sections:",
+        intro + "Write a post-game report, using Markdown, with exactly these sections:",
         "1. **Overall assessment**: a rough skill band (beginner / intermediate / advanced) justified by the numbers below. Do not claim an Elo rating.",
         "2. **Opening & theory**: comment on the opening and the theoretical line played: whether the user followed theory, "
         "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
@@ -326,6 +329,7 @@ def generate_report_prompt(
         "move sequences beyond the reference line and theoretical moves given, and name variations only when confident. "
         "Be encouraging but honest and concise.",
         PGN_NOTATION_RULE,
+        answer_language(language),
         "",
         "--- GAME ---",
         f"User played: {stats['user_color']}",

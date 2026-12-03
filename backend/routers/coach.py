@@ -1,9 +1,9 @@
 """The coach: the only endpoints that call the LLM. They take Stockfish's results ready, from the engine
 endpoints ("Stockfish decides, the LLM explains"), and all answer with the coach's text."""
 
-from typing import Callable
+from typing import Annotated, Callable, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from schemas import (
     CoachMoveRequest,
@@ -25,6 +25,7 @@ from services.llm_service import (
     get_provider_options,
 )
 from services.llm_settings_service import resolve_llm_settings
+from services.language import DEFAULT_LANGUAGE, LANGUAGES
 from services.repertoire_service import (
     NotInTheoryError,
     UnknownOpeningError,
@@ -33,6 +34,18 @@ from services.repertoire_service import (
 )
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
+
+
+def request_language(accept_language: Optional[str] = Header(None)) -> str:
+    """The language the coach answers in, from the request's Accept-Language ("en", "pt-BR", "en-US,en;q=0.9"):
+    its first language when the app offers it, otherwise the default. Each request says it, so nothing is
+    remembered between requests."""
+    first = (accept_language or "").split(",")[0].split(";")[0].strip().lower()
+    language = first.split("-")[0]
+    return language if language in LANGUAGES else DEFAULT_LANGUAGE
+
+
+RequestLanguage = Annotated[str, Depends(request_language)]
 
 
 def answer(payload: LLMRequest, user: OptionalUser, write: Callable[..., str]) -> CoachResponse:
@@ -55,15 +68,15 @@ def providers():
 
 
 @router.post("/move", response_model=CoachResponse)
-def move(payload: CoachMoveRequest, user: OptionalUser):
+def move(payload: CoachMoveRequest, user: OptionalUser, language: RequestLanguage):
     """Explains a move of a game from its analysis (/api/engine/analysis)."""
     return answer(payload, user, lambda **llm: generate_move_evaluation(
-        payload.move_analysis.model_dump(), mover=payload.mover, **llm,
+        payload.move_analysis.model_dump(), mover=payload.mover, language=language, **llm,
     ))
 
 
 @router.post("/report", response_model=CoachResponse)
-def report(payload: CoachReportRequest, user: OptionalUser):
+def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLanguage):
     """The post-game report, written from the stats of /api/report/stats."""
     try:
         return answer(payload, user, lambda **llm: generate_game_report(
@@ -73,6 +86,7 @@ def report(payload: CoachReportRequest, user: OptionalUser):
             pgn=payload.pgn,
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
+            language=language,
             **llm,
         ))
     except KeyError as e:
@@ -80,18 +94,18 @@ def report(payload: CoachReportRequest, user: OptionalUser):
 
 
 @router.post("/opening-intro", response_model=CoachResponse)
-def opening_intro(payload: CoachOpeningIntroRequest, user: OptionalUser):
+def opening_intro(payload: CoachOpeningIntroRequest, user: OptionalUser, language: RequestLanguage):
     """Presents an opening from its theory and Stockfish's view of the end of its reference line."""
     try:
         overview = opening_overview(payload.name)
     except UnknownOpeningError as e:
         raise HTTPException(status_code=404, detail=str(e))
     analysis = payload.position_analysis.model_dump() if payload.position_analysis else None
-    return answer(payload, user, lambda **llm: generate_opening_intro(overview, payload.color, analysis, **llm))
+    return answer(payload, user, lambda **llm: generate_opening_intro(overview, payload.color, analysis, language=language, **llm))
 
 
 @router.post("/theory-move", response_model=CoachResponse)
-def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser):
+def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: RequestLanguage):
     """Why theory plays a move of the line, from the theory tree and the move's analysis."""
     try:
         context = theory_move_context(payload.name, payload.moves)
@@ -101,5 +115,5 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser):
         raise HTTPException(status_code=400, detail=str(e))
     analysis = payload.move_analysis.model_dump() if payload.move_analysis else None
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
-        payload.name, payload.color, context, analysis, **llm,
+        payload.name, payload.color, context, analysis, language=language, **llm,
     ))

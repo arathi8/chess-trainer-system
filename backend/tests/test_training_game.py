@@ -119,11 +119,16 @@ def test_compute_game_stats_and_prompt():
     assert [km["san"] for km in stats["key_moments"]] == ["d3", "Ba6"]
     assert stats["error_tags"]["missed_mate"] == 1
 
-    prompt = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2])
+    prompt = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2], language="en")
     for section in ("Overall assessment", "Strengths", "Areas for improvement", "Specific guidance", "Key moments"):
         assert section in prompt
     assert "missed a forced mate" in prompt
     assert "on move 2 the engine deliberately did not punish" in prompt
+
+    # The prompt is written once, in English: only the language of the answer changes.
+    assert "write your whole answer in English" in prompt
+    portuguese = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2], language="pt")
+    assert portuguese == prompt.replace("in English", "in Brazilian Portuguese")
 
 
 # --- lenient engine ---
@@ -219,9 +224,14 @@ def test_game_report_endpoint():
     ).json()["stats"]
     game = {"stats": stats, "result": "0-1", "termination": "resignation"}
 
-    response = client.post("/api/coach/report", json={**game, "provider": "prompt"})
+    response = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers={"Accept-Language": "en"})
     assert response.status_code == 200
     assert "Specific guidance" in response.json()["text"]
+
+    # The language comes with each request; without one (or an unknown one), Portuguese.
+    for headers in ({"Accept-Language": "pt-BR,pt;q=0.9"}, {}, {"Accept-Language": "fr"}):
+        text = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers=headers).json()["text"]
+        assert "Specific guidance" in text and "write your whole answer in Brazilian Portuguese" in text
 
     # Same errors as the other coach endpoints: the stats were already delivered by /api/report/stats.
     response = client.post("/api/coach/report", json={**game, "provider": "gemini"})
@@ -279,7 +289,7 @@ def test_identify_opening_non_standard_start():
 def test_report_prompt_includes_opening_section():
     stats = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "white")
     stats["opening"] = identify_opening("1. e4 e5 2. Ba6 bxa6", "white")
-    prompt = generate_report_prompt(stats, "0-1", "resignation", imported=True)
+    prompt = generate_report_prompt(stats, "0-1", "resignation", imported=True, language="en")
     assert "Opening & theory" in prompt
     assert "C20 King's Pawn Game" in prompt
     assert "Left theory at move 2. Ba6, played by the user" in prompt
@@ -293,13 +303,17 @@ def test_semantic_prompt_for_opponent_move():
 
     move_analysis = HUNG_BISHOP  # a Blunder losing 30% win chance
 
-    user_prompt = generate_prompt(move_analysis)
+    user_prompt = generate_prompt(move_analysis, language="en")
     assert "OPPONENT" not in user_prompt and "BEFORE USER MOVE" in user_prompt
 
-    opponent_prompt = generate_prompt(move_analysis, mover="opponent")
+    opponent_prompt = generate_prompt(move_analysis, mover="opponent", language="en")
     assert "played by their OPPONENT" in opponent_prompt
     assert "BEFORE OPPONENT MOVE" in opponent_prompt
     assert "System Classification of the opponent's move: Blunder" in opponent_prompt
+
+    # In Portuguese, the same prompt asking for an answer in Portuguese.
+    portuguese = generate_prompt(move_analysis, mover="opponent", language="pt")
+    assert portuguese == opponent_prompt.replace("in English", "in Brazilian Portuguese")
 
 
 # --- PGN notation in prompts (the interface links these moves) ---
@@ -322,14 +336,17 @@ def test_played_move_from_the_two_positions():
 def test_semantic_prompts_ask_for_pgn_notation():
     from services.llm_service import generate_prompt
 
-    move_prompt = generate_prompt(HUNG_BISHOP)
+    move_prompt = generate_prompt(HUNG_BISHOP, language="en")
     assert "PGN notation" in move_prompt
     assert "Move played by the user: 2. Ba6" in move_prompt
     assert "Suggested best move: 2. Nf3" in move_prompt
     assert "Suggested best move: 2... bxa6" in move_prompt
-    assert "Move played by the opponent: 2. Ba6" in generate_prompt(HUNG_BISHOP, mover="opponent")
+    assert "Move played by the opponent: 2. Ba6" in generate_prompt(HUNG_BISHOP, mover="opponent", language="en")
 
     stats = compute_game_stats([HUNG_BISHOP, MISSED_MATE, GOOD_MOVE], "white")
-    report_prompt = generate_report_prompt(stats, result="0-1", termination="resignation")
+    report_prompt = generate_report_prompt(stats, result="0-1", termination="resignation", language="en")
     assert "PGN notation" in report_prompt
     assert "Best move: 4. Qxf7#" in report_prompt
+
+    # Whatever the answer's language, the moves stay in PGN with English letters, so they become links.
+    assert "PGN notation with English piece letters" in generate_prompt(HUNG_BISHOP, language="pt")

@@ -163,13 +163,23 @@ def test_intro_endpoint_prompt(client):
     response = client.post("/api/coach/opening-intro", json={**intro, "position_analysis": FAKE_POSITION})
     assert response.status_code == 200
     prompt = response.json()["text"]
-    assert "português" in prompt and "pretas" in prompt
+    assert "playing Black" in prompt and "Main idea" in prompt
     assert "B90" in prompt and "5. Nc3 a6" in prompt
     assert "+0.30 pawns" in prompt  # Stockfish's evaluation of the reference position
+    # Written in English; it says to answer in the request's language (Portuguese by default).
+    assert "write your whole answer in Brazilian Portuguese" in prompt
 
     # Without the engine's view (Stockfish failed), the prompt says so instead of inventing numbers.
     prompt = client.post("/api/coach/opening-intro", json=intro).json()["text"]
-    assert "Avaliação do Stockfish indisponível" in prompt
+    assert "Stockfish evaluation unavailable" in prompt
+
+    # In English: the same prompt, numbered notation rule included, asking for an answer in English.
+    english = {"Accept-Language": "en"}
+    prompt = client.post("/api/coach/opening-intro", json={**intro, "position_analysis": FAKE_POSITION},
+                         headers=english).json()["text"]
+    assert "write your whole answer in English" in prompt and "playing Black" in prompt
+    assert "PGN notation" in prompt and "5. Nc3 a6" in prompt
+    assert "Portuguese" not in prompt
 
 
 def test_explain_move_endpoint_prompt(client):
@@ -177,15 +187,15 @@ def test_explain_move_endpoint_prompt(client):
     response = client.post("/api/coach/theory-move", json={**base, "moves": NAJDORF_UCIS})
     assert response.status_code == 200
     prompt = response.json()["text"]
-    assert "5... a6" in prompt and "jogado pelo aluno" in prompt
+    assert "5... a6" in prompt and "played by the student" in prompt
     assert "Best Move" in prompt and "Be3" in prompt
     # Moves are numbered and the model is asked to cite them in PGN, which the interface links.
-    assert "Respostas teóricas depois do lance: 6. " in prompt
-    assert "notação PGN" in prompt
+    assert "Theoretical replies after the move: 6. " in prompt
+    assert "PGN notation" in prompt
 
     # The opponent's move is explained from the user's side
     response = client.post("/api/coach/theory-move", json={**base, "moves": NAJDORF_UCIS[:9]})
-    assert "jogado pelo oponente" in response.json()["text"]
+    assert "played by the opponent" in response.json()["text"]
 
 
 def test_repertoire_llm_errors(client):

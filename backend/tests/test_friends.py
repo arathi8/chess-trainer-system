@@ -1,49 +1,17 @@
-import os
-import sys
-import tempfile
 from datetime import timedelta
-from pathlib import Path
 
-# The database is chosen when `database` is first imported: point it at a throwaway file so the
-# tests never touch backend/data/chess_trainer.db.
-_tmp_dir = tempfile.TemporaryDirectory()
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp_dir.name) / 'test.db'}"
-os.environ.setdefault("ENCRYPTION_KEY", "A" * 43 + "=")
+import pytest
+from fastapi.testclient import TestClient
 
-import pytest  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fastapi.testclient import TestClient  # noqa: E402
-
-import database  # noqa: E402
-from chess_trainer_system_server import app  # noqa: E402
-from models import UserPresence, utcnow  # noqa: E402
-from services import presence_service  # noqa: E402
-
-PASSWORD = "senha-segura-123"
+import database
+from conftest import register
+from models import UserPresence, utcnow
+from services import presence_service
 
 
 @pytest.fixture()
-def client():
-    database.Base.metadata.drop_all(database.engine)
-    database.init_db()
-    return TestClient(app)
-
-
-def register(client: TestClient, username: str) -> dict:
-    """Creates an account and returns the Authorization header of its login."""
-    response = client.post(
-        "/api/auth/register",
-        json={
-            "username": username,
-            "real_name": username.title(),
-            "age": 30,
-            "email": f"{username.lower()}@example.com",
-            "password": PASSWORD,
-        },
-    )
-    assert response.status_code == 201, response.text
-    return {"Authorization": f"Bearer {response.json()['token']}"}
+def client(api):
+    return api
 
 
 def user_id(client: TestClient, headers: dict) -> int:

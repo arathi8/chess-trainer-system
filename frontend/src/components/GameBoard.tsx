@@ -48,7 +48,7 @@ type AnalysedNode = MoveNode & { analysis: MoveAnalysis }
 
 const isAnalysed = (node: MoveNode): node is AnalysedNode => Boolean(node.analysis)
 
-// The engine analysis of a move, in the shape /api/move-evaluation and /api/game-stats expect.
+// The engine analysis of a move, in the shape /api/coach/move and /api/report/stats expect.
 function toAnalysisPayload(node: AnalysedNode) {
   return {
     move_classification: node.analysis.classification,
@@ -58,10 +58,10 @@ function toAnalysisPayload(node: AnalysedNode) {
   }
 }
 
-// One analysed user move, in the shape /api/game-stats expects.
+// One analysed user move, in the shape /api/report/stats expects.
 type ReportMove = { ply: number; san: string } & ReturnType<typeof toAnalysisPayload>
 
-// What /api/game-report needs besides the BYOK settings; kept to retry the coach's report.
+// What /api/coach/report needs besides the BYOK settings; kept to retry the coach's report.
 interface ReportContext {
   stats: GameStats
   result: string
@@ -234,7 +234,7 @@ export default function GameBoard({
     const node = treeRef.current.nodes[nodeId]
 
     try {
-      const response = await fetch(`${API_BASE_URL}/engine-analysis`, {
+      const response = await fetch(`${API_BASE_URL}/engine/analysis`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fen: node.fenBefore, move: node.uci })
@@ -266,7 +266,7 @@ export default function GameBoard({
     setIsEngineThinking(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/engine-move`, {
+      const response = await fetch(`${API_BASE_URL}/engine/move`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fen: currentFen, training: true })
@@ -398,7 +398,7 @@ export default function GameBoard({
 
     setExplainingId(node.id)
     try {
-      const response = await fetch(`${API_BASE_URL}/move-evaluation`, {
+      const response = await fetch(`${API_BASE_URL}/coach/move`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({
@@ -413,7 +413,7 @@ export default function GameBoard({
         explain(data?.detail ?? `Não foi possível obter a análise: erro HTTP ${response.status}`)
         return
       }
-      explain(data?.evaluation || 'Avaliação semântica indisponível.')
+      explain(data?.text || 'Avaliação semântica indisponível.')
     } catch (err) {
       console.error('Move evaluation error:', err)
       explain('Não foi possível obter a análise no momento.')
@@ -428,7 +428,7 @@ export default function GameBoard({
     const totalUserMoves = finalGame.history({ verbose: true }).filter(m => m.color === userColorCode).length
 
     try {
-      const response = await fetch(`${API_BASE_URL}/game-stats`, {
+      const response = await fetch(`${API_BASE_URL}/report/stats`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_color: userColor, pgn: finalGame.pgn(), moves, total_user_moves: totalUserMoves })
@@ -454,7 +454,7 @@ export default function GameBoard({
 
     setCoachReport({ text: null, error: null, loading: true })
     try {
-      const response = await fetch(`${API_BASE_URL}/game-report`, {
+      const response = await fetch(`${API_BASE_URL}/coach/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ ...context, ...llmConfig })
@@ -466,7 +466,7 @@ export default function GameBoard({
         setCoachReport({ text: null, error, loading: false })
         return
       }
-      setCoachReport({ text: data.report, error: null, loading: false })
+      setCoachReport({ text: data.text, error: null, loading: false })
     } catch (err) {
       console.error('Game report error:', err)
       setCoachReport({ text: null, error: 'Não foi possível gerar o relatório no momento.', loading: false })

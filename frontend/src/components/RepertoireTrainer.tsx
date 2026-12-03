@@ -167,6 +167,8 @@ export default function RepertoireTrainer({
   onBackHome
 }: RepertoireTrainerProps) {
   const { opening, color } = selection
+  // Shown during the presentation, which the coach analyses: known from the selection, before the tree loads.
+  const referenceFen = useMemo(() => fenAfter(opening.reference_line), [opening.reference_line])
   const [tree, setTree] = useState<RepertoireTree | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -210,7 +212,7 @@ export default function RepertoireTrainer({
   // configured, or right after one is configured in the settings dialog.
   const requestIntro = (config: LLMConfig | null = llmConfig) => {
     setIntro({ status: 'loading' })
-    fetchOpeningIntro(opening.name, color, config)
+    fetchOpeningIntro(opening.name, color, referenceFen, config)
       .then(text => setIntro({ status: 'done', text }))
       .catch(err => setIntro({ status: 'error', message: err instanceof Error ? err.message : String(err) }))
   }
@@ -566,7 +568,7 @@ export default function RepertoireTrainer({
   )
   const pgnPlayable = (startPly: number, sans: string[]) => resolvePgnOnLines(pgnLines, startPly, sans)?.moves.length ?? 0
 
-  const introFen = phase === 'intro' && tree ? fenAfter(tree.reference_line) : null
+  const introFen = phase === 'intro' && tree ? referenceFen : null
   const boardBasis = `${phase}|${introFen ?? shownGame.fen()}`
   const shownPreview = preview && preview.basis === boardBasis ? preview : null
 

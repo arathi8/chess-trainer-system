@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from models import User
 from services import crypto_service
+from services.llm_service import DEFAULT_PROVIDER
 
 SETTINGS_FIELDS = {"provider", "api_key", "model", "base_url"}
 
@@ -38,7 +39,7 @@ def resolve_llm_settings(payload: Any, user: Optional[User]) -> dict[str, Any]:
         if stored is not None:
             return stored
     return {
-        "provider": payload.provider,
+        "provider": payload.provider or DEFAULT_PROVIDER,
         "api_key": payload.api_key,
         "model": payload.model,
         "base_url": payload.base_url,

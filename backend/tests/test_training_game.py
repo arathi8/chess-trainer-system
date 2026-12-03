@@ -169,13 +169,35 @@ def test_engine_move_rejects_invalid_fen():
 
 # --- API ---
 
+@needs_stockfish
+def test_engine_endpoints():
+    from fastapi.testclient import TestClient
+    from chess_trainer_system_server import app
+
+    client = TestClient(app)
+    position = client.post("/api/engine/position", json={"fen": chess.STARTING_FEN})
+    assert position.status_code == 200
+    assert {"fen", "best_move", "evaluation", "depth", "line"} <= position.json().keys()
+
+    analysis = client.post("/api/engine/analysis", json={"fen": chess.STARTING_FEN, "move": "e2e4"})
+    assert analysis.status_code == 200
+    assert analysis.json()["move_classification"]
+
+    move = client.post("/api/engine/move", json={"fen": chess.STARTING_FEN, "training": True})
+    assert move.status_code == 200
+    assert chess.Move.from_uci(move.json()["engine_move"]) in chess.Board().legal_moves
+
+    assert client.post("/api/engine/position", json={"fen": "not a fen"}).status_code == 400
+    assert client.post("/api/engine/analysis", json={"fen": chess.STARTING_FEN, "move": "e2e5"}).status_code == 400
+
+
 def test_game_stats_endpoint():
     from fastapi.testclient import TestClient
     from chess_trainer_system_server import app
 
     client = TestClient(app)
     response = client.post(
-        "/api/game-stats",
+        "/api/report/stats",
         json={"user_color": "white", "pgn": "1. e4 e5 2. Ba6 bxa6", "moves": [GOOD_MOVE, HUNG_BISHOP]},
     )
     assert response.status_code == 200
@@ -183,7 +205,7 @@ def test_game_stats_endpoint():
     assert stats["classification_counts"]["Blunder"] == 1
     assert stats["opening"]["eco"] == "C20"
 
-    response = client.post("/api/game-stats", json={"user_color": "white", "moves": []})
+    response = client.post("/api/report/stats", json={"user_color": "white", "moves": []})
     assert response.status_code == 400
 
 
@@ -193,19 +215,19 @@ def test_game_report_endpoint():
 
     client = TestClient(app)
     stats = client.post(
-        "/api/game-stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}
+        "/api/report/stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}
     ).json()["stats"]
     game = {"stats": stats, "result": "0-1", "termination": "resignation"}
 
-    response = client.post("/api/game-report", json={**game, "provider": "prompt"})
+    response = client.post("/api/coach/report", json={**game, "provider": "prompt"})
     assert response.status_code == 200
-    assert "Specific guidance" in response.json()["report"]
+    assert "Specific guidance" in response.json()["text"]
 
-    # Same errors as /api/move-evaluation: the stats were already delivered by /api/game-stats.
-    response = client.post("/api/game-report", json={**game, "provider": "gemini"})
+    # Same errors as the other coach endpoints: the stats were already delivered by /api/report/stats.
+    response = client.post("/api/coach/report", json={**game, "provider": "gemini"})
     assert response.status_code == 400
 
-    response = client.post("/api/game-report", json={**game, "stats": {}, "provider": "prompt"})
+    response = client.post("/api/coach/report", json={**game, "stats": {}, "provider": "prompt"})
     assert response.status_code == 400
 
 

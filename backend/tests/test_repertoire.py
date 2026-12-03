@@ -117,20 +117,21 @@ FAKE_POSITION = {
 }
 
 
-@pytest.fixture
-def client(monkeypatch):
-    """API client with Stockfish replaced by fixed analyses, so these tests neither need nor wait for it."""
-    from fastapi.testclient import TestClient
-    import chess_trainer_system_server as server
+FAKE_MOVE_ANALYSIS = {
+    "before_move_analysis": FAKE_POSITION,
+    "after_move_analysis": FAKE_POSITION,
+    "move_classification": "Best Move",
+    "move_delta": 0.0,
+}
 
-    monkeypatch.setattr(server, "get_position_analysis", lambda fen: FAKE_POSITION)
-    monkeypatch.setattr(server, "get_move_analysis", lambda fen, move: {
-        "before_move_analysis": {**FAKE_POSITION, "label": "x"},
-        "after_move_analysis": FAKE_POSITION,
-        "move_classification": "Best Move",
-        "move_delta": 0.0,
-    })
-    return TestClient(server.app)
+
+@pytest.fixture
+def client():
+    """The coach endpoints take Stockfish's results in the request, so these tests do not need the engine."""
+    from fastapi.testclient import TestClient
+    from chess_trainer_system_server import app
+
+    return TestClient(app)
 
 
 def test_opening_overview_lists_main_variations():
@@ -158,21 +159,24 @@ def test_theory_move_context():
 
 
 def test_intro_endpoint_prompt(client):
-    response = client.post("/api/repertoire/intro", json={"name": NAJDORF, "color": "black", "provider": "prompt"})
+    intro = {"name": NAJDORF, "color": "black", "provider": "prompt"}
+    response = client.post("/api/coach/opening-intro", json={**intro, "position_analysis": FAKE_POSITION})
     assert response.status_code == 200
-    prompt = response.json()["intro"]
+    prompt = response.json()["text"]
     assert "português" in prompt and "pretas" in prompt
     assert "B90" in prompt and "5. Nc3 a6" in prompt
     assert "+0.30 pawns" in prompt  # Stockfish's evaluation of the reference position
 
+    # Without the engine's view (Stockfish failed), the prompt says so instead of inventing numbers.
+    prompt = client.post("/api/coach/opening-intro", json=intro).json()["text"]
+    assert "Avaliação do Stockfish indisponível" in prompt
+
 
 def test_explain_move_endpoint_prompt(client):
-    response = client.post(
-        "/api/repertoire/explain-move",
-        json={"name": NAJDORF, "color": "black", "moves": NAJDORF_UCIS, "provider": "prompt"},
-    )
+    base = {"name": NAJDORF, "color": "black", "provider": "prompt", "move_analysis": FAKE_MOVE_ANALYSIS}
+    response = client.post("/api/coach/theory-move", json={**base, "moves": NAJDORF_UCIS})
     assert response.status_code == 200
-    prompt = response.json()["explanation"]
+    prompt = response.json()["text"]
     assert "5... a6" in prompt and "jogado pelo aluno" in prompt
     assert "Best Move" in prompt and "Be3" in prompt
     # Moves are numbered and the model is asked to cite them in PGN, which the interface links.
@@ -180,16 +184,13 @@ def test_explain_move_endpoint_prompt(client):
     assert "notação PGN" in prompt
 
     # The opponent's move is explained from the user's side
-    response = client.post(
-        "/api/repertoire/explain-move",
-        json={"name": NAJDORF, "color": "black", "moves": NAJDORF_UCIS[:9], "provider": "prompt"},
-    )
-    assert "jogado pelo oponente" in response.json()["explanation"]
+    response = client.post("/api/coach/theory-move", json={**base, "moves": NAJDORF_UCIS[:9]})
+    assert "jogado pelo oponente" in response.json()["text"]
 
 
 def test_repertoire_llm_errors(client):
     base = {"name": NAJDORF, "color": "black"}
-    assert client.post("/api/repertoire/intro", json={**base, "provider": "gemini"}).status_code == 400
-    assert client.post("/api/repertoire/intro", json={**base, "name": "Nope", "provider": "prompt"}).status_code == 404
+    assert client.post("/api/coach/opening-intro", json={**base, "provider": "gemini"}).status_code == 400
+    assert client.post("/api/coach/opening-intro", json={**base, "name": "Nope", "provider": "prompt"}).status_code == 404
     off_book = {**base, "moves": ["e2e4", "c7c5", "a2a3"], "provider": "prompt"}
-    assert client.post("/api/repertoire/explain-move", json=off_book).status_code == 400
+    assert client.post("/api/coach/theory-move", json=off_book).status_code == 400

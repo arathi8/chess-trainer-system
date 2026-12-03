@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
@@ -110,3 +110,179 @@ class LLMSettingsOut(BaseModel):
     model: str
     base_url: str
     has_api_key: bool
+
+
+# --- Engine (/api/engine): the only endpoints that run Stockfish ---
+
+Color = Literal["white", "black"]
+
+
+class PositionAnalysis(BaseModel):
+    """Stockfish's view of one position. Evaluations are from White's point of view."""
+
+    model_config = ConfigDict(extra="allow")
+
+    fen: str
+    best_move: str
+    evaluation: str
+    depth: int
+    line: str
+
+
+class EnginePositionRequest(BaseModel):
+    fen: str
+
+
+class EngineMoveRequest(EnginePositionRequest):
+    # Training games make the engine lenient towards early mistakes
+    training: bool = False
+
+
+class EngineMoveResponse(BaseModel):
+    engine_move: str
+    grace_applied: bool = False
+
+
+class EngineAnalysisRequest(EnginePositionRequest):
+    # The move to analyse from `fen`, in UCI or SAN
+    move: str
+
+
+class MoveAnalysis(BaseModel):
+    """A move analysed by Stockfish: the position before and after it, and its classification."""
+
+    before_move_analysis: PositionAnalysis
+    after_move_analysis: PositionAnalysis
+    move_classification: str
+    move_delta: float
+
+
+# --- Report (/api/report): deterministic game statistics ---
+
+
+class AnalysedMove(MoveAnalysis):
+    ply: int
+    san: str
+
+
+class GameStatsRequest(BaseModel):
+    user_color: Color
+    pgn: str = ""
+    moves: list[AnalysedMove]
+    total_user_moves: Optional[int] = None
+
+
+class GameStatsResponse(BaseModel):
+    stats: dict[str, Any]
+
+
+# --- Coach (/api/coach): the only endpoints that call the LLM. They take Stockfish's results ready,
+# from the engine endpoints, and answer with the coach's text. ---
+
+
+class LLMRequest(BaseModel):
+    """The BYOK settings every coach request may carry. Omitted, a logged-in user's saved settings apply
+    (see llm_settings_service.resolve_llm_settings); an omitted model or base_url falls back to the
+    provider's default."""
+
+    provider: Optional[str] = None
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+class CoachMoveRequest(LLMRequest):
+    move_analysis: MoveAnalysis
+    # Who played the evaluated move: the user or their opponent
+    mover: Literal["user", "opponent"] = "user"
+
+
+class CoachReportRequest(LLMRequest):
+    # As returned by /api/report/stats
+    stats: dict[str, Any]
+    result: str
+    termination: str
+    pgn: str = ""
+    lenient_plies: list[int] = []
+    # True for games imported from a PGN rather than played against the engine
+    imported: bool = False
+
+
+class CoachOpeningIntroRequest(LLMRequest):
+    # Opening name as listed by /api/repertoire/catalog
+    name: str
+    color: Color
+    # /api/engine/position of the end of the reference line; None when Stockfish failed (the prompt says so)
+    position_analysis: Optional[PositionAnalysis] = None
+
+
+class CoachTheoryMoveRequest(LLMRequest):
+    name: str
+    color: Color
+    # UCI moves from the starting position up to and including the move to explain
+    moves: list[str]
+    # /api/engine/analysis of that move; None when Stockfish failed (the prompt says so)
+    move_analysis: Optional[MoveAnalysis] = None
+
+
+class CoachResponse(BaseModel):
+    text: str
+
+
+class LLMProviderOption(BaseModel):
+    label: str
+    model: str
+    base_url: str
+    requires_api_key: bool
+    uses_llm: bool
+
+
+class LLMProvidersResponse(BaseModel):
+    default_provider: str
+    providers: dict[str, LLMProviderOption]
+
+
+# --- Repertoire (/api/repertoire): the theory of the openings ---
+
+
+class RepertoireOpening(BaseModel):
+    name: str
+    eco: str
+    reference_line: str
+    lines: int
+    # Side that usually studies it: who plays the opening's defining move
+    default_color: Color
+
+
+class RepertoireFamily(RepertoireOpening):
+    variations: list[RepertoireOpening]
+
+
+class RepertoireCatalogResponse(BaseModel):
+    families: list[RepertoireFamily]
+
+
+class RepertoireNodeOpening(BaseModel):
+    eco: str
+    name: str
+
+
+class RepertoireNode(BaseModel):
+    # None only on the root (starting position)
+    san: Optional[str]
+    uci: Optional[str]
+    fen: str
+    ply: int
+    popularity: int
+    # Set when a named line of this opening ends here
+    opening: Optional[RepertoireNodeOpening]
+    # Most mainstream first; empty at the end of a line
+    children: list["RepertoireNode"]
+
+
+class RepertoireTreeResponse(BaseModel):
+    name: str
+    eco: str
+    reference_line: str
+    lines: int
+    tree: RepertoireNode

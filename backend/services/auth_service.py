@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 from datetime import timedelta
-from typing import Optional
+from typing import Annotated, Optional
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -98,3 +98,7 @@ def get_optional_user(
 
 def get_current_user(session: AuthSession = Depends(get_current_session)) -> User:
     return session.user
+
+
+# For endpoints open to everyone that use the logged-in user when there is one.
+OptionalUser = Annotated[Optional[User], Depends(get_optional_user)]

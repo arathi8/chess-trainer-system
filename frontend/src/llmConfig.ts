@@ -14,7 +14,7 @@ export interface LLMProviderCatalog {
   providers: Record<string, LLMProviderOption>
 }
 
-// Field names match the BYOK fields of the /move-evaluation and /game-report requests.
+// Field names match the BYOK fields of the /api/coach requests.
 export interface LLMConfig {
   provider: string
   api_key: string
@@ -23,7 +23,7 @@ export interface LLMConfig {
 }
 
 export async function fetchLLMProviders(): Promise<LLMProviderCatalog> {
-  const response = await fetch(`${API_BASE_URL}/llm-providers`)
+  const response = await fetch(`${API_BASE_URL}/coach/providers`)
   if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
   return response.json()
 }

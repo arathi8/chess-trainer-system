@@ -4,7 +4,7 @@ import { moveNumberLabel, plyFromFen } from './chess/utils'
 // Shared with the repertoire mode; re-exported for the move tree's users.
 export { moveNumberLabel, plyFromFen }
 
-// Engine evaluation of one position, as returned by /api/engine-analysis.
+// Engine evaluation of one position, as returned by /api/engine/position (and within /api/engine/analysis).
 export interface PositionAnalysis {
   fen: string
   best_move: string

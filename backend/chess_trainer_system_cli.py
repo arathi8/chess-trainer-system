@@ -88,7 +88,7 @@ def run_analysis_via_api(fen: str, move: str, output_file: str = None) -> None:
     try:
         print("⏳ Querying the API for evaluation with Stockfish...")
         engine_resp = requests.post(
-            f"{API_BASE_URL}/engine-analysis",
+            f"{API_BASE_URL}/engine/analysis",
             json={"fen": fen, "move": move}
         )
         engine_resp.raise_for_status()
@@ -96,17 +96,17 @@ def run_analysis_via_api(fen: str, move: str, output_file: str = None) -> None:
 
         print("🧠 Generating the trainer prompt...")
         evaluation_resp = requests.post(
-            f"{API_BASE_URL}/move-evaluation",
+            f"{API_BASE_URL}/coach/move",
             json={"move_analysis": engine_data}
         )
         evaluation_resp.raise_for_status()
-        evaluation_data = evaluation_resp.json()
+        evaluation_data = evaluation_resp.json()["text"]
 
         print("\n✅ Completed!\n")
         print(evaluation_data)
 
         if output_file:
-            write_output_file(output_file, str(evaluation_data))
+            write_output_file(output_file, evaluation_data)
             print(f"📁 Saved to: {output_file}\n")
 
     except requests.exceptions.RequestException as e:

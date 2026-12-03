@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Documentação técnica</span>
   <h1>Chess Trainer System — Arquitetura</h1>
-  <p class="lead">Visão visual do estado atual do projeto (branch <code>refactor/coach-settings</code>, sincronizada com o commit <code>201052c</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
+  <p class="lead">Visão visual do estado atual do projeto (branch <code>feat/i18n</code>, sincronizada com o commit <code>f4a4098</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
   <nav>
     <a href="#principio">Princípio</a>
     <a href="#contexto">Contexto</a>
@@ -138,6 +138,7 @@
     <div class="card"><h4>Conta e perfil</h4><p>Banco SQL (SQLAlchemy), login por token, histórico de partidas, amigos e presença, configuração de LLM salva com a chave criptografada.</p></div>
     <div class="card"><h4>GameBoard.tsx</h4><p>Treino e análise de PGN: tabuleiro, navegação e variantes, turnos, fila de análise, relatório e treinador por lance.</p></div>
     <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Modo repertório: apresentação, drill, saída da teoria, partida contra o Stockfish e resumo.</p></div>
+    <div class="card"><h4>Português e inglês</h4><p>Textos da interface em <code>src/i18n/locales/</code> (tipados), prompts em inglês com a instrução do idioma da resposta (<code>services/language.py</code>), erros com código traduzidos no frontend; o idioma vai em cada requisição (<code>Accept-Language</code>) e fica salvo no perfil.</p></div>
     <div class="card"><h4>src/api/</h4><p>Cliente único da API, um módulo por grupo do backend; só <code>client.ts</code> chama <code>fetch</code>.</p></div>
     <div class="card"><h4>App.tsx</h4><p>Máquina de telas e estado global (cor, modo, partida inicial, configuração da LLM, usuário logado); <code>useCoachSettings</code> diz de onde vem a configuração do treinador.</p></div>
   </div>
@@ -160,7 +161,8 @@
       <tr><td><code>POST /api/coach/theory-move</code></td><td>nome, cor, lances (UCI), move_analysis, LLM</td><td>text: por que a teoria joga o lance (pt-BR)</td><td>1 chamada LLM</td></tr>
       <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>famílias → variantes, ECO, linha de referência, cor sugerida</td><td>só CPU</td></tr>
       <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>nome da abertura</td><td>árvore de teoria (nós recursivos); 404 se não existir</td><td>só CPU</td></tr>
-      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil, partidas, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
+      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil (com idioma), partidas, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
+      <tr><td colspan="4">Toda resposta do treinador sai no idioma do <code>Accept-Language</code>; todo erro visível responde <code>{code, params, detail}</code>.</td></tr>
     </tbody>
   </table>
   </div>
@@ -191,6 +193,9 @@
 
   <h3>Qual configuração de LLM o treinador usa</h3>
   <figure><div class="diagram" data-src="d-llm-config"></div></figure>
+
+  <h3>Idioma</h3>
+  <figure><div class="diagram" data-src="d-idioma"></div></figure>
 </section>
 
 <section id="motor">
@@ -243,6 +248,10 @@
       <tr><td>Composição (children)</td><td>Frontend</td><td>Modal</td></tr>
       <tr><td>Atualização imutável / árvore com cursor</td><td>Frontend</td><td>cloneGame, moveTree</td></tr>
       <tr><td>Gateway de API único</td><td>Frontend</td><td>src/api/ (só client.ts chama fetch)</td></tr>
+      <tr><td>Recursos de tradução tipados</td><td>Frontend</td><td>i18n/locales (en tipado pela forma de pt)</td></tr>
+      <tr><td>Estado como código, texto na apresentação</td><td>Frontend</td><td>outcome, playout.result, statsMessage</td></tr>
+      <tr><td>Erros com código</td><td>Backend</td><td>routers/errors.py (ApiError)</td></tr>
+      <tr><td>Prompt único com instrução de idioma</td><td>Backend</td><td>services/language.py (answer_language)</td></tr>
       <tr><td>Custom hooks</td><td>Frontend</td><td>useCoachSettings, useFriends, useFitSquare</td></tr>
       <tr><td>Latest ref + guarda de idempotência</td><td>Frontend</td><td>finishedRef, gameStartedRef</td></tr>
       <tr><td>Fire-and-track</td><td>Frontend</td><td>analyseInBackground + pendingAnalysesRef</td></tr>
@@ -559,6 +568,27 @@ sequenceDiagram
     else nada
         LS-->>API: provedor padrão sem chave → 400
     end
+</script>
+
+<script type="text/plain" id="d-idioma">
+sequenceDiagram
+    autonumber
+    actor U as Jogador
+    participant L as useLanguage / i18n
+    participant C as api/client
+    participant API as FastAPI
+
+    U->>L: PT | EN
+    L->>L: i18n.changeLanguage (interface muda na hora; localStorage)
+    opt logado
+        L->>API: PATCH /users/me {language}
+    end
+    Note over C,API: em toda requisição seguinte
+    C->>API: Accept-Language: en
+    API->>API: request_language → answer_language("en")
+    API-->>C: texto do treinador em inglês
+    API-->>C: erro {code, params, detail}
+    C-->>U: mensagem traduzida pelo código (errors.<code>)
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>

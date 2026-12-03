@@ -44,6 +44,10 @@ mindmap
       Histórico de partidas
       Amigos e presença
       Configuração de LLM salva
+    Idioma
+      Português e inglês
+      Seletor e perfil
+      Treinador no idioma escolhido
     Configuração
       BYOK por provedor
       Catálogo de provedores do backend
@@ -247,3 +251,13 @@ Desde `0c6296a` e `e25f3a3` (modo repertório em `ab665b6`): os prompts pedem qu
 - No treino e na análise de PGN, o clique joga a sequência na árvore da partida (criando uma variante se preciso) e mostra a posição; no painel do treinador, o painel continua no lance explicado.
 - No repertório, o clique mostra a posição no tabuleiro sem mexer no drill, com um aviso e o botão para voltar ao treino.
 - Lances que não podem ser jogados a partir das posições conhecidas ficam como texto comum.
+
+## F18. Português e inglês
+
+Desde a fase de i18n (`bbe934a` … `f4a4098`):
+
+- **Toda a interface** existe nos dois idiomas, com o seletor **PT | EN** no canto inferior direito de todas as telas ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). Os textos ficam em [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); o TypeScript recusa chave inexistente e tradução faltando.
+- **Escolha do idioma:** a do navegador (guardada no `localStorage`) ou, sem escolha, o idioma do próprio navegador, com português como reserva. Com login, a escolha fica no perfil (`user_preferences`) e acompanha o usuário em outro dispositivo.
+- **Treinador:** os prompts são escritos uma vez, em inglês, e terminam com a instrução do idioma da resposta ([language.py](../backend/services/language.py)); o frontend envia o idioma em cada requisição (`Accept-Language`), e o treinador responde nele. Os dados do prompt (classificações, fases, temas, término da partida) ficam em inglês; a resposta sai no idioma pedido.
+- **Erros:** o backend responde com um código estável (`ApiError`), e o frontend mostra a mensagem no idioma da interface; erros de validação dizem quais campos estão errados.
+- **Troca no meio do uso:** resultado da partida e mensagens que viram texto são guardados como código e traduzidos ao mostrar, então mudam junto com o idioma. Textos já gerados pela LLM continuam no idioma em que foram escritos.

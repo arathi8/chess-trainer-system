@@ -14,6 +14,7 @@ The system goes beyond raw engine evaluation (centipawns). It classifies the pla
 * **Semantic Coach Feedback:** Generates contextual LLM prompts that compare the user's move with the optimal engine line.
 * **Synchronous Play:** Play as White, Black, or Random against the Stockfish engine, with automated engine responses handling turn management.
 * **History & Review Mode:** Navigate through the algebraic move history (PGN format) to review previous board states.
+* **Portuguese and English:** the whole app (interface, coach and error messages) in both languages, switched with the PT | EN control in the bottom-right corner. The choice is kept in the browser and, when logged in, in the profile; the coach answers in the chosen language.
 * **User Profiles & Login:** Sign up and log in with email and password. Each user has a player name, real name, age, email, friends and a history of finished games stored as PGN in a SQL database.
 ---
 

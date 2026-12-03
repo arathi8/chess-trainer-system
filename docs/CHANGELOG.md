@@ -2,6 +2,17 @@
 
 Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
 
+## 2026-12-03 — sincronizado até `f4a4098` (branch `feat/i18n`)
+
+| Commit(s) | Mudança no código | Documentos atualizados |
+|---|---|---|
+| `bbe934a` | Prompts escritos uma vez, em inglês, com a instrução do idioma da resposta (`services/language.py`), que vem do `Accept-Language` | 01 (F18), 02, 04, 05 (D1), 06 (mapa, convenções), `CLAUDE.md` |
+| `ed8d70b` | react-i18next com mensagens tipadas; o cliente envia o idioma | 02, 04, 06 |
+| `5228d6d` | Erros com código (`ApiError`), traduzidos no frontend; `errorText` único | 02 (API), 04, 05 (C8), 06 |
+| `052dda2` | Seletor PT \| EN e idioma salvo no perfil (`user_preferences`) | 01, 02 (banco, API), 03 (3.10) |
+| `f44ec9a` | Classificações, términos e rótulos compartilhados entre as telas | 02, 04 |
+| `5ca2626` … `f4a4098` | Todas as telas traduzidas; espaço para o seletor no painel do treinador | 01 (F18), 06 |
+
 ## 2026-12-03 — sincronizado até `201052c` (branch `refactor/coach-settings`)
 
 Primeira sincronização depois dos merges na `develop`; cobre também o que entrou por outras branches sem passar por esta pasta.

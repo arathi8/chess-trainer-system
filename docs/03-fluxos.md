@@ -336,3 +336,28 @@ sequenceDiagram
         LS-->>API: provedor padrão sem chave → 400
     end
 ```
+
+## 3.10 Idioma
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Jogador
+    participant L as useLanguage / i18n
+    participant C as api/client
+    participant API as FastAPI
+
+    U->>L: PT | EN
+    L->>L: i18n.changeLanguage (interface muda na hora; localStorage)
+    opt logado
+        L->>API: PATCH /users/me {language}
+    end
+    Note over C,API: em toda requisição seguinte
+    C->>API: Accept-Language: en
+    API->>API: request_language → answer_language("en")
+    API-->>C: texto do treinador em inglês
+    API-->>C: erro {code, params, detail}
+    C-->>U: mensagem traduzida pelo código (errors.<code>)
+```
+
+Ao entrar (ou ao restaurar o login), o idioma salvo no perfil, se houver, é aplicado. O backend nunca lê o idioma do banco para responder: ele vem sempre da requisição.

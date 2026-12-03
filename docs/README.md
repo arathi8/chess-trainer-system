@@ -4,13 +4,13 @@ Documentação técnica do estado atual do projeto, extraída diretamente da lei
 
 | Sincronização | |
 |---|---|
-| Branch | `refactor/coach-settings` (a partir da `develop`, que já contém navegação, perfil, repertório e links nos lances) |
-| Último commit coberto | `201052c` — *feat: let the coach use the LLM settings saved in the profile everywhere* |
+| Branch | `feat/i18n` (empilhada sobre a `refactor/coach-settings`, que sai da `develop`) |
+| Último commit coberto | `f4a4098` — *feat: translate the repertoire screens* |
 | Data | 2026-12-03 |
 | Alterações não commitadas consideradas | nenhuma |
-| Situação | Rotas padronizadas (motor × treinador), cliente único da API no frontend e configuração de LLM do perfil em todos os modos. Próximo passo planejado: componentes compartilhados entre `GameBoard` e `RepertoireTrainer` (débito C10) |
+| Situação | Aplicação inteira em português e inglês (interface, treinador e erros). Próximo passo planejado: componentes compartilhados entre `GameBoard` e `RepertoireTrainer` (débito C10) |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline 201052c..HEAD` e `git diff 201052c HEAD --stat`.
+Para saber o que mudou no código desde esta documentação: `git log --oneline f4a4098..HEAD` e `git diff f4a4098 HEAD --stat`.
 
 ## Princípio central
 
@@ -61,5 +61,6 @@ Pontos de entrada:
 - **Novo jogo** → partida de treino contra o Stockfish, todos os lances analisados durante o jogo mas com feedback oculto até o fim → estatísticas imediatas + narrativa do treinador.
 - **Carregar PGN** → importação de partida → análise automática de todos os lances → relatório.
 - **Aprender repertório** → escolher abertura/defesa do catálogo Lichess → apresentação pelo treinador (LLM) → drill das linhas teóricas (com confirmação ao sair da teoria e "por que esse lance?") → partida contra o Stockfish a partir da posição → resumo da sessão.
+- **Idioma** → seletor PT | EN em todas as telas; o treinador responde no idioma escolhido, que fica salvo no perfil.
 - **Conta (opcional)** → cadastro e login → perfil com histórico de partidas (abre no modo análise), amigos com status online e configuração de LLM salva.
 - **CLI** (`backend/chess_trainer_system_cli.py`) → avaliação de um lance (FEN + UCI) via API, interativa ou por arquivos.

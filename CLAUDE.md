@@ -20,7 +20,7 @@ Treinador de xadrez web (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/
 
 ## Convenções
 
-- Interface em português; código, comentários e commits em inglês. Prompts novos de LLM em português (modelo: `REPERTOIRE_COACH` em `llm_service.py`); os antigos ainda estão em inglês (débito D1).
+- **Português e inglês**: nenhum texto de interface direto no componente; tudo em `frontend/src/i18n/locales/` (`pt.ts` define as chaves, `en.ts` é tipado com a mesma forma). Prompts de LLM escritos uma vez, em inglês, em `backend/services/` (`llm_service.py`, `report_service.py`), e cada um diz em que idioma responder (`services/language.py`: o idioma da requisição). Erros do backend são `ApiError` com código, traduzido no frontend. Código, comentários e commits em inglês.
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `chore:`), imperativo, corpo explicando o porquê.
 - Testes: `cd backend && python -m pytest tests -q` (precisa de `pytest` e `httpx`; testes com motor são pulados sem Stockfish; o `conftest.py` usa um banco temporário).
 - Frontend: `cd frontend && yarn dev` (Yarn, não npm).

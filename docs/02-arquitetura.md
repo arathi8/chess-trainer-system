@@ -95,13 +95,16 @@ flowchart LR
 | [AuthModal.tsx](../frontend/src/components/AuthModal.tsx) | Cadastro e login |
 | [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | Perfil: dados e foto, amigos e pedidos, histórico de partidas (abre no modo análise) e configuração de LLM salva ([LLMProfileSettings.tsx](../frontend/src/components/LLMProfileSettings.tsx)) |
 | [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx), [Avatar.tsx](../frontend/src/components/Avatar.tsx) | Barra de amigos no canto inferior esquerdo de todas as telas (logado), com quem está online e pedidos pendentes |
-| [api/](../frontend/src/api) | **Cliente único da API**, um módulo por grupo do backend: `client.ts` (`apiFetch`/`apiRequest`, token, `ApiError` com a mensagem do backend — é o único lugar que chama `fetch`), `engine.ts`, `coach.ts` (pede ao motor antes do treinador quando preciso), `report.ts`, `repertoire.ts`, `account.ts` (conta, perfil, amigos, foto, partidas, LLM salva) e `types.ts` (`Color`, `PositionAnalysis`, `MoveAnalysis`, `AnalysedMove`) |
+| [api/](../frontend/src/api) | **Cliente único da API**, um módulo por grupo do backend: `client.ts` (`apiFetch`/`apiRequest`, token, `Accept-Language`, `ApiError` com a mensagem traduzida a partir do código do backend, `errorText` — é o único lugar que chama `fetch`), `engine.ts`, `coach.ts` (pede ao motor antes do treinador quando preciso), `report.ts`, `repertoire.ts`, `account.ts` (conta, perfil, amigos, foto, partidas, LLM salva) e `types.ts` (`Color`, `PositionAnalysis`, `MoveAnalysis`, `AnalysedMove`) |
 | [useCoachSettings.ts](../frontend/src/useCoachSettings.ts) | Carrega a configuração de LLM salva no perfil (só se há chave, nunca a chave) e diz de onde vem a do treinador: `session` (da aba, tem prioridade), `profile` ou nenhuma |
 | [useFriends.ts](../frontend/src/useFriends.ts) | Amigos, pedidos e presença (heartbeat a cada 30 s; atualização a cada 20 s) |
 | [useFitSquare.ts](../frontend/src/useFitSquare.ts), [useExitTransition.ts](../frontend/src/useExitTransition.ts), [useSlideOnShift.ts](../frontend/src/useSlideOnShift.ts) | Tabuleiro do maior tamanho que cabe sem rolar; animações dos painéis do treinador |
 | [moveTree.ts](../frontend/src/moveTree.ts) | A partida como árvore imutável de lances com cursor: `addMove`, `navigate`, `mainline`, `variationsAt`, `setAnalysis` (a análise fica no formato da API) |
 | [pgnLinks.ts](../frontend/src/pgnLinks.ts) | Encontra sequências em PGN no texto do treinador (`splitPgn`) e as resolve na árvore da partida (`resolvePgnLine`, `playableMoves`) ou em linhas da teoria (`resolvePgnOnLines`, modo repertório) |
 | [llmConfig.ts](../frontend/src/llmConfig.ts) | Configuração de LLM da aba e sua persistência em `sessionStorage` |
+| [i18n/](../frontend/src/i18n) | `index.ts` (react-i18next: idioma do `localStorage` ou do navegador, `<html lang>`, `currentLanguage`), `locales/pt.ts` e `locales/en.ts` (todos os textos; `en` tipado pela forma de `pt`), `labels.ts` (nomes de classificações, fases, temas, avaliações e provedores), `useLanguage.ts` (aplica o idioma do perfil ao entrar e salva a troca) |
+| [LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx) | Seletor PT \| EN fixo no canto inferior direito |
+| [chess/classifications.ts](../frontend/src/chess/classifications.ts), [chess/outcome.ts](../frontend/src/chess/outcome.ts) | Lista única das classificações (cor, glifo, classe do contador) e o término da partida como código (`detectTermination`, `pgnResult`, `outcomeOf`, `importedOutcome`) |
 | [repertoire/drill.ts](../frontend/src/repertoire/drill.ts) | Lógica pura do drill sobre a árvore de teoria: classificar lance, resposta do oponente com cobertura, dica, linhas e grupos |
 | [chess/utils.ts](../frontend/src/chess/utils.ts) | Utilitários compartilhados: `cloneGame`, `plyFromFen`, `moveToUci`, `moveNumberLabel`, `formatMoves` |
 
@@ -111,14 +114,16 @@ flowchart LR
 |---|---|---|
 | [chess_trainer_system_server.py](../backend/chess_trainer_system_server.py) | Só monta o app: `lifespan` (cria tabelas e dispara a pré-carga das aberturas em *thread*), CORS e registro dos routers | `routers/` |
 | [routers/engine.py](../backend/routers/engine.py) | `/api/engine/*`: **os únicos endpoints que rodam o Stockfish** | `engine_service` |
-| [routers/coach.py](../backend/routers/coach.py) | `/api/coach/*`: **os únicos que chamam a LLM**. Recebem os resultados do motor prontos; `answer()` resolve a configuração de LLM (da requisição ou do perfil) e traduz os erros da LLM em HTTP para todos | `llm_service`, `llm_settings_service`, `repertoire_service` |
+| [routers/coach.py](../backend/routers/coach.py) | `/api/coach/*`: **os únicos que chamam a LLM**. Recebem os resultados do motor prontos; `answer()` resolve a configuração de LLM (da requisição ou do perfil) e traduz os erros da LLM em `ApiError` para todos; `request_language` lê o idioma do `Accept-Language` |
+| [routers/errors.py](../backend/routers/errors.py) | `ApiError(status, code, detail, **params)` e os handlers que respondem `{code, params, detail}`, inclusive para erros de validação (`validation_error` com os campos) | `llm_service`, `llm_settings_service`, `repertoire_service` |
 | [routers/report.py](../backend/routers/report.py) | `/api/report/stats`: estatísticas determinísticas | `report_service`, `openings_service` |
 | [routers/repertoire.py](../backend/routers/repertoire.py) | `/api/repertoire/*`: catálogo e árvore de teoria | `repertoire_service` |
 | [routers/auth.py](../backend/routers/auth.py), [routers/users.py](../backend/routers/users.py) | Conta, login, perfil, partidas, amigos, presença, foto e configuração de LLM salva | serviços de conta, `database` |
 | [schemas.py](../backend/schemas.py) | Contratos Pydantic de todos os routers (conta e perfil; motor; relatório; treinador, com a base `LLMRequest` e a resposta única `CoachResponse {text}`; repertório) | — |
 | [database.py](../backend/database.py), [models.py](../backend/models.py) | SQLAlchemy: banco escolhido por `DATABASE_URL` (SQLite em `backend/data/` por padrão), tabelas criadas na subida (sem migrações) | `sqlalchemy` |
 | [engine_service.py](../backend/services/engine_service.py) | Localizar o Stockfish, validar FEN/UCI, escolher lance do motor (normal, leniente, variado), analisar antes/depois (`get_move_analysis`) ou uma posição isolada (`get_position_analysis`), converter cp → Win%, classificar | `python-chess`, Stockfish |
-| [llm_service.py](../backend/services/llm_service.py) | Catálogo de provedores, cliente OpenAI-compatível, modo somente prompt, prompts de lance e do repertório (em português), fachadas `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation` | `openai`, `report_service` |
+| [language.py](../backend/services/language.py) | Os idiomas em que o treinador responde (`LANGUAGES`, `DEFAULT_LANGUAGE`) e a instrução de idioma que fecha cada prompt (`answer_language`); os prompts são escritos uma vez, em inglês | — |
+| [llm_service.py](../backend/services/llm_service.py) | Catálogo de provedores, cliente OpenAI-compatível, modo somente prompt, os prompts de lance e do repertório (em inglês, com a instrução de idioma), fachadas `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation` | `openai`, `report_service` |
 | [report_service.py](../backend/services/report_service.py) | Funções puras: precisão, fase, temas táticos, estatísticas da partida, momentos-chave, prompt do relatório, regra de notação PGN | `python-chess` |
 | [openings_service.py](../backend/services/openings_service.py) | Indexar `openings.tsv` uma única vez (`load_openings`: cache global + `threading.Lock`) num `OpeningsIndex(named, book, lines)`; identificar abertura, ponto de desvio e lances teóricos | `python-chess`, TSV |
 | [repertoire_service.py](../backend/services/repertoire_service.py) | Catálogo família → variante com cor sugerida, árvore de teoria, dados da apresentação (`opening_overview`) e contexto de um lance teórico (`theory_move_context`) | `openings_service`, `python-chess` |
@@ -164,14 +169,16 @@ Desde `4694e18`, as rotas seguem uma regra: **só `/engine` roda o Stockfish e s
 | `GET /repertoire/catalog` | — | `families[]` (`name`, `eco`, `reference_line`, `lines`, `default_color`, `variations[]`) | — | CPU local; ~220 KB |
 | `GET /repertoire/tree?name=` | nome de família ou variante, como no catálogo | `name`, `eco`, `reference_line`, `lines`, `tree` (nó recursivo) | 404 nome desconhecido | CPU local; 6–70 ms |
 
-LLM = `provider`, `api_key`, `model`, `base_url` (opcionais). Se a requisição não trouxer nenhum e o usuário estiver logado com configuração salva, vale a salva; modelo e URL vazios usam o padrão do provedor. Sem `position_analysis`/`move_analysis` (o Stockfish falhou), o prompt avisa a LLM para não citar avaliações.
+LLM = `provider`, `api_key`, `model`, `base_url` (opcionais). O idioma da resposta vem do header `Accept-Language` de cada requisição (`pt` ou `en`; outro ou nenhum → `pt`).
+
+Erros: todo erro que o usuário pode ver responde `{"code", "params", "detail"}`, com um código estável (ex.: `llm_not_configured`, `unknown_opening` com `params.name`, `username_taken`), os parâmetros e um `detail` em inglês. O frontend traduz o código; o backend nunca escolhe o idioma de uma mensagem. Se a requisição não trouxer nenhum e o usuário estiver logado com configuração salva, vale a salva; modelo e URL vazios usam o padrão do provedor. Sem `position_analysis`/`move_analysis` (o Stockfish falhou), o prompt avisa a LLM para não citar avaliações.
 
 Conta e perfil (todas as rotas de `/users/me` exigem `Authorization: Bearer <token>`):
 
 | Rotas | Uso |
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Conta e login (token de 30 dias) |
-| `GET`, `PATCH /users/me` | Perfil (nome de jogador, nome real, idade) |
+| `GET`, `PATCH /users/me` | Perfil (nome de jogador, nome real, idade, idioma da interface) |
 | `GET`, `POST /users/me/games`; `GET`, `DELETE /users/me/games/{id}` | Histórico de partidas em PGN |
 | `GET`, `PUT`, `DELETE /users/me/photo` | Foto (JPEG, PNG ou WebP, até 1 MB) |
 | `GET`, `PUT`, `DELETE /users/me/llm-settings` | Configuração de LLM salva; a chave nunca é devolvida (só `has_api_key`) |
@@ -263,6 +270,7 @@ erDiagram
     users ||--o| user_photos : "foto"
     users ||--o| user_llm_settings : "LLM salva"
     users ||--o| user_presence : "visto por último"
+    users ||--o| user_preferences : "idioma"
     users ||--o{ friend_requests : "envia / recebe"
     users ||--o{ friendships : "amizade (uma linha por direção)"
     users {

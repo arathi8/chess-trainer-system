@@ -10,7 +10,7 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 - Três pontos de entrada: **Novo jogo** (partida de treino contra o Stockfish), **Carregar PGN** (análise de partida importada) e **Aprender repertório** (drill de linhas teóricas do catálogo Lichess + partida a partir da posição + explicações da LLM; detalhes em [07-modo-repertorio.md](07-modo-repertorio.md)).
 - Ao fim, o jogador recebe estatísticas determinísticas (precisão, classificação dos lances, fases, temas táticos, abertura, momentos-chave) e um relatório escrito pela LLM; pode também pedir a explicação de qualquer lance, seu ou do oponente.
 - Conta opcional (perfil, histórico de partidas, amigos, configuração de LLM salva), guardada num banco SQL via SQLAlchemy (SQLite por padrão).
-- Interface em português; código, comentários e mensagens de commit em inglês; prompts antigos em inglês, os do repertório em português.
+- Aplicação em português e inglês (seletor PT | EN; o idioma vai em cada requisição como `Accept-Language` e fica salvo no perfil); código, comentários e mensagens de commit em inglês.
 
 ## 6.2 Invariantes — não quebrar
 
@@ -30,14 +30,16 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 | Mudar faixas de classificação (Blunder, Mistake…) | [engine_service.py](../backend/services/engine_service.py) | `get_move_classification`; cores e glifos em `CLASSIFICATIONS` ([MoveList.tsx](../frontend/src/components/MoveList.tsx)) |
 | Mudar força/comportamento do motor no treino | [engine_service.py](../backend/services/engine_service.py) | constantes `GRACE_*`, `VARIETY_*`, `TRAINING_MULTIPV`; `choose_lenient_move`, `choose_varied_move`, `get_engine_move` |
 | Mudar fórmula de precisão, fases, temas táticos, momentos-chave | [report_service.py](../backend/services/report_service.py) | `move_accuracy`, `game_phase`, `error_tags`, `compute_game_stats`, `KEY_MOMENTS` |
-| Mudar o texto/estrutura do relatório do treinador | [report_service.py](../backend/services/report_service.py) | `generate_report_prompt` (e `SYSTEM_PROMPT` em `llm_service.py`) |
-| Mudar a explicação de um lance | [llm_service.py](../backend/services/llm_service.py) | `generate_prompt`, `format_analysis_block` |
+| Mudar o texto de qualquer prompt (relatório, lance, repertório) | [llm_service.py](../backend/services/llm_service.py), [report_service.py](../backend/services/report_service.py) | texto em inglês, só aqui; a instrução de idioma em [language.py](../backend/services/language.py) (`answer_language`); `generate_report_prompt` ([report_service.py](../backend/services/report_service.py)), `generate_prompt`, `format_analysis_block` e os do repertório ([llm_service.py](../backend/services/llm_service.py)) |
+| Mudar um texto da interface | [i18n/locales/](../frontend/src/i18n/locales) | `pt.ts` **e** `en.ts`; rótulos de códigos do backend em [i18n/labels.ts](../frontend/src/i18n/labels.ts) |
+| Novo erro mostrado ao usuário | [routers/errors.py](../backend/routers/errors.py) | `ApiError(status, code, detail, **params)` + chave `errors.<code>` nos dois idiomas |
+| Idioma: escolha, perfil, requisição | [i18n/index.ts](../frontend/src/i18n/index.ts), [useLanguage.ts](../frontend/src/i18n/useLanguage.ts), [routers/coach.py](../backend/routers/coach.py) | `currentLanguage`, `useLanguage`; `request_language` (Accept-Language) |
 | Adicionar provedor LLM | [llm_service.py](../backend/services/llm_service.py) | entrada em `PROVIDER_DEFAULTS` (o frontend lê o catálogo de `/api/coach/providers` automaticamente) |
 | Mudar identificação de abertura | [openings_service.py](../backend/services/openings_service.py) | `identify_opening`, `book_moves_from`; dados em `backend/data/openings.tsv` |
 | Regras do drill de repertório (resposta do oponente, cobertura, dica) | [drill.ts](../frontend/src/repertoire/drill.ts) | `pickOpponentMove`, `hintMove`, `classifyUserMove` |
 | Progresso por variante (agrupamento, rótulo das linhas) | [drill.ts](../frontend/src/repertoire/drill.ts), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) | `listLines`, `groupLines`, `subOpeningName`; `progressPanel`, `lineLabel`, `MAX_OPEN_GROUPS` |
 | Tela de treino de repertório (fases, modal fora da teoria, resumo) | [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) | `onDrop`, `advance`, `stayInTheory`, `leaveTheory`, `startLine` |
-| Textos da apresentação da abertura e do "por que esse lance?" | [llm_service.py](../backend/services/llm_service.py) | `REPERTOIRE_COACH`, `generate_opening_intro_prompt`, `generate_theory_move_prompt` (dados vêm de `opening_overview` / `theory_move_context`) |
+| Apresentação da abertura e "por que esse lance?" | [llm_service.py](../backend/services/llm_service.py) | `generate_opening_intro_prompt`, `generate_theory_move_prompt` (dados vêm de `opening_overview` / `theory_move_context`) |
 | Catálogo e árvore do modo repertório | [repertoire_service.py](../backend/services/repertoire_service.py) | `list_repertoire_catalog`, `build_repertoire_tree`, `belongs_to`, `side_of_last_move` |
 | Novo endpoint | `backend/routers/<grupo>.py` + [schemas.py](../backend/schemas.py) + `frontend/src/api/<grupo>.ts` | contrato Pydantic + rota no router do grupo certo (motor em `engine`, LLM em `coach`); lógica num serviço, não na rota; uma função tipada no módulo `api/` correspondente |
 | Chamadas HTTP do frontend | [api/client.ts](../frontend/src/api/client.ts) | `apiFetch`, `apiRequest`, `apiGet`, `apiPost`, `ApiError`; nunca chame `fetch` fora daqui |
@@ -56,7 +58,9 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 - Formato do nó da árvore de repertório (`repertoire_service.build_repertoire_tree` ↔ `RepertoireNode` em `schemas.py` ↔ `api/repertoire.ts`).
 - Formato de `stats` (`report_service.compute_game_stats` + `opening` ↔ `GameStats` em `api/report.ts` ↔ `generate_report_prompt`, que lê as chaves de volta).
 - Respostas do treinador: sempre `{text}` (`CoachResponse`).
-- Códigos de classificação (`"Best Move"`, …) e de temas (`"hung_piece"`, …) ↔ tabelas de rótulos no frontend.
+- Códigos de classificação (`"Best Move"`, …) ↔ [chess/classifications.ts](../frontend/src/chess/classifications.ts); temas (`"hung_piece"`, …), fases e términos ↔ chaves de tradução (`tag`, `phase`, `outcome`) e `TAG_DESCRIPTIONS`.
+- Códigos de erro (`ApiError`) ↔ chaves `errors.<code>` nos dois arquivos de idioma.
+- Idiomas oferecidos: `Language` em `schemas.py` = `LANGUAGES` em `services/language.py` (há teste) = `LANGUAGES` em `frontend/src/i18n`.
 
 ## 6.4 Como rodar e testar
 
@@ -82,9 +86,10 @@ Stockfish: `STOCKFISH_PATH`, ou binário em `backend/stockfish/`, ou no `PATH`. 
 
 - Commits no padrão *Conventional Commits*, em inglês e no imperativo: `feat:`, `fix:`, `perf:`, `refactor:`, `chore:`. Corpo explica o *porquê*. Commits feitos com ajuda do Claude terminam com `Co-Authored-By: Claude ...`.
 - Branches: `feat/<nome>`; integração em `develop`; principal `main`.
-- Textos de UI em português; identificadores, comentários, prompts e mensagens de log em inglês (exceção: algumas mensagens de erro de API ao usuário em português).
+- Textos de UI só em `frontend/src/i18n/locales/` (`t('chave')`; o TypeScript recusa chave inexistente e tradução faltando). Frases com trecho em destaque usam `<Trans>`; contagens usam plural (`_one`/`_other`). Estado que vira texto (resultado da partida, mensagens do play-out) é guardado como código e traduzido ao mostrar. Identificadores, comentários e logs em inglês.
 - Backend: funções puras sempre que possível, constantes de ajuste em MAIÚSCULAS no topo do módulo, testes em `backend/tests/` com análises sintéticas (sem motor) e `@needs_stockfish` para os que precisam do motor. Endpoints do treinador recebem a análise na requisição, então seus testes não precisam do motor. Testes que usam o banco pegam a fixture `api` (banco vazio) e `register` do [conftest.py](../backend/tests/conftest.py), que aponta o banco para um arquivo temporário.
-- Prompts novos em português, seguindo o modelo de `REPERTOIRE_COACH` (persona, idioma, "não invente lances fora dos dados", limite de tamanho).
+- Prompts: escritos uma vez, em inglês, em `llm_service`/`report_service` (`backend/services/`), terminando com `answer_language(language)`; o treinador responde no idioma da requisição. Um prompt novo mantém persona, "não invente lances fora dos dados", limite de tamanho e a instrução de idioma.
+- Erros que o usuário vê: `raise ApiError(status, "codigo", "English detail", **params)` ([routers/errors.py](../backend/routers/errors.py)) e a tradução do código em `errors` nos dois arquivos de idioma.
 - Frontend: componentes funcionais com hooks; sem biblioteca de estado nem roteador; estado usado em código assíncrono fica em `useRef`; chamadas ao backend só pelo pacote `api/`.
 
 ## 6.6 Armadilhas conhecidas
@@ -97,7 +102,7 @@ Stockfish: `STOCKFISH_PATH`, ou binário em `backend/stockfish/`, ou no `PATH`. 
 - Avaliações em `PositionAnalysis.evaluation` são sempre do ponto de vista das brancas; `move_delta` é do ponto de vista de quem jogou.
 - O relatório exige pelo menos 3 lances do usuário analisados (`MIN_MOVES_FOR_REPORT`).
 - Cada chamada ao motor abre um processo do Stockfish (profundidade 20, ~1–2 s). Evite multiplicar chamadas.
-- Relatório pede saída em inglês (débito conhecido, ver [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md) D1).
+- Os dados do motor dentro dos prompts (`+0.30 pawns`, `Mate in 1 moves`, `e2e4 (e4)`) ficam em formato fixo (o prompt é em inglês); a interface os formata com `evaluationLabel` ([i18n/labels.ts](../frontend/src/i18n/labels.ts)).
 - Lista completa de débitos: [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md).
 
 ## 6.7 Como manter esta documentação atualizada

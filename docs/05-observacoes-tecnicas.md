@@ -1,6 +1,6 @@
 # 05 — Observações técnicas
 
-Pontos encontrados durante a análise que valem considerar antes das próximas alterações. Nada aqui foi modificado; é um levantamento.
+Pontos encontrados durante a análise que valem considerar antes das próximas alterações. Os itens resolvidos ficam marcados com o commit que os resolveu.
 
 ## 5.1 Alinhamento com o objetivo didático
 
@@ -9,22 +9,24 @@ Pontos encontrados durante a análise que valem considerar antes das próximas a
 | D1 | O prompt do relatório pede explicitamente **"Write a post-game report in English"**, mas toda a interface está em português. O prompt de lance não define idioma (a resposta tende a seguir o inglês do prompt). Os prompts do modo repertório já são em português (`REPERTOIRE_COACH`) e podem servir de modelo para corrigir os outros | `generate_report_prompt`, `generate_prompt` | Alto para o público-alvo |
 | D2 | O `SYSTEM_PROMPT` é genérico ("chess expert assistant"). Não define persona de professor, nível do aluno, tom, tamanho ou formato | [llm_service.py:7](../backend/services/llm_service.py#L7) | Médio — é a principal alavanca de didática |
 | D3 | A explicação de lance recebe avaliação e linhas, mas **não** recebe os temas táticos (`error_tags`), a fase do jogo nem a abertura, que já são calculados para o relatório | `generate_prompt` vs. `report_service.error_tags` | Médio — a LLM tem menos fatos concretos para ancorar a explicação |
-| D4 | Durante a partida de treino não há nenhum feedback; o aprendizado acontece só no fim. É uma decisão de produto consciente (avaliar o nível), mas o README ainda descreve "Avaliar lance" durante o jogo | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [README.md](../README.md) | Documentação desatualizada |
+| D4 | Durante a partida de treino não há nenhum feedback; o aprendizado acontece só no fim. É uma decisão de produto consciente (avaliar o nível). ~~O README descrevia "Avaliar lance" durante o jogo.~~ **README corrigido** na sincronização de 2026-12-03 | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [README.md](../README.md) | Resolvido na documentação |
 | D5 | Lances de livro (teoria) que não coincidem com o 1º lance do Stockfish podem ser classificados como Good Move ou até Inaccuracy, sem marcação de "lance teórico" | `get_move_classification` | Baixo/médio |
 
 ## 5.2 Qualidade de código e manutenção
 
 | # | Observação | Onde |
 |---|---|---|
-| C1 | `GameBoard.tsx` tem ~960 linhas e concentra tabuleiro, turnos, 5 tipos de chamada HTTP, fila de análise, montagem do relatório, modo revisão e UI do treinador. É o principal ponto de atrito para novas features | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) |
-| C2 | Não há camada de API no frontend: `fetch` aparece espalhado, payloads montados à mão e `directPayload?: any` em `requestMoveEvaluation` | `api.ts` contém só a URL |
-| C3 | Tipos duplicados entre arquivos (`MoveDetail`, `MoveRow`, `PlayerColor` em `App.tsx` e `GameBoard.tsx`, com campos diferentes: `winPercentLoss` vs. `delta`) | [App.tsx](../frontend/src/App.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) |
-| C4 | `HomePage.tsx` não é usado em lugar nenhum | [HomePage.tsx](../frontend/src/components/HomePage.tsx) |
+| C1 | `GameBoard.tsx` (~870 linhas) concentra tabuleiro, turnos, fila de análise, montagem do relatório, modo revisão e UI do treinador. A navegação (`moveTree`, `MoveList`, `BoardControls`) e as chamadas HTTP (`api/`) já saíram dele; o que resta duplicado com o `RepertoireTrainer` está em C10 | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) |
+| C2 | ~~Não há camada de API no frontend: `fetch` espalhado e payloads montados à mão.~~ **Resolvido em `b60ea63`**: cliente único em `frontend/src/api/`, uma função tipada por endpoint | [api/](../frontend/src/api) |
+| C3 | ~~Tipos duplicados entre arquivos (`MoveDetail`, `MoveRow`, `PlayerColor`…).~~ **Resolvido**: a árvore de lances substituiu `MoveDetail`/`MoveRow` (`39afe66`), e `Color`, `PositionAnalysis` e `MoveAnalysis` ficam só em `api/types.ts` (`b60ea63`) | [api/types.ts](../frontend/src/api/types.ts) |
+| C4 | ~~`HomePage.tsx` não é usado em lugar nenhum.~~ **Resolvido**: removido em `7532b78` | — |
 | C5 | Acoplamento por strings formatadas: o motor gera `"e2e4 (e4)"` e `"Mate in -3 moves"`, e o `report_service` desfaz isso com regex (`parse_uci_prefix`, `is_mate_for`). Campos estruturados (`best_move_uci`, `score_cp`, `mate_in`) eliminariam esse parsing | `stringfy_engine_analysis` ↔ `report_service` |
-| C6 | `before_move_analysis`/`after_move_analysis` e agora `stats` (em `GameStatsResponse` e `GameReportRequest`) são `dict` sem esquema nos DTOs Pydantic. No frontend, `GameStats` é tipado em `GameReport.tsx` — o contrato existe só de um lado | [chess_trainer_system_server.py](../backend/chess_trainer_system_server.py) |
-| C9 | `/game-report` confia nas estatísticas reenviadas pelo cliente; só detecta chaves ausentes (`KeyError` → 400). Valores incoerentes chegariam ao prompt sem validação | `game_report` |
+| C6 | `stats` (em `GameStatsResponse` e `CoachReportRequest`) ainda é `dict` sem esquema no backend; no frontend, `GameStats` é tipado em `api/report.ts`. As análises de posição já são tipadas dos dois lados (`PositionAnalysis`, desde `4694e18`) | [schemas.py](../backend/schemas.py) |
+| C9 | `/coach/report` confia nas estatísticas reenviadas pelo cliente; só detecta chaves ausentes (`KeyError` → 400). Valores incoerentes chegariam ao prompt sem validação | `routers/coach.py` |
 | C7 | Logs via `print(..., file=sys.stderr)` em vez de `logging`; `get_move_analysis` engole exceções e retorna `None`, e a rota responde 400 genérico mesmo quando o problema é o binário do Stockfish | [engine_service.py](../backend/services/engine_service.py) |
 | C8 | Mistura de idiomas: mensagens de erro do backend em PT e EN; código e comentários em EN | vários |
+| C10 | `GameBoard` e `RepertoireTrainer` duplicam o tabuleiro (o repertório não tem a navegação, o destaque do último lance, mover clicando nem o tabuleiro que cabe na tela), o painel do treinador por lance e a partida contra o Stockfish (o play-out pede `training: true` mas ignora `grace_applied`). Planejado: componentes e hooks compartilhados | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) |
+| C11 | Não há migrações: o banco é criado com `create_all`, que não altera tabelas existentes. Mudar um modelo exige recriar o banco local ou alterar a tabela à mão | [database.py](../backend/database.py) |
 
 ## 5.3 Dependências e ambiente
 
@@ -42,13 +44,14 @@ Pontos encontrados durante a análise que valem considerar antes das próximas a
 
 | # | Observação |
 |---|---|
-| P1 | Um processo do Stockfish é aberto e fechado a cada requisição. Em uma partida de 40 lances (treino ou PGN) são ~80 processos de análise e ~160 buscas de profundidade 20; no treino somam-se ~40 processos de `/engine-move`, com até 3 processos simultâneos |
-| P2 | Cada `/engine-analysis` faz duas buscas (antes e depois). Como agora os lances dos dois lados são analisados (desde `2247f0c`, também durante o treino), a posição "depois" do meio-lance N é sempre a mesma "antes" do meio-lance N+1, e a busca "antes" da análise do lance do motor repete a que o `/engine-move` acabou de fazer na mesma posição. Um cache por FEN no backend reduziria quase pela metade o custo |
+| P1 | Um processo do Stockfish é aberto e fechado a cada requisição. Em uma partida de 40 lances (treino ou PGN) são ~80 processos de análise e ~160 buscas de profundidade 20; no treino somam-se ~40 processos de `/engine/move`, com até 3 processos simultâneos |
+| P2 | Cada `/engine/analysis` faz duas buscas (antes e depois). Como agora os lances dos dois lados são analisados (desde `2247f0c`, também durante o treino), a posição "depois" do meio-lance N é sempre a mesma "antes" do meio-lance N+1, e a busca "antes" da análise do lance do motor repete a que o `/engine/move` acabou de fazer na mesma posição. Um cache por FEN no backend reduziria quase pela metade o custo |
 | P3 | Promoção sempre vira dama (`promotion: 'q'`), sem opção de subpromoção |
 | P4 | Se uma análise falhar durante a partida, ela é logada no console e reprocessada uma vez no fim (`analyseMoves` só enfileira lances sem análise). Se falhar de novo, o relatório considera só os lances analisados (mostra "X de Y lances analisados") |
 | P5 | Não há timeout explícito na busca do motor além da profundidade; o timeout da LLM é 60 s |
 
 ## 5.5 Segurança (contexto local)
 
-- A chave de API passa pelo backend em cada requisição e não é persistida nem logada no servidor; no navegador fica em `sessionStorage`. Adequado para uso local; em deploy público exigiria HTTPS e cuidado com logs de requisição.
+- A chave de API da aba passa pelo backend em cada requisição e não é persistida nem logada; no navegador fica em `sessionStorage`. A chave salva no perfil fica no banco criptografada (Fernet) e nunca volta ao navegador; quem tiver o banco **e** a `ENCRYPTION_KEY` (ou `backend/data/encryption.key`) consegue lê-la. Adequado para uso local; em deploy público exigiria HTTPS, cuidado com logs e a chave de criptografia separada do banco.
+- Senhas com Argon2; tokens de login guardados só como hash SHA-256; o login no navegador fica em `localStorage`.
 - `base_url` é livre: o backend fará requisições para qualquer URL informada pelo usuário (SSRF), irrelevante em uso local, relevante se o backend for exposto.

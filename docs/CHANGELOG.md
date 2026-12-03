@@ -2,6 +2,20 @@
 
 Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
 
+## 2026-12-03 — sincronizado até `201052c` (branch `refactor/coach-settings`)
+
+Primeira sincronização depois dos merges na `develop`; cobre também o que entrou por outras branches sem passar por esta pasta.
+
+| Commit(s) | Mudança no código | Documentos atualizados |
+|---|---|---|
+| PR #5 (`39afe66` … `9395507`) | Navegação: árvore de lances com cursor, botões e teclado, variantes na análise, destaque do lance, mover clicando, tabuleiro que cabe na tela, painel do treinador acima do relatório | 01 (F3, F7, F8), 02, 03, 04, 06 |
+| PR #7 (`7532b78`, `83861b9`) | Conta e perfil: banco SQL, login por token, perfil e foto, histórico de partidas, amigos e presença, configuração de LLM salva com a chave criptografada; `HomePage.tsx` removido | 01 (F9, F16), 02 (contexto, módulos, API, banco), 03 (3.1), 04, 05 (C4, C11, segurança), 06 |
+| PR #9 (`0c6296a`, `e25f3a3`, `ab665b6`) | Treinador cita lances em PGN numerado, e eles viram links (treino, análise e repertório) | 01 (F17), 02, 06, 07 |
+| `7ac7236` | Banco dos testes isolado num `conftest.py` | 01 (F14), 06 (convenções) |
+| `4694e18` | Rotas agrupadas: `/engine` (só ele roda o Stockfish), `/coach` (só ele chama a LLM, recebe a análise pronta, responde `{text}`), `/report`, `/repertoire`; um router por grupo e contratos em `schemas.py` | todos; HTML; `CLAUDE.md`; README da raiz |
+| `b60ea63` | Cliente único da API no frontend (`src/api/`), tipos compartilhados, árvore guarda a análise no formato da API | 02, 04, 05 (C2, C3), 06 |
+| `201052c` | `useCoachSettings`: configuração de LLM do perfil reconhecida em todos os modos | 01 (F9), 02, 03 (3.9), 06 |
+
 ## 2026-11-12 — sincronizado até `3d79911` (branch `feat/learn-repertoire`)
 
 | Commit | Mudança no código | Documentos atualizados |

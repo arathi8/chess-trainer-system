@@ -1,6 +1,8 @@
 # 07 — Modo "Aprender repertório"
 
-Plano aprovado, status e decisões de implementação da feature na branch `feat/learn-repertoire`. Todas as fases estão implementadas; falta o **teste manual completo no navegador** (roteiro em "Verificação ao final").
+Plano aprovado, status e decisões de implementação da feature, desenvolvida na branch `feat/learn-repertoire` e integrada à `develop` no PR #6 (`e2eb309`). As mudanças posteriores estão em "Depois do merge". Falta o **teste manual completo no navegador** (roteiro em "Verificação ao final").
+
+> Os hashes de commit das fases abaixo são os da branch original, antes do rebase sobre a `develop`; na `develop`, os mesmos commits têm outros hashes (ex.: o `3d79911` virou `372a97c`).
 
 ## Status
 
@@ -20,7 +22,7 @@ Plano aprovado, status e decisões de implementação da feature na branch `feat
 - **Saída da teoria:** quando o jogador faz um lance fora da teoria, o sistema **pergunta primeiro** se o jogador quer sair da teoria. Sim → o lance é mantido e começa a partida contra o Stockfish dali. Não → o lance é desfeito e o sistema orienta como se manter na teoria (dica com destaque da peça; depois, seta com o lance principal).
 - **Progresso:** sem persistência no MVP; o estado vale só para a sessão.
 - **LLM:** apresenta a abertura antes do treino e explica qualquer lance da linha ("por que esse lance?"). Prompts novos em **português**.
-- **Invariantes mantidas:** a teoria define o lance certo, o Stockfish dá os números, a LLM só explica; backend sem estado.
+- **Invariantes mantidas:** a teoria define o lance certo, o Stockfish dá os números, a LLM só explica; requisições autossuficientes.
 
 ## Arquitetura
 
@@ -163,6 +165,17 @@ Também foi descartada uma causa técnica: o `chess.js` 1.4.0 aplica normalmente
 
 Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento" e o `CLAUDE.md` passou a citar os três modos.
 
+## Depois do merge
+
+| Commit | Mudança |
+|---|---|
+| `ab665b6` | Os lances que o treinador cita em PGN viram links: o clique mostra a posição no tabuleiro sem mexer no drill (aviso abaixo do tabuleiro com "Voltar ao treino"). Os prompts do repertório passaram a pedir notação PGN numerada, e as alternativas e respostas teóricas vão numeradas no prompt |
+| `4694e18` | Rotas padronizadas: `/api/repertoire/intro` e `/explain-move` viraram `/api/coach/opening-intro` e `/api/coach/theory-move`, que **não chamam mais o Stockfish**: o frontend pede antes `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e manda o resultado. Todas as respostas do treinador são `{text}`. O resto do modo usa `/api/engine/move`, `/api/engine/analysis` e `/api/report/stats` |
+| `b60ea63` | `repertoire/api.ts` foi dividido no cliente único `frontend/src/api/` (`repertoire.ts`, `engine.ts`, `coach.ts`, `report.ts`) |
+| `201052c` | A apresentação da abertura também é pedida automaticamente para quem só tem a configuração de LLM salva no perfil (`useCoachSettings`) |
+
+Ainda diferente dos outros modos (débito C10): o repertório não tem a navegação pelos lances, o destaque do último lance, mover clicando nem o tabuleiro que cabe na tela, e o play-out ignora `grace_applied`. O plano é passar a usar componentes e hooks compartilhados com o `GameBoard`.
+
 ## Fora do MVP
 
 - Persistência e repetição espaçada (localStorage, depois backend).
@@ -173,6 +186,6 @@ Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento"
 ## Verificação ao final
 
 1. `cd backend && python -m pytest tests -q`.
-2. Swagger: `catalog`, `tree` (Najdorf), `intro` e `explain-move` com `provider=prompt`.
+2. Swagger: `repertoire/catalog`, `repertoire/tree` (Najdorf), `coach/opening-intro` e `coach/theory-move` com `provider=prompt`.
 3. `cd frontend && yarn lint && yarn build`.
 4. Manual: Najdorf de pretas (drill, variedade do oponente, "por que esse lance?", saída da teoria com Não e com Sim), Ruy Lopez de brancas (orientação, quem joga primeiro) e regressão de Novo jogo e Carregar PGN.

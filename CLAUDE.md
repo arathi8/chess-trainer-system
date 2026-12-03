@@ -11,16 +11,16 @@ Treinador de xadrez web (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/
 
 ## Regras essenciais
 
-- **Stockfish decide, LLM explica.** Avaliações, classificações e estatísticas são determinísticas e vão prontas no prompt; a LLM só traduz em linguagem didática e não pode inventar lances fora dos dados.
-- **Backend sem estado** e **BYOK**: tudo vem na requisição; a chave da LLM nunca é lida do ambiente nem persistida.
-- **Feedback oculto durante a partida de treino**; tudo aparece no fim. Estatísticas (`/api/game-stats`) aparecem antes da narrativa (`/api/game-report`).
-- Mudanças em formatos de dados que cruzam frontend ↔ backend (`PositionAnalysis`, `stats`, códigos de classificação e de temas) precisam ser feitas dos dois lados.
-- `frontend/src/components/GameBoard.tsx` serve aos modos `training` e `review` (PGN importado): teste os dois fluxos. O modo repertório tem tela própria (`RepertoireTrainer.tsx`); não o misture no `GameBoard`.
+- **Stockfish decide, LLM explica.** Avaliações, classificações e estatísticas são determinísticas e vão prontas no prompt; a LLM só traduz em linguagem didática e não pode inventar lances fora dos dados. Nas rotas: só `/api/engine/*` roda o Stockfish e só `/api/coach/*` chama a LLM, recebendo a análise do motor na requisição e respondendo `{text}`.
+- **Requisições autossuficientes**: o servidor não guarda nada em memória entre requisições; tudo vem na requisição, e o que persiste (conta, histórico, amigos, LLM salva) fica no banco, encontrado pelo token. **BYOK**: a chave da LLM vem da requisição ou, sem ela, da configuração salva no perfil (criptografada, nunca devolvida ao cliente); nunca é lida do ambiente.
+- **Feedback oculto durante a partida de treino**; tudo aparece no fim. Estatísticas (`/api/report/stats`) aparecem antes da narrativa (`/api/coach/report`).
+- Mudanças em formatos de dados que cruzam frontend ↔ backend (`PositionAnalysis`, `stats`, códigos de classificação e de temas) precisam ser feitas dos dois lados: contratos em `backend/schemas.py`, cliente em `frontend/src/api/` (o único lugar que chama `fetch`).
+- `frontend/src/components/GameBoard.tsx` serve aos modos `training` e `review` (PGN importado): teste os dois fluxos. O modo repertório tem tela própria (`RepertoireTrainer.tsx`); não o misture no `GameBoard`. O que os dois têm em comum deve virar componente ou hook compartilhado (débito C10), não código copiado.
 - No modo repertório, **a teoria define o lance certo** (árvore do `repertoire_service`); um lance fora dela sempre pede confirmação antes de sair da teoria.
 
 ## Convenções
 
 - Interface em português; código, comentários e commits em inglês. Prompts novos de LLM em português (modelo: `REPERTOIRE_COACH` em `llm_service.py`); os antigos ainda estão em inglês (débito D1).
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `chore:`), imperativo, corpo explicando o porquê.
-- Testes: `cd backend && python -m pytest tests -q` (precisa de `pytest` e `httpx`; testes com motor são pulados sem Stockfish).
+- Testes: `cd backend && python -m pytest tests -q` (precisa de `pytest` e `httpx`; testes com motor são pulados sem Stockfish; o `conftest.py` usa um banco temporário).
 - Frontend: `cd frontend && yarn dev` (Yarn, não npm).

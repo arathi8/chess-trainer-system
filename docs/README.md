@@ -4,13 +4,13 @@ Documentação técnica do estado atual do projeto, extraída diretamente da lei
 
 | Sincronização | |
 |---|---|
-| Branch | `feat/learn-repertoire` (criada a partir da `develop`, que já contém a `feat/training-game`) |
-| Último commit coberto | `3d79911` — *fix: let the repertoire drill hand over to Stockfish at any point* |
-| Data | 2026-11-12 |
+| Branch | `refactor/coach-settings` (a partir da `develop`, que já contém navegação, perfil, repertório e links nos lances) |
+| Último commit coberto | `201052c` — *feat: let the coach use the LLM settings saved in the profile everywhere* |
+| Data | 2026-12-03 |
 | Alterações não commitadas consideradas | nenhuma |
-| Situação | Modo **Aprender repertório** implementado; primeiro teste manual feito e corrigido (`3d79911`); falta repetir o roteiro completo antes do PR — ver [07-modo-repertorio.md](07-modo-repertorio.md) |
+| Situação | Rotas padronizadas (motor × treinador), cliente único da API no frontend e configuração de LLM do perfil em todos os modos. Próximo passo planejado: componentes compartilhados entre `GameBoard` e `RepertoireTrainer` (débito C10) |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline 3d79911..HEAD` e `git diff 3d79911 HEAD --stat`.
+Para saber o que mudou no código desde esta documentação: `git log --oneline 201052c..HEAD` e `git diff 201052c HEAD --stat`.
 
 ## Princípio central
 
@@ -48,11 +48,12 @@ Os diagramas estão em [Mermaid](https://mermaid.js.org/): renderizam no GitHub,
 
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
-| Frontend (SPA) | React 19 + TypeScript + Vite, `chess.js`, `react-chessboard`, `react-markdown` | Tabuleiro interativo, validação local de lances, orquestração das chamadas, exibição do relatório |
-| API | FastAPI + Pydantic (`backend/chess_trainer_system_server.py`) | 10 endpoints REST, contratos de entrada/saída, tradução de erros em HTTP, pré-carga das aberturas na inicialização |
-| Serviços | Python (`backend/services/`) | `engine_service` (Stockfish), `report_service` (estatísticas + prompt do relatório), `openings_service` (teoria), `repertoire_service` (catálogo e árvore de repertório), `llm_service` (provedores LLM) |
+| Frontend (SPA) | React 19 + TypeScript + Vite, `chess.js`, `react-chessboard`, `react-markdown` | Tabuleiro interativo com navegação e variantes, validação local de lances, orquestração das chamadas (cliente único em `src/api/`), relatório, perfil e amigos |
+| API | FastAPI + Pydantic (`backend/routers/`, contratos em `backend/schemas.py`) | Grupos `/engine` (só ele roda o Stockfish), `/coach` (só ele chama a LLM), `/report`, `/repertoire`, `/auth` e `/users/me`; tradução de erros em HTTP; pré-carga das aberturas na inicialização |
+| Serviços | Python (`backend/services/`) | `engine_service` (Stockfish), `report_service` (estatísticas + prompt do relatório), `openings_service` (teoria), `repertoire_service` (catálogo e árvore), `llm_service` (provedores LLM e prompts), `llm_settings_service` (configuração da requisição ou do perfil), serviços de conta (`auth`, `crypto`, `presence`, `photo`, `game`) |
+| Banco | SQLAlchemy; SQLite em `backend/data/` por padrão (`DATABASE_URL` para outro) | Contas, logins, histórico de partidas, amigos, presença, foto e configuração de LLM salva (chave criptografada) |
 | Motor | Stockfish via protocolo UCI (`python-chess`) | Jogar e avaliar posições (profundidade 20) |
-| LLM | Qualquer API compatível com OpenAI (Gemini configurado por padrão) — chave do próprio usuário (BYOK) | Explicação de lance e relatório pós-partida |
+| LLM | Qualquer API compatível com OpenAI (Gemini configurado por padrão) — chave do próprio usuário (BYOK), da aba ou salva no perfil | Explicação de lance, relatório pós-partida, apresentação da abertura e "por que esse lance?" |
 | Dados | `backend/data/openings.tsv` (Lichess chess-openings, CC0) | Identificação de abertura e desvio da teoria |
 
 Pontos de entrada:
@@ -60,4 +61,5 @@ Pontos de entrada:
 - **Novo jogo** → partida de treino contra o Stockfish, todos os lances analisados durante o jogo mas com feedback oculto até o fim → estatísticas imediatas + narrativa do treinador.
 - **Carregar PGN** → importação de partida → análise automática de todos os lances → relatório.
 - **Aprender repertório** → escolher abertura/defesa do catálogo Lichess → apresentação pelo treinador (LLM) → drill das linhas teóricas (com confirmação ao sair da teoria e "por que esse lance?") → partida contra o Stockfish a partir da posição → resumo da sessão.
+- **Conta (opcional)** → cadastro e login → perfil com histórico de partidas (abre no modo análise), amigos com status online e configuração de LLM salva.
 - **CLI** (`backend/chess_trainer_system_cli.py`) → avaliação de um lance (FEN + UCI) via API, interativa ou por arquivos.

@@ -91,11 +91,12 @@ yarn dev
 
 1. Open the application in your browser (`http://localhost:5173`).
 2. Click the **Novo jogo** button to start a new game. Then click **Configurar LLM** in the top bar and enter your provider and API key, which the coach feedback requires. A blank model or base URL uses the provider's default, and the settings last until the browser tab is closed.
-3. Drag and drop pieces on the central board. 
-4. Each move you make is immediately validated and recorded in the left-hand navigation panel.
-5. The system automatically classifies your move in the background and applies a badge (e.g., `??` for Blunder).
-6. Click the **"Avaliar lance"** button in the right-hand panel. This gathers the calculated data from your last move and hits the `/move-evaluation` endpoint, displaying the detailed coach feedback explaining your position.
-7. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, and review or delete saved games.
+3. Drag pieces, or click a piece and then a square, on the central board.
+4. Each move is validated at once and recorded in the move list on the left. Use the buttons under the board or the arrow keys (← →, ↑/Home, ↓/End) to look at earlier positions.
+5. Every move, yours and the engine's, is classified in the background, but the feedback stays hidden until the game ends: then the moves take the colour of their classification (e.g. `??` for Blunder), the statistics appear, and the coach writes the report.
+6. After the game, pick any classified move and click **"Avaliar lance selecionado"** for the coach's explanation. Moves the coach cites (e.g. `14. Nxe5`) are links that show their position; playing a different move on an earlier position creates a variation.
+7. **Carregar PGN** analyses an imported game the same way, and **Aprender repertório** drills the lines of an opening from the Lichess catalogue, with the coach presenting the opening and explaining why theory plays each move.
+8. Click **Entrar** on the home page to create an account or log in. While logged in, every game you finish against the engine is saved to your history. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, and review or delete saved games.
 
 ### Account API
 
@@ -116,4 +117,18 @@ Authentication uses a random bearer token returned by `POST /api/auth/register` 
 
 A friend shows as online when their app reported in within the last 90 seconds, and logging out makes the user offline at once. Only friends see this status. The web app shows friends, their status and pending requests in a bar at the bottom-left corner of every screen.
 
-When a logged-in user sends `/api/move-evaluation` or `/api/game-report` without LLM settings in the request, the backend uses the settings saved in the profile. Settings sent in the request (the "Configurar LLM" dialog) take priority.
+When a logged-in user calls a `/api/coach` endpoint without LLM settings in the request, the backend uses the settings saved in the profile. Settings sent in the request (the "Configurar LLM" dialog) take priority.
+
+### Chess API
+
+The rule "Stockfish decides, the LLM explains" is built into the routes: only `/api/engine` runs Stockfish, and only `/api/coach` calls the LLM, with the engine's results passed in the request.
+
+| Route | Purpose |
+|---|---|
+| `POST /api/engine/move`, `/api/engine/analysis`, `/api/engine/position` | Stockfish's reply, a move analysed (before/after and classification), a position evaluated |
+| `POST /api/report/stats` | Deterministic game statistics (accuracy, phases, key moments, opening) |
+| `GET /api/coach/providers` | LLM providers and their defaults |
+| `POST /api/coach/move`, `/api/coach/report`, `/api/coach/opening-intro`, `/api/coach/theory-move` | The coach's text (`{text}`): a move explained, the post-game report, an opening presented, why theory plays a move |
+| `GET /api/repertoire/catalog`, `/api/repertoire/tree?name=` | Openings to study and their theory tree |
+
+Full contracts in [docs/02-arquitetura.md](docs/02-arquitetura.md) and in the Swagger UI at `/docs`.

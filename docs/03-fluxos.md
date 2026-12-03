@@ -21,10 +21,15 @@ stateDiagram-v2
     repertoire_picker --> repertoire: Começar treino (abertura + cor)
     repertoire --> repertoire_picker: Trocar abertura
     repertoire --> home: logo
+    home --> profile: nome do usuário (logado)
+    profile --> home: Voltar / Sair
+    profile --> color_selection: abrir partida do histórico
 
     state "game (mode=training)" as game_training
     state "game (mode=review)" as game_review
 ```
+
+"Entrar" abre o `AuthModal` por cima da tela inicial; com login, a barra de amigos fica visível em todas as telas.
 
 ## 3.2 Ciclo de vida da partida de treino
 
@@ -34,23 +39,23 @@ stateDiagram-v2
     state EmAndamento {
         [*] --> VezDoUsuario
         VezDoUsuario --> MotorPensando: onDrop válido<br/>(+ análise do lance em 2º plano)
-        MotorPensando --> VezDoUsuario: /engine-move<br/>(+ análise do lance do motor em 2º plano)
+        MotorPensando --> VezDoUsuario: /engine/move<br/>(+ análise do lance do motor em 2º plano)
     }
     EmAndamento --> Encerrada: isGameOver() ou Encerrar partida
     state Encerrada {
         [*] --> AguardandoAnalises: Promise.allSettled(pendentes)
         AguardandoAnalises --> ReanalisandoFalhas: lances do usuário sem análise
-        ReanalisandoFalhas --> CalculandoEstatisticas: /game-stats
+        ReanalisandoFalhas --> CalculandoEstatisticas: /report/stats
         ReanalisandoFalhas --> ReanalisandoOponente: em paralelo, só falhas
         CalculandoEstatisticas --> EstatisticasNaTela
-        EstatisticasNaTela --> GerandoNarrativa: /game-report
+        EstatisticasNaTela --> GerandoNarrativa: /coach/report
         GerandoNarrativa --> RelatorioCompleto
         GerandoNarrativa --> ErroNarrativa: LLM falhou / sem chave
         ErroNarrativa --> GerandoNarrativa: Gerar novamente
     }
 ```
 
-Depois de encerrada, a partida aceita navegação no histórico e pedidos de explicação de lance (seção 3.6) a qualquer momento.
+Ao encerrar, com login, a partida é salva no histórico do perfil (`saveGame`). Depois de encerrada, ela aceita navegação, variantes e pedidos de explicação de lance (seção 3.6) a qualquer momento.
 
 ## 3.3 Novo jogo: um lance do usuário
 
@@ -65,12 +70,12 @@ sequenceDiagram
     participant ES as engine_service
     participant SF as Stockfish
 
-    U->>GB: arrasta peça (onDrop)
+    U->>GB: arrasta ou clica (onDrop)
     GB->>GB: chess.js valida e aplica lance
-    GB->>GB: recordMove (histórico)
+    GB->>GB: playMainlineMove (árvore de lances)
 
     par Resposta do motor
-        GB->>API: POST /engine-move {fen depois, training:true}
+        GB->>API: POST /engine/move {fen depois, training:true}
         API->>ES: get_engine_move
         ES->>SF: analyse(MultiPV=3, depth=20)
         SF-->>ES: 3 candidatos
@@ -83,15 +88,15 @@ sequenceDiagram
         API-->>GB: {engine_move, grace_applied}
         GB->>GB: aplica lance; se grace, guarda ply em lenient_plies
         GB-->>U: tabuleiro atualizado
-        GB-)API: POST /engine-analysis (lance do motor, 2º plano)
+        GB-)API: POST /engine/analysis (lance do motor, 2º plano)
     and Classificação em segundo plano
-        GB->>API: POST /engine-analysis {fen antes, move}
+        GB->>API: POST /engine/analysis {fen antes, move}
         API->>ES: get_move_analysis
         ES->>SF: analyse(posição antes)
         ES->>SF: analyse(posição depois)
         ES->>ES: cp → Win% → delta → classificação
         API-->>GB: MoveAnalysis
-        GB->>GB: guarda em analysisByPly e no histórico (badge oculto)
+        GB->>GB: setAnalysis no nó da árvore (classificação oculta)
     end
 ```
 
@@ -113,7 +118,7 @@ sequenceDiagram
     GB-)API: analyseMoves(oponente) — idem, em segundo plano (2 workers)
 
     Note over GB,OS: Etapa 1 — estatísticas (rápida, sem LLM)
-    GB->>API: POST /game-stats {moves do usuário, pgn, total_user_moves}
+    GB->>API: POST /report/stats {moves do usuário, pgn, total_user_moves}
     API->>RS: compute_game_stats(moves)
     RS->>RS: precisão, fases, error_tags, momentos-chave
     API->>OS: identify_opening(pgn, cor)
@@ -123,7 +128,7 @@ sequenceDiagram
     GB->>GB: guarda ReportContext (stats, result, pgn, lenient_plies...)
 
     Note over GB,LLM: Etapa 2 — narrativa do treinador
-    GB->>API: POST /game-report {stats, result, termination, pgn, lenient_plies, imported, BYOK}
+    GB->>API: POST /coach/report {stats, result, termination, pgn, lenient_plies, imported, LLM}
     API->>LS: generate_game_report(stats, ...)
     LS->>RS: generate_report_prompt(stats)
     alt provider = "prompt"
@@ -133,7 +138,7 @@ sequenceDiagram
         LLM-->>LS: Markdown
     end
     alt sucesso
-        API-->>GB: {report}
+        API-->>GB: {text}
     else sem chave / stats incompleto
         API-->>GB: HTTP 400 {detail}
     else erro do provedor
@@ -162,18 +167,18 @@ sequenceDiagram
     App->>CS: "Com quais peças você jogou?"
     U->>CS: escolhe lado
     CS->>App: onSelectColor
-    App->>App: reconstrói MoveRow[] e cria Chess
-    App->>GB: mode=review, gameFinished=true
+    App->>App: carrega o PGN num Chess
+    App->>GB: mode=review (GameBoard monta a árvore com treeFromGame)
     loop lances do usuário (fila, 2 workers)
-        GB->>API: POST /engine-analysis
+        GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
         GB-->>U: "Analisando seus lances: X de Y"
     end
     GB-)API: lances do oponente em segundo plano
-    GB->>API: POST /game-stats {moves do usuário, pgn}
+    GB->>API: POST /report/stats {moves do usuário, pgn}
     API-->>GB: {stats}
-    GB->>API: POST /game-report {stats, imported:true, result do cabeçalho}
-    API-->>GB: {report}
+    GB->>API: POST /coach/report {stats, imported:true, result do cabeçalho}
+    API-->>GB: {text}
 ```
 
 ## 3.6 Explicação de um lance
@@ -187,17 +192,17 @@ sequenceDiagram
     participant LS as llm_service
     participant LLM as Provedor LLM
 
-    U->>GB: clica num lance do histórico
-    GB->>GB: modo revisão, destaca lance
+    U->>GB: clica num lance ou navega até ele
+    GB->>GB: destaca as casas; painel do treinador acima do relatório
     U->>GB: "Avaliar lance selecionado"
-    GB->>GB: monta move_analysis a partir do MoveDetail<br/>mover = user | opponent
-    GB->>API: POST /move-evaluation {move_analysis, mover, BYOK}
+    GB->>GB: move_analysis = análise guardada no nó<br/>mover = user | opponent
+    GB->>API: POST /coach/move {move_analysis, mover, LLM}
     API->>LS: generate_move_evaluation
     LS->>LS: generate_prompt (instrução varia por mover)
     LS->>LLM: chat.completions
     LLM-->>LS: explicação
-    API-->>GB: {evaluation}
-    GB-->>U: Markdown no painel "Análise por lance"
+    API-->>GB: {text}
+    GB-->>U: Markdown no painel, com os lances citados como links
 ```
 
 ## 3.7 Drill de repertório: lance do usuário
@@ -222,7 +227,7 @@ sequenceDiagram
     else fora da teoria
         D-->>RT: off-book
         RT-->>U: modal "Sair da teoria?" + lances teóricos
-        RT-)API: POST /engine-analysis (avaliação do lance)
+        RT-)API: POST /engine/analysis (avaliação do lance)
         API-->>RT: classificação e avaliações
         alt Não
             U->>RT: seguir a teoria
@@ -244,17 +249,17 @@ sequenceDiagram
     participant API as FastAPI
 
     opt vez do motor
-        RT->>API: POST /engine-move {fen, training:true}
+        RT->>API: POST /engine/move {fen, training:true}
         API-->>RT: lance do Stockfish
     end
     loop até fim de jogo ou "Encerrar partida"
         U->>RT: lance
-        RT-)API: POST /engine-analysis (2º plano)
-        RT->>API: POST /engine-move
+        RT-)API: POST /engine/analysis (2º plano)
+        RT->>API: POST /engine/move
         API-->>RT: resposta
     end
     RT->>RT: aguarda análises pendentes
-    RT->>API: POST /game-stats {lances do usuário fora da teoria, pgn}
+    RT->>API: POST /report/stats {lances do usuário fora da teoria, pgn}
     API-->>RT: precisão + contagens
 ```
 
@@ -267,25 +272,29 @@ sequenceDiagram
     participant RT as RepertoireTrainer
     participant API as FastAPI
     participant RS as repertoire_service
-    participant ES as engine_service
     participant LS as llm_service
 
     U->>RT: seleciona um lance da teoria → "Por que esse lance?"
-    RT->>API: POST /repertoire/explain-move {name, color, moves (UCIs), BYOK}
+    Note over RT,API: Stockfish decide: o motor primeiro
+    RT->>API: POST /engine/analysis {fen antes, lance}
+    API-->>RT: MoveAnalysis (ou erro → segue sem ela)
+    Note over RT,LS: LLM explica: o treinador com a análise pronta
+    RT->>API: POST /coach/theory-move {name, color, moves (UCIs), move_analysis, LLM}
     API->>RS: theory_move_context(name, moves)
-    RS-->>API: posição antes, alternativas, respostas teóricas, variante
-    API->>ES: get_move_analysis(fen antes, lance)
+    RS-->>API: alternativas, respostas teóricas, variante
     API->>LS: generate_theory_move_explanation (prompt em português)
     LS-->>API: explicação (ou prompt, no modo somente prompt)
-    API-->>RT: {explanation}
-    RT-->>U: Markdown no painel (guardado em cache na sessão)
+    API-->>RT: {text}
+    RT-->>U: Markdown no painel (guardado em cache na sessão), lances citados como links
 ```
+
+A apresentação da abertura segue o mesmo caminho: `POST /engine/position` na posição final da linha de referência e depois `POST /coach/opening-intro`.
 
 ## 3.8 Decisão do lance do motor
 
 ```mermaid
 flowchart TD
-    A["POST /engine-move"] --> B{"training?"}
+    A["POST /engine/move"] --> B{"training?"}
     B -- não --> P["engine.play depth 20<br/>(lance mais forte)"]
     B -- sim --> C["analyse MultiPV=3, depth 20"]
     C --> D{"lance ≤ 12?"}
@@ -301,3 +310,29 @@ flowchart TD
 ```
 
 > Detalhe: se o lance leniente escolhido coincidir com o melhor, `grace_applied` fica `false` e o fluxo segue para a variedade.
+
+## 3.9 Qual configuração de LLM o treinador usa
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App
+    participant H as useCoachSettings
+    participant Tela as GameBoard / RepertoireTrainer
+    participant API as FastAPI
+    participant LS as llm_settings_service
+
+    App->>API: login (token no localStorage)
+    H->>API: GET /users/me/llm-settings
+    API-->>H: {provider, model, base_url, has_api_key} (nunca a chave)
+    H-->>Tela: coach.source = session (aba) | profile | null
+    Tela->>API: POST /coach/... {dados, + LLM da aba se houver} + Bearer
+    API->>LS: resolve_llm_settings(requisição, usuário)
+    alt a requisição traz LLM
+        LS-->>API: a da requisição (a aba tem prioridade)
+    else nada na requisição e usuário logado com LLM salva
+        LS-->>API: a salva (chave descriptografada só no servidor)
+    else nada
+        LS-->>API: provedor padrão sem chave → 400
+    end
+```

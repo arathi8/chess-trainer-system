@@ -4,7 +4,9 @@ import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Arrow } from 'react-chessboard'
-import CoachMarkdown from './CoachMarkdown'
+import CoachTextView from './CoachTextView'
+import MoveCoachPanel from './MoveCoachPanel'
+import { useCoachTexts } from '../useCoachTexts'
 import Modal from './Modal'
 import LLMSettings from './LLMSettings'
 import type { LLMConfig } from '../llmConfig'
@@ -40,13 +42,6 @@ import { resolvePgnOnLines } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 
 type Phase = 'intro' | 'drill' | 'line-complete' | 'playout' | 'summary'
-
-// A coach (LLM) answer: the opening presentation or a "why this move?" explanation.
-type CoachText =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'done'; text: string }
-  | { status: 'error'; message: string }
 
 // Delay before the opponent's theoretical reply, so the user sees their own move land first.
 const OPPONENT_DELAY_MS = 450
@@ -153,11 +148,12 @@ export default function RepertoireTrainer({
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [phase, setPhase] = useState<Phase>('intro')
-  const [intro, setIntro] = useState<CoachText>({ status: 'idle' })
+  // The coach's texts: the opening's presentation (intro) and each "why this move?" (theory:<moves>), per language.
+  const coachTexts = useCoachTexts(llmConfig)
+  const intro = coachTexts.view('intro')
+  const introIdle = !intro.text && !intro.loading && !intro.error
   // Index (0-based ply) of the theory move selected in the move list, for "why this move?".
   const [selectedPly, setSelectedPly] = useState<number | null>(null)
-  // Explanations already asked in this session, keyed by the UCI path of the move.
-  const [explanations, setExplanations] = useState<Record<string, CoachText>>({})
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
   const [game, setGame] = useState(() => new Chess())
   const [path, setPath] = useState<RepertoireNode[]>([])
@@ -191,10 +187,7 @@ export default function RepertoireTrainer({
   // Coach (LLM) presentation of the opening. Asked automatically when the screen opens with a LLM
   // configured, or right after one is configured in the settings dialog.
   const requestIntro = (config: LLMConfig | null = llmConfig) => {
-    setIntro({ status: 'loading' })
-    fetchCoachOpeningIntro(opening.name, color, referenceFen, config)
-      .then(text => setIntro({ status: 'done', text }))
-      .catch(err => setIntro({ status: 'error', message: err instanceof Error ? err.message : String(err) }))
+    coachTexts.request('intro', () => fetchCoachOpeningIntro(opening.name, color, referenceFen, config))
   }
 
   // Runs once per screen (App remounts it for another opening or colour). The `active` flag drops the
@@ -225,18 +218,12 @@ export default function RepertoireTrainer({
   const theoryUcis = ucisOf(path)
   const selectedUcis = selectedPly !== null && selectedPly < theoryUcis.length ? theoryUcis.slice(0, selectedPly + 1) : null
   const selectedKey = selectedUcis ? pathKey(selectedUcis) : null
-  const explanation: CoachText = (selectedKey && explanations[selectedKey]) || { status: 'idle' }
+  // Explanations are kept per move, by the UCI path of the move.
+  const explanationKey = selectedKey ? `theory:${selectedKey}` : null
 
   const requestExplanation = () => {
-    if (!selectedUcis || !selectedKey) return
-    const keyAsked = selectedKey
-    setExplanations(prev => ({ ...prev, [keyAsked]: { status: 'loading' } }))
-    fetchCoachTheoryMove(opening.name, color, selectedUcis, llmConfig)
-      .then(text => setExplanations(prev => ({ ...prev, [keyAsked]: { status: 'done', text } })))
-      .catch(err => setExplanations(prev => ({
-        ...prev,
-        [keyAsked]: { status: 'error', message: err instanceof Error ? err.message : String(err) }
-      })))
+    if (!selectedUcis || !explanationKey) return
+    coachTexts.request(explanationKey, () => fetchCoachTheoryMove(opening.name, color, selectedUcis, llmConfig))
   }
 
   const node = path[path.length - 1] as RepertoireNode | undefined
@@ -672,46 +659,32 @@ export default function RepertoireTrainer({
   const selectedSan = selectedPly !== null && selectedPly < shownHistory.length ? shownHistory[selectedPly] : null
   const selectedIsUsers = selectedPly !== null && (selectedPly % 2 === 0) === (color === 'white')
 
-  const coachError = (message: string, onRetry: () => void) => (
-    <div className="report-error">
-      <p>⚠️ {message}</p>
-      <div>
-        <button className="outline-btn" onClick={() => setLlmSettingsOpen(true)}>{t('llm.title')}</button>
-        <button className="outline-btn" onClick={onRetry}>{t('repertoire.tryAgain')}</button>
-      </div>
-    </div>
-  )
-
   const whyPanel = tree && phase !== 'intro' && (
-    <div className="move-coach">
-      <span className="eyebrow small">{t('repertoire.why.eyebrow')}</span>
-      {selectedSan === null ? (
+    selectedSan === null || !explanationKey ? (
+      <div className="move-coach">
+        <span className="eyebrow small">{t('repertoire.why.eyebrow')}</span>
         <p className="move-coach-target">{t('repertoire.why.pick')}</p>
-      ) : (
-        <>
-          <p className="move-coach-target">
-            <Trans
-              i18nKey="repertoire.why.selected"
-              values={{ move: `${moveNumberLabel(selectedPly as number)} ${selectedSan}`, who: t(selectedIsUsers ? 'game.byUser' : 'game.byOpponent') }}
-              components={{ b: <b /> }}
-            />
-          </p>
-          {explanation.status !== 'done' && (
-            <button
-              className="outline-btn move-coach-btn"
-              onClick={requestExplanation}
-              disabled={explanation.status === 'loading'}
-            >
-              {t(explanation.status === 'loading' ? 'repertoire.why.thinking' : 'repertoire.why.ask')}
-            </button>
-          )}
-          {explanation.status === 'error' && coachError(explanation.message, requestExplanation)}
-          {explanation.status === 'done' && (
-            <div className="message markdown-body"><CoachMarkdown text={explanation.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
-          )}
-        </>
-      )}
-    </div>
+      </div>
+    ) : (
+      <MoveCoachPanel
+        eyebrow={t('repertoire.why.eyebrow')}
+        target={
+          <Trans
+            i18nKey="repertoire.why.selected"
+            values={{ move: `${moveNumberLabel(selectedPly as number)} ${selectedSan}`, who: t(selectedIsUsers ? 'game.byUser' : 'game.byOpponent') }}
+            components={{ b: <b /> }}
+          />
+        }
+        askLabel={t('repertoire.why.ask')}
+        thinkingLabel={t('repertoire.why.thinking')}
+        texts={coachTexts}
+        textKey={explanationKey}
+        onAsk={requestExplanation}
+        onConfigureLLM={() => setLlmSettingsOpen(true)}
+        playable={pgnPlayable}
+        onPlayMove={showPgnMove}
+      />
+    )
   )
 
   const errorsList = Object.values(stats.errors).sort((a, b) => b.count - a.count).slice(0, MAX_LISTED_ERRORS)
@@ -882,34 +855,43 @@ export default function RepertoireTrainer({
             {phase === 'intro' && (
               <div className="repertoire-coach">
                 <span className="eyebrow small">{t('repertoire.intro.eyebrow', { eco: opening.eco })}</span>
-                {!coach.source && intro.status === 'idle' && (
+                {!coach.source && introIdle && (
                   <>
                     <p className="message">{t('repertoire.intro.setUpLLM')}</p>
                     <button className="outline-btn full" onClick={() => setLlmSettingsOpen(true)}>{t('llm.title')}</button>
                   </>
                 )}
-                {coach.source && intro.status === 'idle' && (
+                {coach.source && introIdle && (
                   <button className="outline-btn full" onClick={() => requestIntro()}>{t('repertoire.intro.present')}</button>
                 )}
-                {intro.status === 'loading' && (
-                  <p className="message system">{t('repertoire.intro.preparing')}</p>
-                )}
-                {intro.status === 'error' && coachError(intro.message, () => requestIntro())}
-                {intro.status === 'done' && (
-                  <div className="message markdown-body"><CoachMarkdown text={intro.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
-                )}
+                <CoachTextView
+                  texts={coachTexts}
+                  textKey="intro"
+                  loadingLabel={t('repertoire.intro.preparing')}
+                  onRetry={() => requestIntro()}
+                  onConfigureLLM={() => setLlmSettingsOpen(true)}
+                  playable={pgnPlayable}
+                  onPlayMove={showPgnMove}
+                />
                 <div className="repertoire-actions">
                   <button className="primary-action full" onClick={() => setPhase('drill')} disabled={!tree}>
-                    {t(intro.status === 'done' ? 'repertoire.intro.start' : 'repertoire.intro.skip')}
+                    {t(intro.text ? 'repertoire.intro.start' : 'repertoire.intro.skip')}
                   </button>
                 </div>
               </div>
             )}
 
-            {phase === 'drill' && intro.status === 'done' && (
+            {phase === 'drill' && intro.text && (
               <details className="repertoire-intro">
                 <summary>{t('repertoire.intro.collapsed')}</summary>
-                <div className="message markdown-body"><CoachMarkdown text={intro.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
+                <CoachTextView
+                  texts={coachTexts}
+                  textKey="intro"
+                  onRetry={() => requestIntro()}
+                  onConfigureLLM={() => setLlmSettingsOpen(true)}
+                  playable={pgnPlayable}
+                  onPlayMove={showPgnMove}
+                />
               </details>
             )}
 
@@ -1053,7 +1035,7 @@ export default function RepertoireTrainer({
             onLLMConfigChange(config)
             setLlmSettingsOpen(false)
             // Still on the presentation without one: ask for it with the new settings (or the profile's).
-            if (phase === 'intro' && (config || coach.profileSaved) && intro.status !== 'done' && intro.status !== 'loading') {
+            if (phase === 'intro' && (config || coach.profileSaved) && !intro.text && !intro.loading) {
               requestIntro(config)
             }
           }}

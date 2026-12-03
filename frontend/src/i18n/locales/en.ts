@@ -125,11 +125,7 @@ export const en: Messages = {
     analysing: 'Analysing...',
     explainMove: 'Explain the selected move',
     classifyingOpponent: "Classifying the opponent's moves...",
-    explaining: '🤔 Analysing the move...',
-    explanationUnavailable: 'No explanation available.',
-    explanationFailed: 'The analysis is not available right now.',
     statsFailed: 'The statistics could not be computed right now.',
-    reportFailed: 'The report could not be written right now.',
     notEnoughMoves: 'Not enough moves to assess: at least {{count}} analysed moves are needed.',
     resignEyebrow: 'END GAME',
     resignTitle: 'End the game?',
@@ -390,6 +386,10 @@ export const en: Messages = {
     imported_black: 'Imported game: Black won',
     imported_draw: 'Imported game: draw',
     imported: 'Imported game'
+  },
+  coach: {
+    translating: "Translating the coach's text...",
+    tryAgain: 'Try again'
   },
   errors: {
     generic: 'Something went wrong. Please try again.',

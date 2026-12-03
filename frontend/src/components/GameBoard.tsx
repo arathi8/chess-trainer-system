@@ -8,11 +8,12 @@ import GameReport from './GameReport'
 import MoveList from './MoveList'
 import BoardControls from './BoardControls'
 import ConfirmDialog from './ConfirmDialog'
-import CoachMarkdown from './CoachMarkdown'
+import CoachTextView from './CoachTextView'
+import MoveCoachPanel from './MoveCoachPanel'
 import { useMoveNavigation } from '../useMoveNavigation'
+import { useCoachTexts } from '../useCoachTexts'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
-import type { CoachReport } from './GameReport'
 import { fetchCoachMove, fetchCoachReport } from '../api/coach'
 import type { ReportContext } from '../api/coach'
 import { fetchEngineMove, fetchMoveAnalysis } from '../api/engine'
@@ -106,7 +107,6 @@ export default function GameBoard({
   const [opponentAnalysing, setOpponentAnalysing] = useState(false)
   const [stats, setStats] = useState<GameStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(false)
-  const [coachReport, setCoachReport] = useState<CoachReport>({ text: null, error: null, loading: false })
   // Whether the user picked or navigated to a move after the game ended: the coach does not open on
   // the move selected by default.
   const [movePicked, setMovePicked] = useState(false)
@@ -125,9 +125,8 @@ export default function GameBoard({
   const navigation = useMoveNavigation(tree)
   const { cursorId, goTo } = navigation
 
-  // The coach's explanations, per move; explainingId is the move being explained.
-  const [explanations, setExplanations] = useState<Record<string, string>>({})
-  const [explainingId, setExplainingId] = useState<string | null>(null)
+  // The coach's texts: each move's explanation (move:<id>) and the report, kept per language.
+  const coachTexts = useCoachTexts(llmConfig)
 
   // The latest game, for async work (engine replies, the end of the game). Updated after each render,
   // before any handler or effect can read it.
@@ -309,20 +308,11 @@ export default function GameBoard({
   }
 
   // The coach explains one analysed move (either side's), anchored on its engine analysis.
-  const explainMove = async (node: MoveNode) => {
+  const explainMove = (node: MoveNode) => {
     if (!isAnalysed(node)) return
-    const explain = (text: string) => setExplanations(prev => ({ ...prev, [node.id]: text }))
-
-    setExplainingId(node.id)
-    try {
-      const text = await fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llmConfig)
-      explain(text || t('game.explanationUnavailable'))
-    } catch (err) {
-      console.error('Move evaluation error:', err)
-      explain(failureText(err, t('game.explanationFailed')))
-    } finally {
-      setExplainingId(null)
-    }
+    coachTexts.request(`move:${node.id}`, () =>
+      fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llmConfig)
+    )
   }
 
   // Deterministic part of the report: fast, shown as soon as the game's analyses are in.
@@ -340,17 +330,10 @@ export default function GameBoard({
   }
 
   // The coach's narrative, written by the LLM from the stats. Also the "retry" action.
-  const requestCoachReport = async () => {
+  const requestCoachReport = () => {
     const context = reportContextRef.current
     if (!context) return
-
-    setCoachReport({ text: null, error: null, loading: true })
-    try {
-      setCoachReport({ text: await fetchCoachReport(context, llmConfig), error: null, loading: false })
-    } catch (err) {
-      console.error('Game report error:', err)
-      setCoachReport({ text: null, error: failureText(err, t('game.reportFailed')), loading: false })
-    }
+    coachTexts.request('report', () => fetchCoachReport(context, llmConfig))
   }
 
   const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean) => {
@@ -381,7 +364,7 @@ export default function GameBoard({
       lenient_plies: lenientPliesRef.current,
       imported
     }
-    await requestCoachReport()
+    requestCoachReport()
   }
 
   // Classifies every move of one side of the game that has no analysis yet, a few at a time.
@@ -499,7 +482,6 @@ export default function GameBoard({
 
   // The move on the board: its squares are highlighted, and after the game the coach explains it (either side's).
   const selectedNode = cursorId !== ROOT ? tree.nodes[cursorId] : undefined
-  const explaining = explainingId !== null
 
   const displayFen = fenAt(tree, cursorId)
 
@@ -543,49 +525,33 @@ export default function GameBoard({
   const heldNode = coachHoldId ? tree.nodes[coachHoldId] : undefined
   const pickedClassified = heldNode ?? (gameFinished && movePicked && selectedNode?.analysis ? selectedNode : undefined)
   const { value: coachNode, leaving: coachLeaving } = useExitTransition(pickedClassified, COACH_FADE_OUT_MS)
-  const explanation = coachNode && explanations[coachNode.id]
   const moveCoach = coachNode && (
-    <div className={`move-coach${coachLeaving ? ' leaving' : ''}`} ref={moveCoachRef}>
-      <span className="eyebrow small">{t('game.moveCoachEyebrow')}</span>
-
-      <p className="move-coach-target">
-        {t(heldNode ? 'game.analysedMove' : 'game.selectedMove')}: <b>{moveNumberLabel(coachNode.ply)} {coachNode.san}</b>
-        {' '}({t(isUserPly(coachNode.ply) ? 'game.byUser' : 'game.byOpponent')})
-      </p>
-
-      <button
-        className="outline-btn move-coach-btn"
-        onClick={() => explainMove(coachNode)}
-        disabled={explaining || coachLeaving}
-      >
-        {t(explaining ? 'game.analysing' : 'game.explainMove')}
-      </button>
-
-      {opponentAnalysing && (
-        <p className="message system">{t('game.classifyingOpponent')}</p>
-      )}
-
-      {explainingId === coachNode.id && (
-        <p className="message system" style={{ color: '#d0af68' }}>
-          {t('game.explaining')}
-        </p>
-      )}
-
-      {explanation && explainingId !== coachNode.id && (
-        <div className="message markdown-body">
-          {/* Its sequences start on the explained move's line; a click keeps the coach on that move
-              while the board shows the line. */}
-          <CoachMarkdown
-            text={explanation}
-            playable={(startPly, sans) => playableMoves(tree, startPly, sans, coachNode.id)}
-            onPlayMove={move => {
-              setCoachHoldId(coachNode.id)
-              playPgnMove(move, coachNode.id)
-            }}
-          />
-        </div>
-      )}
-    </div>
+    <MoveCoachPanel
+      eyebrow={t('game.moveCoachEyebrow')}
+      target={
+        <>
+          {t(heldNode ? 'game.analysedMove' : 'game.selectedMove')}: <b>{moveNumberLabel(coachNode.ply)} {coachNode.san}</b>
+          {' '}({t(isUserPly(coachNode.ply) ? 'game.byUser' : 'game.byOpponent')})
+        </>
+      }
+      askLabel={t('game.explainMove')}
+      thinkingLabel={t('game.analysing')}
+      texts={coachTexts}
+      textKey={`move:${coachNode.id}`}
+      onAsk={() => explainMove(coachNode)}
+      disabled={coachLeaving}
+      notice={opponentAnalysing && <p className="message system">{t('game.classifyingOpponent')}</p>}
+      leaving={coachLeaving}
+      panelRef={moveCoachRef}
+      onConfigureLLM={() => setLlmSettingsOpen(true)}
+      // Its sequences start on the explained move's line; a click keeps the coach on that move while the
+      // board shows the line.
+      playable={(startPly, sans) => playableMoves(tree, startPly, sans, coachNode.id)}
+      onPlayMove={move => {
+        setCoachHoldId(coachNode.id)
+        playPgnMove(move, coachNode.id)
+      }}
+    />
   )
 
   return (
@@ -714,16 +680,23 @@ export default function GameBoard({
                   result={resultLabel}
                   stats={stats}
                   statsLoading={statsLoading}
-                  coach={coachReport}
+                  coach={stats && (
+                    <CoachTextView
+                      texts={coachTexts}
+                      textKey="report"
+                      loadingLabel={t('report.generating')}
+                      retryLabel={t('report.regenerate')}
+                      onRetry={requestCoachReport}
+                      onConfigureLLM={() => setLlmSettingsOpen(true)}
+                      playable={(startPly, sans) => playableMoves(tree, startPly, sans)}
+                      onPlayMove={move => playPgnMove(move)}
+                    />
+                  )}
                   message={reportMessage}
-                  pgnPlayable={(startPly, sans) => playableMoves(tree, startPly, sans)}
-                  onPlayPgnMove={move => playPgnMove(move)}
                   onSelectMoment={(_fen, ply) => {
                     const node = mainline(tree).find(move => move.ply === ply)
                     if (node) selectMove(node.id)
                   }}
-                  onRetry={requestCoachReport}
-                  onConfigureLLM={() => setLlmSettingsOpen(true)}
                 />
               </div>
             )}

@@ -124,11 +124,7 @@ export const pt = {
     analysing: 'Analisando...',
     explainMove: 'Avaliar lance selecionado',
     classifyingOpponent: 'Classificando os lances do oponente...',
-    explaining: '🤔 Analisando o lance...',
-    explanationUnavailable: 'Avaliação semântica indisponível.',
-    explanationFailed: 'Não foi possível obter a análise no momento.',
     statsFailed: 'Não foi possível calcular as estatísticas no momento.',
-    reportFailed: 'Não foi possível gerar o relatório no momento.',
     notEnoughMoves: 'Lances insuficientes para avaliar: são necessários pelo menos {{count}} lances analisados.',
     resignEyebrow: 'ENCERRAR PARTIDA',
     resignTitle: 'Encerrar a partida?',
@@ -392,6 +388,10 @@ export const pt = {
     imported_black: 'Partida importada: vitória das pretas',
     imported_draw: 'Partida importada: empate',
     imported: 'Partida importada'
+  },
+  coach: {
+    translating: 'Traduzindo o texto do treinador...',
+    tryAgain: 'Tentar de novo'
   },
   // Codes the backend answers errors with (backend/routers/errors.py), plus the client's own.
   errors: {

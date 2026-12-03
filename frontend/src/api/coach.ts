@@ -65,3 +65,6 @@ export async function fetchCoachTheoryMove(name: string, color: Color, moves: st
   const move_analysis = await orNull(fetchMoveAnalysis(before.fen(), moves[moves.length - 1]))
   return coachText('theory-move', { name, color, moves, move_analysis }, llm)
 }
+
+// A text the coach already wrote, translated into the interface's language (sent as Accept-Language).
+export const fetchCoachTranslation = (text: string, llm: CoachLLM) => coachText('translate', { text }, llm)

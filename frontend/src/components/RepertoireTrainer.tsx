@@ -4,7 +4,7 @@ import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Arrow } from 'react-chessboard'
-import ReactMarkdown from 'react-markdown'
+import CoachMarkdown from './CoachMarkdown'
 import Modal from './Modal'
 import LLMSettings from './LLMSettings'
 import type { GameStats } from './GameReport'
@@ -32,6 +32,8 @@ import {
 } from '../repertoire/drill'
 import { cloneGame, formatMoves, moveNumberLabel, moveToUci, plyFromFen } from '../chess/utils'
 import type { RepertoireSelection } from './RepertoirePicker'
+import { resolvePgnOnLines } from '../pgnLinks'
+import type { PgnMoveRef } from '../pgnLinks'
 
 type Phase = 'intro' | 'drill' | 'line-complete' | 'playout' | 'summary'
 
@@ -136,6 +138,19 @@ function fenAfter(pgn: string): string {
   return game.fen()
 }
 
+// A position the coach cites, shown on the board until the user goes back to the training.
+interface Preview {
+  fen: string
+  from: string
+  to: string
+  // The moves played to reach it, from the clicked sequence's first move: '6. Be3 e5 7. Nb3'.
+  label: string
+  // The board it replaced (phase and position): once the training moves on, the preview is dropped.
+  basis: string
+}
+
+const PREVIEW_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(155, 199, 0, 0.41)' }
+
 interface RepertoireTrainerProps {
   selection: RepertoireSelection
   llmConfig: LLMConfig | null
@@ -175,6 +190,7 @@ export default function RepertoireTrainer({
   const [deviation, setDeviation] = useState<Deviation | null>(null)
   const [playout, setPlayout] = useState<Playout | null>(null)
   const [engineThinking, setEngineThinking] = useState(false)
+  const [preview, setPreview] = useState<Preview | null>(null)
 
   const evalRequestRef = useRef(0)
   // Latest position, read by async engine replies (state captured in their closures would be stale).
@@ -539,6 +555,34 @@ export default function RepertoireTrainer({
     hint?.uci && attempts >= 2 ? [{ startSquare: hint.uci.slice(0, 2), endSquare: hint.uci.slice(2, 4), color: '#e8c887' }] : []
 
   const shownGame = pending ? pending.game : game
+
+  // --- moves the coach cites in PGN: links that show their position ---
+
+  // Where a cited sequence is looked for: the line on the board, the reference line, then every theory line.
+  const theoryLineSans = useMemo(() => allLines.map(line => line.sans), [allLines])
+  const pgnLines = useMemo(
+    () => [shownGame.history(), referenceSans, ...theoryLineSans],
+    [shownGame, referenceSans, theoryLineSans]
+  )
+  const pgnPlayable = (startPly: number, sans: string[]) => resolvePgnOnLines(pgnLines, startPly, sans)?.moves.length ?? 0
+
+  const introFen = phase === 'intro' && tree ? fenAfter(tree.reference_line) : null
+  const boardBasis = `${phase}|${introFen ?? shownGame.fen()}`
+  const shownPreview = preview && preview.basis === boardBasis ? preview : null
+
+  const showPgnMove = (move: PgnMoveRef) => {
+    const line = resolvePgnOnLines(pgnLines, move.startPly, move.sans)
+    if (!line || move.index >= line.moves.length) return
+    const played = line.moves.slice(0, move.index + 1)
+    const last = played[played.length - 1]
+    setPreview({
+      fen: last.after,
+      from: last.from,
+      to: last.to,
+      label: formatMoves(played.map(m => m.san), move.startPly),
+      basis: boardBasis
+    })
+  }
   const linesSeen = allLines.filter(line => completed.has(line.key)).length
   const percent = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
@@ -681,7 +725,7 @@ export default function RepertoireTrainer({
           )}
           {explanation.status === 'error' && coachError(explanation.message, requestExplanation)}
           {explanation.status === 'done' && (
-            <div className="message markdown-body"><ReactMarkdown>{explanation.text}</ReactMarkdown></div>
+            <div className="message markdown-body"><CoachMarkdown text={explanation.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
           )}
         </>
       )}
@@ -801,11 +845,13 @@ export default function RepertoireTrainer({
             <div className="chessboard-container">
               <Chessboard
                 options={{
-                  position: phase === 'intro' && tree ? fenAfter(tree.reference_line) : shownGame.fen(),
+                  position: shownPreview?.fen ?? introFen ?? shownGame.fen(),
                   boardOrientation: color,
-                  allowDragging: canDrag,
-                  squareStyles,
-                  arrows,
+                  allowDragging: canDrag && !shownPreview,
+                  squareStyles: shownPreview
+                    ? { [shownPreview.from]: PREVIEW_MOVE_STYLE, [shownPreview.to]: PREVIEW_MOVE_STYLE }
+                    : squareStyles,
+                  arrows: shownPreview ? [] : arrows,
                   onPieceDrop: ({ sourceSquare, targetSquare }) =>
                     Boolean(targetSquare) && onDrop(sourceSquare as Square, targetSquare as Square)
                 }}
@@ -813,7 +859,18 @@ export default function RepertoireTrainer({
             </div>
           </div>
 
-          {phase === 'line-complete' && (
+          {shownPreview && (
+            <div className="repertoire-continue">
+              <p>Posição depois de <b>{shownPreview.label}</b>, citado pelo treinador.</p>
+              <div>
+                <button className="outline-btn" onClick={() => setPreview(null)}>
+                  {phase === 'intro' ? 'Voltar à linha de referência' : 'Voltar ao treino'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {phase === 'line-complete' && !shownPreview && (
             <div className="repertoire-continue">
               <p>Você chegou ao fim da teoria conhecida{reached ? <> de <b>{reached.name}</b></> : null}. Como quer continuar?</p>
               <div>
@@ -859,7 +916,7 @@ export default function RepertoireTrainer({
                 )}
                 {intro.status === 'error' && coachError(intro.message, () => requestIntro())}
                 {intro.status === 'done' && (
-                  <div className="message markdown-body"><ReactMarkdown>{intro.text}</ReactMarkdown></div>
+                  <div className="message markdown-body"><CoachMarkdown text={intro.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
                 )}
                 <div className="repertoire-actions">
                   <button className="primary-action full" onClick={() => setPhase('drill')} disabled={!tree}>
@@ -872,7 +929,7 @@ export default function RepertoireTrainer({
             {phase === 'drill' && intro.status === 'done' && (
               <details className="repertoire-intro">
                 <summary>Apresentação da abertura</summary>
-                <div className="message markdown-body"><ReactMarkdown>{intro.text}</ReactMarkdown></div>
+                <div className="message markdown-body"><CoachMarkdown text={intro.text} playable={pgnPlayable} onPlayMove={showPgnMove} /></div>
               </details>
             )}
 

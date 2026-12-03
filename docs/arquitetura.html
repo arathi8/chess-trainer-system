@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Documentação técnica</span>
   <h1>Chess Trainer System — Arquitetura</h1>
-  <p class="lead">Visão visual do estado atual do projeto (branch <code>feat/i18n</code>, sincronizada com o commit <code>f4a4098</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
+  <p class="lead">Visão visual do estado atual do projeto (branch <code>refactor/shared-board</code>, sincronizada com o commit <code>d3242e7</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
   <nav>
     <a href="#principio">Princípio</a>
     <a href="#contexto">Contexto</a>
@@ -136,8 +136,9 @@
     <div class="card"><h4>llm_service</h4><p>Catálogo BYOK, cliente compatível com OpenAI (Gemini por padrão), modo somente prompt e os prompts do treinador.</p></div>
     <div class="card"><h4>routers/</h4><p>Um router por grupo: <code>/engine</code> (só ele roda o Stockfish), <code>/coach</code> (só ele chama a LLM, com a análise pronta), <code>/report</code>, <code>/repertoire</code>, <code>/auth</code>, <code>/users/me</code>. Contratos em <code>schemas.py</code>.</p></div>
     <div class="card"><h4>Conta e perfil</h4><p>Banco SQL (SQLAlchemy), login por token, histórico de partidas, amigos e presença, configuração de LLM salva com a chave criptografada.</p></div>
-    <div class="card"><h4>GameBoard.tsx</h4><p>Treino e análise de PGN: tabuleiro, navegação e variantes, turnos, fila de análise, relatório e treinador por lance.</p></div>
+    <div class="card"><h4>GameBoard.tsx</h4><p>Treino e análise de PGN: variantes, fila de análise do PGN, relatório e treinador por lance.</p></div>
     <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Modo repertório: apresentação, drill, saída da teoria, partida contra o Stockfish e resumo.</p></div>
+    <div class="card"><h4>Compartilhado entre os modos</h4><p><code>ChessBoardView</code>, <code>MoveList</code> e <code>BoardControls</code> com <code>useMoveNavigation</code>; <code>MoveCoachPanel</code> e <code>useCoachTexts</code> (textos do treinador por idioma); <code>useEngineGame</code> (partida contra o Stockfish do treino e do play-out); <code>StatsSummary</code>.</p></div>
     <div class="card"><h4>Português e inglês</h4><p>Textos da interface em <code>src/i18n/locales/</code> (tipados), prompts em inglês com a instrução do idioma da resposta (<code>services/language.py</code>), erros com código traduzidos no frontend; o idioma vai em cada requisição (<code>Accept-Language</code>) e fica salvo no perfil.</p></div>
     <div class="card"><h4>src/api/</h4><p>Cliente único da API, um módulo por grupo do backend; só <code>client.ts</code> chama <code>fetch</code>.</p></div>
     <div class="card"><h4>App.tsx</h4><p>Máquina de telas e estado global (cor, modo, partida inicial, configuração da LLM, usuário logado); <code>useCoachSettings</code> diz de onde vem a configuração do treinador.</p></div>
@@ -157,8 +158,9 @@
       <tr><td><code>GET /api/coach/providers</code></td><td>—</td><td>catálogo de provedores</td><td>—</td></tr>
       <tr><td><code>POST /api/coach/move</code></td><td>move_analysis, mover, LLM</td><td>text (Markdown)</td><td>1 chamada LLM</td></tr>
       <tr><td><code>POST /api/coach/report</code></td><td>stats, resultado, término, pgn, lenient_plies, imported, LLM</td><td>text (Markdown); erros 400/502</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/opening-intro</code></td><td>nome, cor, position_analysis, LLM</td><td>text: apresentação da abertura (pt-BR)</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/theory-move</code></td><td>nome, cor, lances (UCI), move_analysis, LLM</td><td>text: por que a teoria joga o lance (pt-BR)</td><td>1 chamada LLM</td></tr>
+      <tr><td><code>POST /api/coach/opening-intro</code></td><td>nome, cor, position_analysis, LLM</td><td>text: apresentação da abertura</td><td>1 chamada LLM</td></tr>
+      <tr><td><code>POST /api/coach/theory-move</code></td><td>nome, cor, lances (UCI), move_analysis, LLM</td><td>text: por que a teoria joga o lance</td><td>1 chamada LLM</td></tr>
+      <tr><td><code>POST /api/coach/translate</code></td><td>text (um texto do treinador), LLM</td><td>text no idioma do <code>Accept-Language</code></td><td>1 chamada LLM</td></tr>
       <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>famílias → variantes, ECO, linha de referência, cor sugerida</td><td>só CPU</td></tr>
       <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>nome da abertura</td><td>árvore de teoria (nós recursivos); 404 se não existir</td><td>só CPU</td></tr>
       <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil (com idioma), partidas, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
@@ -196,6 +198,10 @@
 
   <h3>Idioma</h3>
   <figure><div class="diagram" data-src="d-idioma"></div></figure>
+
+  <h3>Troca de idioma com textos do treinador na tela</h3>
+  <p>Cada texto do treinador é guardado por idioma; ao trocar, só os painéis visíveis pedem tradução (uma vez), e voltar a um idioma já pedido não chama a LLM.</p>
+  <figure><div class="diagram" data-src="d-traducao"></div></figure>
 </section>
 
 <section id="motor">
@@ -252,9 +258,9 @@
       <tr><td>Estado como código, texto na apresentação</td><td>Frontend</td><td>outcome, playout.result, statsMessage</td></tr>
       <tr><td>Erros com código</td><td>Backend</td><td>routers/errors.py (ApiError)</td></tr>
       <tr><td>Prompt único com instrução de idioma</td><td>Backend</td><td>services/language.py (answer_language)</td></tr>
-      <tr><td>Custom hooks</td><td>Frontend</td><td>useCoachSettings, useFriends, useFitSquare</td></tr>
+      <tr><td>Custom hooks</td><td>Frontend</td><td>useEngineGame, useMoveNavigation, useCoachTexts, useCoachSettings, useFriends, useFitSquare</td></tr>
       <tr><td>Latest ref + guarda de idempotência</td><td>Frontend</td><td>finishedRef, gameStartedRef</td></tr>
-      <tr><td>Fire-and-track</td><td>Frontend</td><td>analyseInBackground + pendingAnalysesRef</td></tr>
+      <tr><td>Fire-and-track</td><td>Frontend</td><td>useEngineGame: analyse + waitForAnalyses</td></tr>
       <tr><td>Worker pool com retry idempotente</td><td>Frontend</td><td>analyseMoves (concorrência 2, só lances sem análise)</td></tr>
       <tr><td>Gateway de persistência</td><td>Frontend</td><td>llmConfig.ts (sessionStorage)</td></tr>
       <tr><td>UI dirigida pelo servidor</td><td>Frontend</td><td>LLMSettings a partir de /coach/providers</td></tr>
@@ -381,7 +387,7 @@ sequenceDiagram
 
     U->>GB: arrasta ou clica (onDrop)
     GB->>GB: chess.js valida e aplica lance
-    GB->>GB: playMainlineMove (árvore de lances)
+    GB->>GB: useEngineGame.playUserMove (lance na árvore)
 
     par Resposta do motor
         GB->>API: POST /engine/move {fen depois, training:true}
@@ -420,7 +426,7 @@ sequenceDiagram
     participant LLM as Provedor LLM
 
     GB->>GB: finishGame(termination)
-    GB->>GB: aguarda análises pendentes (pendingAnalysesRef)
+    GB->>GB: aguarda análises pendentes (waitForAnalyses)
     GB->>API: analyseMoves(usuário) — reanalisa só os que falharam
     GB-)API: analyseMoves(oponente) — idem, em segundo plano (2 workers)
 
@@ -589,6 +595,30 @@ sequenceDiagram
     API-->>C: texto do treinador em inglês
     API-->>C: erro {code, params, detail}
     C-->>U: mensagem traduzida pelo código (errors.<code>)
+</script>
+
+<script type="text/plain" id="d-traducao">
+sequenceDiagram
+    autonumber
+    actor U as Jogador
+    participant T as useCoachTexts
+    participant V as CoachTextView (painel na tela)
+    participant API as FastAPI
+    participant LLM as Provedor LLM
+
+    Note over T: cada texto guardado por idioma: {pt, en}
+    U->>V: troca PT → EN
+    V->>T: view(key): sem texto em EN
+    alt texto em EN já pedido antes
+        T-->>V: mostra o guardado, sem requisição
+    else ainda não existe
+        V->>T: translate(key)
+        T->>API: POST /coach/translate {text em PT} (Accept-Language: en)
+        API->>LLM: prompt de tradução (Markdown e lances em PGN intactos)
+        LLM-->>API: texto em EN
+        API-->>T: {text}
+        T-->>V: guarda em EN e mostra
+    end
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>

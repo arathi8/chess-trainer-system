@@ -4,13 +4,13 @@ Documentação técnica do estado atual do projeto, extraída diretamente da lei
 
 | Sincronização | |
 |---|---|
-| Branch | `feat/i18n` (empilhada sobre a `refactor/coach-settings`, que sai da `develop`) |
-| Último commit coberto | `f4a4098` — *feat: translate the repertoire screens* |
+| Branch | `refactor/shared-board` (empilhada sobre a `feat/i18n`, que sai da `refactor/coach-settings`, que sai da `develop`) |
+| Último commit coberto | `d3242e7` — *refactor: give the repertoire the shared board, move list and navigation* |
 | Data | 2026-12-03 |
 | Alterações não commitadas consideradas | nenhuma |
-| Situação | Aplicação inteira em português e inglês (interface, treinador e erros). Próximo passo planejado: componentes compartilhados entre `GameBoard` e `RepertoireTrainer` (débito C10) |
+| Situação | Os três modos usam o mesmo tabuleiro, navegação e painel do treinador; treino e play-out do repertório usam a mesma partida contra o Stockfish (débito C10 resolvido). Os textos do treinador são traduzidos ao trocar de idioma. Próximo passo planejado: play-outs no histórico e progresso do repertório salvo no perfil |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline f4a4098..HEAD` e `git diff f4a4098 HEAD --stat`.
+Para saber o que mudou no código desde esta documentação: `git log --oneline d3242e7..HEAD` e `git diff d3242e7 HEAD --stat`.
 
 ## Princípio central
 

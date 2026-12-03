@@ -59,7 +59,7 @@ Ao encerrar, com login, a partida é salva no histórico do perfil (`saveGame`).
 
 ## 3.3 Novo jogo: um lance do usuário
 
-Duas requisições independentes partem a cada lance do usuário: a resposta do motor (bloqueia o turno) e a classificação (segundo plano, não aparece na tela até o fim). Quando o lance do motor chega, ele também é classificado em segundo plano. As promessas pendentes ficam em `pendingAnalysesRef` (`analyseInBackground`) para o fim da partida esperar por elas.
+Duas requisições independentes partem a cada lance do usuário: a resposta do motor (bloqueia o turno) e a classificação (segundo plano, não aparece na tela até o fim). Quando o lance do motor chega, ele também é classificado em segundo plano. Tudo isso fica no hook `useEngineGame`, que o play-out do repertório também usa (lá, só os lances do usuário são classificados): as análises pendentes ficam num conjunto, e o fim da partida espera por elas (`waitForAnalyses`).
 
 ```mermaid
 sequenceDiagram
@@ -72,7 +72,7 @@ sequenceDiagram
 
     U->>GB: arrasta ou clica (onDrop)
     GB->>GB: chess.js valida e aplica lance
-    GB->>GB: playMainlineMove (árvore de lances)
+    GB->>GB: useEngineGame.playUserMove (lance na árvore)
 
     par Resposta do motor
         GB->>API: POST /engine/move {fen depois, training:true}
@@ -113,7 +113,7 @@ sequenceDiagram
     participant LLM as Provedor LLM
 
     GB->>GB: finishGame(termination)
-    GB->>GB: aguarda análises pendentes (pendingAnalysesRef)
+    GB->>GB: aguarda análises pendentes (waitForAnalyses)
     GB->>API: analyseMoves(usuário) — reanalisa só os que falharam
     GB-)API: analyseMoves(oponente) — idem, em segundo plano (2 workers)
 
@@ -361,3 +361,29 @@ sequenceDiagram
 ```
 
 Ao entrar (ou ao restaurar o login), o idioma salvo no perfil, se houver, é aplicado. O backend nunca lê o idioma do banco para responder: ele vem sempre da requisição.
+
+**Textos do treinador já na tela** (`402e676`): cada texto (relatório, explicação de lance, apresentação da abertura, "por que esse lance?") é guardado por idioma em `useCoachTexts`. Ao trocar de idioma, só os painéis visíveis pedem tradução, uma vez; os outros, quando forem abertos. Voltar a um idioma já pedido não chama a LLM. Enquanto traduz, o texto antigo continua com "Traduzindo..."; se falhar, ele fica e aparece "Tentar de novo". É uma tradução, não uma resposta nova: o conteúdo é o mesmo que o usuário já leu.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Jogador
+    participant T as useCoachTexts
+    participant V as CoachTextView (painel na tela)
+    participant API as FastAPI
+    participant LLM as Provedor LLM
+
+    Note over T: cada texto guardado por idioma: {pt, en}
+    U->>V: troca PT → EN
+    V->>T: view(key): sem texto em EN
+    alt texto em EN já pedido antes
+        T-->>V: mostra o guardado, sem requisição
+    else ainda não existe
+        V->>T: translate(key)
+        T->>API: POST /coach/translate {text em PT} (Accept-Language: en)
+        API->>LLM: prompt de tradução (Markdown e lances em PGN intactos)
+        LLM-->>API: texto em EN
+        API-->>T: {text}
+        T-->>V: guarda em EN e mostra
+    end
+```

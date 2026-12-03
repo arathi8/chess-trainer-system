@@ -48,6 +48,7 @@ mindmap
       Português e inglês
       Seletor e perfil
       Treinador no idioma escolhido
+      Tradução dos textos já na tela
     Configuração
       BYOK por provedor
       Catálogo de provedores do backend
@@ -148,7 +149,7 @@ Os momentos-chave são clicáveis e levam o tabuleiro para a posição anterior 
 
 ## F7. Explicação de lance pelo treinador
 
-Endpoint `POST /api/coach/move`; prompt em `generate_prompt` ([llm_service.py](../backend/services/llm_service.py)).
+Endpoint `POST /api/coach/move`; prompt em `generate_prompt` ([llm_service.py](../backend/services/llm_service.py)). O painel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) é o mesmo do "por que esse lance?" do repertório; muda só a pergunta.
 
 - Disponível após o fim da partida. Ao selecionar um lance classificado (clicando no histórico ou navegando), o painel do treinador aparece acima do relatório (`5cdcc58`, `9395507`) com **Avaliar lance selecionado**.
 - Vale para qualquer lance, seu ou do oponente, inclusive de uma variante criada na análise.
@@ -165,6 +166,7 @@ Desde `enhance-board-navigation` (PR #5), em [GameBoard.tsx](../frontend/src/com
 - **Variantes** (`d4abddb`): depois da partida, jogar um lance numa posição anterior cria uma variante, mostrada em bloco na lista, como no Lichess. Os lances da variante também são classificados e podem ser explicados.
 - As casas do lance mostrado ficam destacadas (`4a18800`); o tabuleiro tem o maior tamanho que cabe na coluna central sem rolar (`f2441f9`, `useFitSquare`).
 - Durante o treino, a navegação só mostra posições anteriores; jogar só vale na posição atual.
+- Desde a fase de componentes compartilhados (`68c49ae`, `d3242e7`), o tabuleiro (`ChessBoardView`), a lista de lances e a navegação (`useMoveNavigation`) são os mesmos nos três modos, inclusive no repertório.
 
 ## F9. Configuração de LLM (BYOK — *bring your own key*)
 
@@ -209,9 +211,10 @@ Fluxo completo:
 3. **Drill** das linhas, com dica e seta.
 4. **Confirmação ao sair da teoria**, com a avaliação do Stockfish do lance.
 5. **Partida contra o Stockfish** depois da teoria, com a precisão dos lances fora dela. Pode começar a qualquer momento: no fim da linha, ao confirmar a saída da teoria, pelo botão "Jogar contra o Stockfish a partir daqui" no drill ou pelo resumo da sessão.
-6. **"Por que esse lance?"**: explicação da LLM de qualquer lance teórico da linha, seu ou do oponente.
-7. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica.
-8. **Resumo da sessão** (botão "Resumo da sessão" na barra superior): não encerra nada; dá para voltar de onde parou.
+6. **"Por que esse lance?"**: explicação da LLM do lance teórico mostrado no tabuleiro (o último, ou o escolhido na lista ou pela navegação), seu ou do oponente.
+7. **Navegação como nos outros modos** (`d3242e7`): lista de lances, botões e teclado, mover clicando; vendo outra posição, o tabuleiro só mostra, e voltar à posição atual retoma o treino. Os lances fora da teoria ficam em dourado na lista.
+8. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica.
+9. **Resumo da sessão** (botão "Resumo da sessão" na barra superior): não encerra nada; dá para voltar de onde parou.
 
 Detalhes de implementação em [07-modo-repertorio.md](07-modo-repertorio.md).
 
@@ -249,15 +252,16 @@ Desde o PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components
 Desde `0c6296a` e `e25f3a3` (modo repertório em `ab665b6`): os prompts pedem que o treinador cite lances em PGN numerado ("14. Nxe5", "14... Nf6", "6. Be3 e5 7. Nb3"), e [CoachMarkdown.tsx](../frontend/src/components/CoachMarkdown.tsx) transforma cada lance citado num link.
 
 - No treino e na análise de PGN, o clique joga a sequência na árvore da partida (criando uma variante se preciso) e mostra a posição; no painel do treinador, o painel continua no lance explicado.
-- No repertório, o clique mostra a posição no tabuleiro sem mexer no drill, com um aviso e o botão para voltar ao treino.
+- No repertório (desde `d3242e7`), o clique também abre a sequência como uma linha na árvore do tabuleiro, procurada primeiro no tabuleiro e depois em toda a teoria da abertura; o drill continua na posição atual, com um aviso e o botão para voltar a ela.
 - Lances que não podem ser jogados a partir das posições conhecidas ficam como texto comum.
 
 ## F18. Português e inglês
 
 Desde a fase de i18n (`bbe934a` … `f4a4098`):
 
-- **Toda a interface** existe nos dois idiomas, com o seletor **PT | EN** no canto inferior direito de todas as telas ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). Os textos ficam em [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); o TypeScript recusa chave inexistente e tradução faltando.
+- **Toda a interface** existe nos dois idiomas, com o seletor **PT | EN** no cabeçalho de todas as telas ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). Os textos ficam em [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); o TypeScript recusa chave inexistente e tradução faltando.
 - **Escolha do idioma:** a do navegador (guardada no `localStorage`) ou, sem escolha, o idioma do próprio navegador, com português como reserva. Com login, a escolha fica no perfil (`user_preferences`) e acompanha o usuário em outro dispositivo.
 - **Treinador:** os prompts são escritos uma vez, em inglês, e terminam com a instrução do idioma da resposta ([language.py](../backend/services/language.py)); o frontend envia o idioma em cada requisição (`Accept-Language`), e o treinador responde nele. Os dados do prompt (classificações, fases, temas, término da partida) ficam em inglês; a resposta sai no idioma pedido.
 - **Erros:** o backend responde com um código estável (`ApiError`), e o frontend mostra a mensagem no idioma da interface; erros de validação dizem quais campos estão errados.
-- **Troca no meio do uso:** resultado da partida e mensagens que viram texto são guardados como código e traduzidos ao mostrar, então mudam junto com o idioma. Textos já gerados pela LLM continuam no idioma em que foram escritos.
+- **Troca no meio do uso:** resultado da partida e mensagens que viram texto são guardados como código e traduzidos ao mostrar, então mudam junto com o idioma.
+- **Textos do treinador já gerados** (`2cc6e01`, `402e676`): ao trocar de idioma, os que estão na tela são traduzidos pela LLM (`POST /api/coach/translate`), uma vez cada, mantendo o Markdown e os lances em PGN (os links continuam funcionando). Cada texto fica guardado nos dois idiomas, então voltar ao anterior não faz nova requisição. Enquanto traduz, mostra o texto antigo com "Traduzindo..."; se falhar, ele fica, com "Tentar de novo".

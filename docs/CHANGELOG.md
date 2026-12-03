@@ -2,6 +2,18 @@
 
 Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
 
+## 2026-12-03 — sincronizado até `d3242e7` (branch `refactor/shared-board`)
+
+| Commit(s) | Mudança no código | Documentos atualizados |
+|---|---|---|
+| `3d06a3d` | Ícones, `keepFocusOff` e os campos do formulário de LLM (`LLMProviderFields`) compartilhados | 02 |
+| `68c49ae` | Tabuleiro (`ChessBoardView`) e navegação (`useMoveNavigation`) extraídos do `GameBoard` | 02, 04, 06 |
+| `adc9f50` | Blocos de precisão e contagem por classificação (`StatsSummary`) usados pelo relatório, pelo play-out e pelo resumo da sessão | 02 |
+| `2cc6e01`, `402e676` | `POST /api/coach/translate`; `useCoachTexts` guarda cada texto do treinador por idioma e traduz os que estão na tela ao trocar de idioma (`CoachTextView`, `MoveCoachPanel`) | 01 (F7, F18), 02 (API, módulos), 03 (3.10), 04, 06; HTML |
+| `940a5cd`, `c09532a` | Coordenadas desenhadas uma vez; seletor de idioma no cabeçalho de cada tela | 01 (F18), 02 |
+| `b7cc78f` | `useEngineGame`: a partida contra o Stockfish do treino e do play-out do repertório (o play-out passa a registrar `grace_applied`) | 02, 03 (3.3, 3.4), 04, 05 (C10), 06, 07; HTML |
+| `d3242e7` | O repertório usa o tabuleiro, a lista de lances, a navegação e os links da árvore; "por que esse lance?" segue o lance do tabuleiro; lances fora da teoria em dourado. Fim da prévia separada e de `resolvePgnOnLines`/`moveToUci` | 01 (F8, F15, F17), 02, 05 (C1, C10), 06, 07; `CLAUDE.md` |
+
 ## 2026-12-03 — sincronizado até `f4a4098` (branch `feat/i18n`)
 
 | Commit(s) | Mudança no código | Documentos atualizados |

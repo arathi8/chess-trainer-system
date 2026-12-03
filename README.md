@@ -130,6 +130,7 @@ The rule "Stockfish decides, the LLM explains" is built into the routes: only `/
 | `POST /api/report/stats` | Deterministic game statistics (accuracy, phases, key moments, opening) |
 | `GET /api/coach/providers` | LLM providers and their defaults |
 | `POST /api/coach/move`, `/api/coach/report`, `/api/coach/opening-intro`, `/api/coach/theory-move` | The coach's text (`{text}`): a move explained, the post-game report, an opening presented, why theory plays a move |
+| `POST /api/coach/translate` | A coach text already on screen, translated into the request's language (`{text}`) |
 | `GET /api/repertoire/catalog`, `/api/repertoire/tree?name=` | Openings to study and their theory tree |
 
 Full contracts in [docs/02-arquitetura.md](docs/02-arquitetura.md) and in the Swagger UI at `/docs`.

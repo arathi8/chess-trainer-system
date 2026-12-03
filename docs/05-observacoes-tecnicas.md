@@ -16,7 +16,7 @@ Pontos encontrados durante a análise que valem considerar antes das próximas a
 
 | # | Observação | Onde |
 |---|---|---|
-| C1 | `GameBoard.tsx` (~870 linhas) concentra tabuleiro, turnos, fila de análise, montagem do relatório, modo revisão e UI do treinador. A navegação (`moveTree`, `MoveList`, `BoardControls`) e as chamadas HTTP (`api/`) já saíram dele; o que resta duplicado com o `RepertoireTrainer` está em C10 | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) |
+| C1 | `GameBoard.tsx` (~600 linhas) ainda concentra a fila de análise do PGN, a montagem do relatório, o modo revisão e a UI do treinador. Já saíram dele a navegação (`moveTree`, `MoveList`, `BoardControls`, `useMoveNavigation`), o tabuleiro (`ChessBoardView`), a partida contra o Stockfish (`useEngineGame`), os textos do treinador (`useCoachTexts`) e as chamadas HTTP (`api/`) | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) |
 | C2 | ~~Não há camada de API no frontend: `fetch` espalhado e payloads montados à mão.~~ **Resolvido em `b60ea63`**: cliente único em `frontend/src/api/`, uma função tipada por endpoint | [api/](../frontend/src/api) |
 | C3 | ~~Tipos duplicados entre arquivos (`MoveDetail`, `MoveRow`, `PlayerColor`…).~~ **Resolvido**: a árvore de lances substituiu `MoveDetail`/`MoveRow` (`39afe66`), e `Color`, `PositionAnalysis` e `MoveAnalysis` ficam só em `api/types.ts` (`b60ea63`) | [api/types.ts](../frontend/src/api/types.ts) |
 | C4 | ~~`HomePage.tsx` não é usado em lugar nenhum.~~ **Resolvido**: removido em `7532b78` | — |
@@ -25,7 +25,7 @@ Pontos encontrados durante a análise que valem considerar antes das próximas a
 | C9 | `/coach/report` confia nas estatísticas reenviadas pelo cliente; só detecta chaves ausentes (`KeyError` → 400). Valores incoerentes chegariam ao prompt sem validação | `routers/coach.py` |
 | C7 | Logs via `print(..., file=sys.stderr)` em vez de `logging`; `get_move_analysis` engole exceções e retorna `None`, e a rota responde 400 genérico mesmo quando o problema é o binário do Stockfish | [engine_service.py](../backend/services/engine_service.py) |
 | C8 | ~~Mistura de idiomas nas mensagens de erro do backend.~~ **Resolvido** (`5228d6d`): erros com código (`ApiError`), traduzidos no frontend; nenhum texto de interface no backend | [routers/errors.py](../backend/routers/errors.py) |
-| C10 | `GameBoard` e `RepertoireTrainer` duplicam o tabuleiro (o repertório não tem a navegação, o destaque do último lance, mover clicando nem o tabuleiro que cabe na tela), o painel do treinador por lance e a partida contra o Stockfish (o play-out pede `training: true` mas ignora `grace_applied`). Planejado: componentes e hooks compartilhados | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) |
+| C10 | ~~`GameBoard` e `RepertoireTrainer` duplicam o tabuleiro, o painel do treinador por lance e a partida contra o Stockfish.~~ **Resolvido** (`68c49ae` … `d3242e7`): `ChessBoardView`, `MoveList`/`BoardControls` com `useMoveNavigation`, `MoveCoachPanel`, `StatsSummary` e `useEngineGame` servem aos dois; o play-out passou a registrar `grace_applied` | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx) |
 | C11 | Não há migrações: o banco é criado com `create_all`, que não altera tabelas existentes. Mudar um modelo exige recriar o banco local ou alterar a tabela à mão | [database.py](../backend/database.py) |
 
 ## 5.3 Dependências e ambiente

@@ -173,8 +173,20 @@ Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento"
 | `4694e18` | Rotas padronizadas: `/api/repertoire/intro` e `/explain-move` viraram `/api/coach/opening-intro` e `/api/coach/theory-move`, que **não chamam mais o Stockfish**: o frontend pede antes `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e manda o resultado. Todas as respostas do treinador são `{text}`. O resto do modo usa `/api/engine/move`, `/api/engine/analysis` e `/api/report/stats` |
 | `b60ea63` | `repertoire/api.ts` foi dividido no cliente único `frontend/src/api/` (`repertoire.ts`, `engine.ts`, `coach.ts`, `report.ts`) |
 | `201052c` | A apresentação da abertura também é pedida automaticamente para quem só tem a configuração de LLM salva no perfil (`useCoachSettings`) |
+| `402e676` | Apresentação e "por que esse lance?" guardadas por idioma (`useCoachTexts`) e traduzidas ao trocar de idioma; o painel do "por que esse lance?" é o `MoveCoachPanel`, o mesmo da explicação de lance |
+| `adc9f50` | Precisão e contagens do play-out e do resumo da sessão com os blocos do relatório (`StatsSummary`) |
+| `b7cc78f` | O play-out usa o `useEngineGame`, a mesma partida contra o Stockfish do treino (só os lances do usuário são classificados). Passa a registrar `grace_applied`, sem efeito visível, já que o repertório não tem relatório da LLM |
+| `d3242e7` | Tabuleiro, lista de lances e navegação compartilhados (ver abaixo) |
 
-Ainda diferente dos outros modos (débito C10): o repertório não tem a navegação pelos lances, o destaque do último lance, mover clicando nem o tabuleiro que cabe na tela, e o play-out ignora `grace_applied`. O plano é passar a usar componentes e hooks compartilhados com o `GameBoard`.
+**Tabuleiro e navegação (`d3242e7`):**
+
+- O tabuleiro é o `ChessBoardView` (mover clicando, destaque do último lance, tamanho que cabe), e a lista é o `MoveList` com `BoardControls` e o teclado.
+- Árvores do tabuleiro: na apresentação, a linha de referência; no drill, a linha jogada (`BoardLine {tree, tip}` no componente); no play-out, a do `useEngineGame`. Em cada uma, a ponta (`tip`) é o lance atual da linha, e a navegação a segue (`useMoveNavigation(tree, tip)`).
+- Vendo outra posição, o tabuleiro só mostra; um aviso abaixo dele leva de volta à posição atual. Dica e seta só aparecem na posição atual.
+- "Por que esse lance?" explica o lance do tabuleiro se ele estiver na teoria (`theoryNodes`). Ao clicar num link da resposta, o painel continua nesse lance enquanto o tabuleiro mostra a linha citada.
+- Lances fora da teoria ficam em dourado na lista (`MoveList` com `marked`), no drill e no play-out.
+- Links: a sequência citada é procurada na árvore do tabuleiro (a partir do lance explicado) e, se não estiver lá, em toda a teoria (`theoryMoveTree`), trazendo os lances que levam até ela. Saíram a prévia separada (`Preview`) e a busca em listas de SAN (`resolvePgnOnLines`).
+- O lance fora da teoria que espera confirmação aparece no tabuleiro, mas só entra na árvore se o usuário sair da teoria.
 
 ## Fora do MVP
 

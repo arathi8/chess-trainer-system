@@ -29,7 +29,7 @@ import {
   pickOpponentMove
 } from '../repertoire/drill'
 import { cloneGame, formatMoves, moveNumberLabel, moveToUci, plyFromFen } from '../chess/utils'
-import { CLASSIFICATIONS } from '../chess/classifications'
+import { AccuracyCard, ClassificationCounts } from './StatsSummary'
 import { detectTermination, outcomeOf } from '../chess/outcome'
 import type { Outcome } from '../chess/outcome'
 import { classificationLabel, evaluationLabel } from '../i18n/labels'
@@ -752,19 +752,12 @@ export default function RepertoireTrainer({
           {playout.statsMessage && <p className="message system">{t(`repertoire.playout.${playout.statsMessage}`)}</p>}
           {playout.stats && (
             <>
-              <div className="report-accuracy">
-                <span>{t('repertoire.playout.accuracy')}</span>
-                <b>{playout.stats.accuracy !== null ? `${playout.stats.accuracy}%` : '—'}</b>
-                <small>{t('repertoire.playout.analysed', { count: playout.stats.analysed_moves })}</small>
-              </div>
-              <div className="report-counts">
-                {CLASSIFICATIONS.map(classification => (
-                  <div key={classification.code}>
-                    <span className={`tag ${classification.countClass}`}>{playout.stats?.classification_counts[classification.code] ?? 0}</span>
-                    <span>{t(`classification.${classification.id}`)}</span>
-                  </div>
-                ))}
-              </div>
+              <AccuracyCard
+                label={t('repertoire.playout.accuracy')}
+                accuracy={playout.stats.accuracy}
+                note={t('repertoire.playout.analysed', { count: playout.stats.analysed_moves })}
+              />
+              <ClassificationCounts counts={playout.stats.classification_counts} />
             </>
           )}
           <div className="repertoire-actions">
@@ -980,19 +973,17 @@ export default function RepertoireTrainer({
             {phase === 'summary' && (
               <div className="repertoire-coach">
                 <span className="eyebrow small">{t('repertoire.summary.eyebrow')}</span>
-                <div className="report-accuracy">
-                  <span>{t('repertoire.summary.firstTry')}</span>
-                  <b>{firstTryRate !== null ? `${firstTryRate}%` : '—'}</b>
-                  <small>
-                    {t('repertoire.summary.details', {
-                      firstTry: stats.firstTry,
-                      moves: stats.userMoves,
-                      completed: stats.linesCompleted,
-                      seen: linesSeen,
-                      total: totalLines
-                    })}
-                  </small>
-                </div>
+                <AccuracyCard
+                  label={t('repertoire.summary.firstTry')}
+                  accuracy={firstTryRate}
+                  note={t('repertoire.summary.details', {
+                    firstTry: stats.firstTry,
+                    moves: stats.userMoves,
+                    completed: stats.linesCompleted,
+                    seen: linesSeen,
+                    total: totalLines
+                  })}
+                />
 
                 {errorsList.length > 0 && (
                   <div className="report-moments">

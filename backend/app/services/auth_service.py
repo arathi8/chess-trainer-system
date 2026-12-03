@@ -10,9 +10,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from database import get_db
-from models import AuthSession, User, utcnow
-from routers.errors import ApiError
+from app.database import get_db
+from app.models import AuthSession, User, utcnow
+from app.routers.errors import ApiError
 
 SESSION_TTL = timedelta(days=30)
 

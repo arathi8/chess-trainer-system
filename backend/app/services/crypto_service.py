@@ -12,7 +12,7 @@ from typing import Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from paths import ENCRYPTION_KEY_FILE
+from app.paths import ENCRYPTION_KEY_FILE
 
 logger = logging.getLogger(__name__)
 

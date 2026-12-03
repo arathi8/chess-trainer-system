@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from models import UserPresence, utcnow
+from app.models import UserPresence, utcnow
 
 # The app reports in every 30 seconds. Browsers slow down timers in background tabs, so a user
 # counts as online for three times that long.

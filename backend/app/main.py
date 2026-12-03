@@ -5,10 +5,10 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from database import init_db
-from routers import auth, coach, engine, report, repertoire, users
-from routers.errors import register_error_handlers
-from services.openings_service import load_openings
+from app.database import init_db
+from app.routers import auth, coach, engine, report, repertoire, users
+from app.routers.errors import register_error_handlers
+from app.services.openings_service import load_openings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -40,4 +40,4 @@ register_error_handlers(app)
 
 
 if __name__ == "__main__":
-    uvicorn.run("chess_trainer_system_server:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

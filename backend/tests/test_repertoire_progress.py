@@ -1,7 +1,7 @@
 """The repertoire progress saved for the signed-in user."""
 
 from conftest import register
-from services.repertoire_service import line_keys
+from app.services.repertoire_service import line_keys
 
 OPENING = "Alekhine Defense"
 

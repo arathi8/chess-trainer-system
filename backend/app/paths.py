@@ -3,7 +3,7 @@ its own location, so moving a module does not move the files it reads."""
 
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 # This machine's state, created on first use and kept out of git: the SQLite database (unless
 # DATABASE_URL picks another one) and the key that encrypts saved API keys (unless ENCRYPTION_KEY is set).

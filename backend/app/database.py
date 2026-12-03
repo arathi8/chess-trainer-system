@@ -9,7 +9,7 @@ from typing import Iterator
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from paths import DATABASE_FILE
+from app.paths import DATABASE_FILE
 
 DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DATABASE_FILE}"
 
@@ -42,7 +42,7 @@ class Base(DeclarativeBase):
 
 def init_db() -> None:
     """Creates any missing tables. There are no migrations: existing tables are left untouched."""
-    import models  # noqa: F401  (registers the tables on Base.metadata)
+    from app import models  # noqa: F401  (registers the tables on Base.metadata)
 
     Base.metadata.create_all(engine)
 

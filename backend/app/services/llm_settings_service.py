@@ -2,9 +2,9 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from models import User
-from services import crypto_service
-from services.llm_service import DEFAULT_PROVIDER
+from app.models import User
+from app.services import crypto_service
+from app.services.llm_service import DEFAULT_PROVIDER
 
 SETTINGS_FIELDS = {"provider", "api_key", "model", "base_url"}
 

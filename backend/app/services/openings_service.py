@@ -9,7 +9,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 import chess
 import chess.pgn
 
-from paths import OPENINGS_FILE
+from app.paths import OPENINGS_FILE
 
 MAX_THEORY_MOVES = 6
 

@@ -17,7 +17,9 @@ def ensure_server_running():
         print("⚠️  Server offline. Starting the FastAPI server in the background...")
         try:
             subprocess.Popen(
-                [sys.executable, "-m", "uvicorn", "chess_trainer_system_server:app", "--port", "8000"],
+                [sys.executable, "-m", "uvicorn", "app.main:app", "--port", "8000"],
+                # The app package is found from backend/, wherever the CLI is run from.
+                cwd=Path(__file__).resolve().parent,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL
             )

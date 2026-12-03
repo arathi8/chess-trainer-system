@@ -5,8 +5,8 @@ from typing import Annotated, Callable, Optional
 
 from fastapi import APIRouter, Depends, Header
 
-from routers.errors import ApiError
-from schemas import (
+from app.routers.errors import ApiError
+from app.schemas import (
     CoachMoveRequest,
     CoachOpeningIntroRequest,
     CoachReportRequest,
@@ -16,8 +16,8 @@ from schemas import (
     LLMProvidersResponse,
     LLMRequest,
 )
-from services.auth_service import OptionalUser
-from services.llm_service import (
+from app.services.auth_service import OptionalUser
+from app.services.llm_service import (
     LLMError,
     LLMNotConfiguredError,
     generate_game_report,
@@ -27,9 +27,9 @@ from services.llm_service import (
     generate_translation,
     get_provider_options,
 )
-from services.llm_settings_service import resolve_llm_settings
-from services.language import DEFAULT_LANGUAGE, LANGUAGES
-from services.repertoire_service import (
+from app.services.llm_settings_service import resolve_llm_settings
+from app.services.language import DEFAULT_LANGUAGE, LANGUAGES
+from app.services.repertoire_service import (
     NotInTheoryError,
     UnknownOpeningError,
     opening_overview,

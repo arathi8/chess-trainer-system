@@ -5,10 +5,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database import get_db
-from models import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
-from routers.errors import ApiError
-from schemas import (
+from app.database import get_db
+from app.models import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
+from app.routers.errors import ApiError
+from app.schemas import (
     Color,
     FriendAddRequest,
     FriendOut,
@@ -25,12 +25,12 @@ from schemas import (
     UserProfile,
     UserPublic,
 )
-from services import crypto_service, presence_service
-from services.auth_service import get_current_user
-from services.game_service import InvalidPGNError, read_headers, validate_pgn
-from services.llm_service import get_provider_options
-from services.photo_service import MAX_PHOTO_BYTES, detect_image_type
-from services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
+from app.services import crypto_service, presence_service
+from app.services.auth_service import get_current_user
+from app.services.game_service import InvalidPGNError, read_headers, validate_pgn
+from app.services.llm_service import get_provider_options
+from app.services.photo_service import MAX_PHOTO_BYTES, detect_image_type
+from app.services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
 
 router = APIRouter(prefix="/api/users/me", tags=["users"])
 

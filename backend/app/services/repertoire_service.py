@@ -9,7 +9,7 @@ from typing import Any, Dict, FrozenSet, List, Optional
 
 import chess
 
-from services.openings_service import OpeningLine, load_openings, position_key
+from app.services.openings_service import OpeningLine, load_openings, position_key
 
 
 class UnknownOpeningError(ValueError):

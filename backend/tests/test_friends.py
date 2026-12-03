@@ -3,10 +3,10 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-import database
+from app import database
 from conftest import register
-from models import UserPresence, utcnow
-from services import presence_service
+from app.models import UserPresence, utcnow
+from app.services import presence_service
 
 
 @pytest.fixture()

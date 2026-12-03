@@ -2,11 +2,11 @@
 
 from fastapi import APIRouter
 
-from routers.errors import ApiError
+from app.routers.errors import ApiError
 
-from schemas import GameStatsRequest, GameStatsResponse
-from services.openings_service import identify_opening
-from services.report_service import compute_game_stats
+from app.schemas import GameStatsRequest, GameStatsResponse
+from app.services.openings_service import identify_opening
+from app.services.report_service import compute_game_stats
 
 router = APIRouter(prefix="/api/report", tags=["report"])
 

@@ -1,21 +1,17 @@
 import random
-import sys
-from pathlib import Path
 
 import chess
 import chess.engine
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from services.engine_service import (  # noqa: E402
+from app.services.engine_service import (
     choose_lenient_move,
     choose_varied_move,
     find_stockfish,
     get_engine_move,
 )
-from services.openings_service import identify_opening  # noqa: E402
-from services.report_service import (  # noqa: E402
+from app.services.openings_service import identify_opening
+from app.services.report_service import (
     compute_game_stats,
     error_tags,
     game_phase,
@@ -177,7 +173,7 @@ def test_engine_move_rejects_invalid_fen():
 @needs_stockfish
 def test_engine_endpoints():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     position = client.post("/api/engine/position", json={"fen": chess.STARTING_FEN})
@@ -198,7 +194,7 @@ def test_engine_endpoints():
 
 def test_game_stats_endpoint():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     response = client.post(
@@ -216,7 +212,7 @@ def test_game_stats_endpoint():
 
 def test_game_report_endpoint():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     stats = client.post(
@@ -299,7 +295,7 @@ def test_report_prompt_includes_opening_section():
 # --- per-move coach ---
 
 def test_semantic_prompt_for_opponent_move():
-    from services.llm_service import generate_prompt
+    from app.services.llm_service import generate_prompt
 
     move_analysis = HUNG_BISHOP  # a Blunder losing 30% win chance
 
@@ -334,7 +330,7 @@ def test_played_move_from_the_two_positions():
 
 
 def test_semantic_prompts_ask_for_pgn_notation():
-    from services.llm_service import generate_prompt
+    from app.services.llm_service import generate_prompt
 
     move_prompt = generate_prompt(HUNG_BISHOP, language="en")
     assert "PGN notation" in move_prompt

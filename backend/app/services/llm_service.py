@@ -2,8 +2,8 @@ from typing import Dict, Any, List, Optional
 
 from openai import OpenAI, APIError as OpenAIAPIError
 
-from services.language import DEFAULT_LANGUAGE, LANGUAGES, answer_language
-from services.report_service import (
+from app.services.language import DEFAULT_LANGUAGE, LANGUAGES, answer_language
+from app.services.report_service import (
     PGN_NOTATION_RULE,
     format_san_line,
     generate_report_prompt,

@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 import chess
 import chess.engine
 
-from paths import STOCKFISH_DIR
+from app.paths import STOCKFISH_DIR
 
 # Training games: during the first GRACE_FULLMOVES the engine avoids moves that push its
 # win probability above GRACE_WIN_CAP, so early mistakes are not punished at once.

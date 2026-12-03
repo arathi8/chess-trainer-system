@@ -3,12 +3,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database import get_db
-from models import AuthSession, User
-from routers.errors import ApiError
-from schemas import AuthResponse, LoginRequest, RegisterRequest
-from services import presence_service
-from services.auth_service import (
+from app.database import get_db
+from app.models import AuthSession, User
+from app.routers.errors import ApiError
+from app.schemas import AuthResponse, LoginRequest, RegisterRequest
+from app.services import presence_service
+from app.services.auth_service import (
     authenticate,
     create_session,
     get_current_session,

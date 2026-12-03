@@ -2,7 +2,7 @@
 
 import pytest
 
-from services import engine_service
+from app.services import engine_service
 
 
 def test_the_bundled_binary_is_found_in_backend_stockfish(tmp_path, monkeypatch):

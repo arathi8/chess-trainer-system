@@ -1,11 +1,6 @@
-import sys
-from pathlib import Path
-
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from services.repertoire_service import (  # noqa: E402
+from app.services.repertoire_service import (
     UnknownOpeningError,
     belongs_to,
     build_repertoire_tree,
@@ -89,7 +84,7 @@ def test_unknown_opening():
 
 def test_repertoire_endpoints():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     response = client.get("/api/repertoire/catalog")
@@ -129,13 +124,13 @@ FAKE_MOVE_ANALYSIS = {
 def client():
     """The coach endpoints take Stockfish's results in the request, so these tests do not need the engine."""
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     return TestClient(app)
 
 
 def test_opening_overview_lists_main_variations():
-    from services.repertoire_service import opening_overview
+    from app.services.repertoire_service import opening_overview
 
     overview = opening_overview("Sicilian Defense")
     assert overview["reference_line"] == "1. e4 c5"
@@ -147,7 +142,7 @@ def test_opening_overview_lists_main_variations():
 
 
 def test_theory_move_context():
-    from services.repertoire_service import NotInTheoryError, theory_move_context
+    from app.services.repertoire_service import NotInTheoryError, theory_move_context
 
     ctx = theory_move_context(NAJDORF, NAJDORF_UCIS)
     assert ctx["move_san"] == "a6" and ctx["mover"] == "black" and ctx["ply"] == 9

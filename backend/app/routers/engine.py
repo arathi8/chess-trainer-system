@@ -2,9 +2,9 @@
 
 from fastapi import APIRouter
 
-from routers.errors import ApiError
+from app.routers.errors import ApiError
 
-from schemas import (
+from app.schemas import (
     EngineAnalysisRequest,
     EngineMoveRequest,
     EngineMoveResponse,
@@ -12,7 +12,7 @@ from schemas import (
     MoveAnalysis,
     PositionAnalysis,
 )
-from services.engine_service import get_engine_move, get_move_analysis, get_position_analysis
+from app.services.engine_service import get_engine_move, get_move_analysis, get_position_analysis
 
 router = APIRouter(prefix="/api/engine", tags=["engine"])
 

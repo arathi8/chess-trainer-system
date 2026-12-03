@@ -28,8 +28,8 @@ def test_only_offered_languages_are_accepted(api):
 
 
 def test_the_interface_and_the_coach_offer_the_same_languages():
-    from schemas import Language
-    from services.language import LANGUAGES
+    from app.schemas import Language
+    from app.services.language import LANGUAGES
 
     assert set(get_args(Language)) == set(LANGUAGES)
 

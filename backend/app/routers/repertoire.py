@@ -2,10 +2,10 @@
 
 from fastapi import APIRouter
 
-from routers.errors import ApiError
+from app.routers.errors import ApiError
 
-from schemas import RepertoireCatalogResponse, RepertoireTreeResponse
-from services.repertoire_service import UnknownOpeningError, build_repertoire_tree, list_repertoire_catalog
+from app.schemas import RepertoireCatalogResponse, RepertoireTreeResponse
+from app.services.repertoire_service import UnknownOpeningError, build_repertoire_tree, list_repertoire_catalog
 
 router = APIRouter(prefix="/api/repertoire", tags=["repertoire"])
 

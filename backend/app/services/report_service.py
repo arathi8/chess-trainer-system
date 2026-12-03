@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 import chess
 
-from services.language import DEFAULT_LANGUAGE, answer_language
+from app.services.language import DEFAULT_LANGUAGE, answer_language
 
 ERROR_CLASSIFICATIONS = ("Inaccuracy", "Mistake", "Blunder")
 SERIOUS_CLASSIFICATIONS = ("Mistake", "Blunder")

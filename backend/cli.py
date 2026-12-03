@@ -97,9 +97,10 @@ def run_analysis_via_api(fen: str, move: str, output_file: str = None) -> None:
         engine_data = engine_resp.json()
 
         print("🧠 Generating the trainer prompt...")
+        # The CLI takes no API key: it asks for the prompt the coach would send ("prompt only" provider).
         evaluation_resp = requests.post(
             f"{API_BASE_URL}/coach/move",
-            json={"move_analysis": engine_data}
+            json={"move_analysis": engine_data, "provider": "prompt"}
         )
         evaluation_resp.raise_for_status()
         evaluation_data = evaluation_resp.json()["text"]

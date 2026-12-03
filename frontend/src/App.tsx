@@ -7,7 +7,6 @@ import GameBoard from './components/GameBoard'
 import AuthModal from './components/AuthModal'
 import ProfilePage from './components/ProfilePage'
 import FriendsBar from './components/FriendsBar'
-import LanguageSwitcher from './components/LanguageSwitcher'
 import type { GameMode } from './components/GameBoard'
 import RepertoirePicker from './components/RepertoirePicker'
 import type { RepertoireSelection } from './components/RepertoirePicker'
@@ -20,7 +19,7 @@ import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
 import { useCoachSettings } from './useCoachSettings'
 import i18n from './i18n'
-import { useLanguage } from './i18n/useLanguage'
+import { LanguageContext, useLanguage } from './i18n/useLanguage'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
 
@@ -41,7 +40,7 @@ function App() {
   usePresence(user?.id ?? null)
 
   // The interface language, saved in the profile when logged in.
-  const { language, changeLanguage } = useLanguage(user, setUser)
+  const languageState = useLanguage(user, setUser)
 
   // The LLM settings saved in the profile, and whether the coach has settings to use.
   const { saved: savedLLMSettings, setSaved: setSavedLLMSettings, coach } = useCoachSettings(user, llmConfig)
@@ -163,7 +162,7 @@ function App() {
   }
 
   return (
-    <>
+    <LanguageContext.Provider value={languageState}>
       {screen === 'home' && (
         <LandingPage 
           user={user}
@@ -241,7 +240,6 @@ function App() {
       )}
 
       {user && <FriendsBar state={friendsState} />}
-      <LanguageSwitcher language={language} onChange={changeLanguage} />
 
       {authModalOpen && (
         <AuthModal
@@ -249,7 +247,7 @@ function App() {
           onCancel={() => setAuthModalOpen(false)}
         />
       )}
-    </>
+    </LanguageContext.Provider>
   )
 }
 

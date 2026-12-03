@@ -6,6 +6,7 @@ import type { RepertoireFamily, RepertoireOpening } from '../api/repertoire'
 import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Close } from './icons'
+import LanguageSwitcher from './LanguageSwitcher'
 
 export interface RepertoireSelection {
   opening: RepertoireOpening
@@ -86,9 +87,12 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
           <span className="brand-mark">♞</span>
           <span>chess<span className="gold">trainer</span></span>
         </button>
-        <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
-          <Close />
-        </button>
+        <div className="top-actions">
+          <LanguageSwitcher />
+          <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
+            <Close />
+          </button>
+        </div>
       </header>
 
       <section className="repertoire-layout">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Chess } from 'chess.js'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Close, FileUp } from './icons'
+import LanguageSwitcher from './LanguageSwitcher'
 
 interface LoadPGNPageProps {
   onPGNLoaded: (pgn: string) => void
@@ -56,9 +57,12 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           <span className="brand-mark">♞</span>
           <span>chess<span className="gold">trainer</span></span>
         </button>
-        <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
-          <Close />
-        </button>
+        <div className="top-actions">
+          <LanguageSwitcher />
+          <button className="icon-btn" onClick={onBack} aria-label={t('common.close')}>
+            <Close />
+          </button>
+        </div>
       </header>
       <section className="loader-card">
         <div className="upload-icon">

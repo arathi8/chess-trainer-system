@@ -4,6 +4,7 @@ import type { UserProfile } from '../api/account'
 import { Trans, useTranslation } from 'react-i18next'
 import Avatar from './Avatar'
 import { ArrowRight, Book, Plus, Upload } from './icons'
+import LanguageSwitcher from './LanguageSwitcher'
 
 interface LandingPageProps {
   user: UserProfile | null
@@ -27,6 +28,7 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
           <span>chess<span className="gold">trainer</span></span>
         </div>
         <div className="header-actions">
+          <LanguageSwitcher />
           <span className="beta">BETA</span>
           {user ? (
             <button className="user-chip" onClick={onProfile}>

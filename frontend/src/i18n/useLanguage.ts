@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { updateProfile } from '../api/account'
 import type { UserProfile } from '../api/account'
@@ -27,4 +27,13 @@ export function useLanguage(user: UserProfile | null, onUserChange: (user: UserP
   }
 
   return { language: currentLanguage(), changeLanguage }
+}
+
+// The language and how to change it, for the switcher in every screen's header (provided by App).
+export const LanguageContext = createContext<ReturnType<typeof useLanguage> | null>(null)
+
+export function useLanguageContext() {
+  const value = useContext(LanguageContext)
+  if (!value) throw new Error('useLanguageContext needs a LanguageContext provider')
+  return value
 }

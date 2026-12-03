@@ -9,6 +9,7 @@ import LLMProfileSettings from './LLMProfileSettings'
 import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from './icons'
+import LanguageSwitcher from './LanguageSwitcher'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
 const formatDate = (iso: string, language: string) =>
@@ -172,6 +173,7 @@ export default function ProfilePage({
           <span>chess<span className="gold">trainer</span></span>
         </button>
         <div className="top-actions">
+          <LanguageSwitcher />
           <button className="outline-btn" onClick={onBack}>
             <ArrowLeft /> {t('profile.home')}
           </button>

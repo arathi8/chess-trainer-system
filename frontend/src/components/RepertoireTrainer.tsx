@@ -40,6 +40,7 @@ import { errorText } from '../api/client'
 import type { RepertoireSelection } from './RepertoirePicker'
 import { resolvePgnOnLines } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
+import LanguageSwitcher from './LanguageSwitcher'
 
 type Phase = 'intro' | 'drill' | 'line-complete' | 'playout' | 'summary'
 
@@ -750,6 +751,7 @@ export default function RepertoireTrainer({
           <span>chess<span className="gold">trainer</span></span>
         </button>
         <div className="top-actions">
+          <LanguageSwitcher />
           {phase !== 'summary' && phase !== 'intro' && tree && (
             <button className="outline-btn" onClick={openSummary}>{t('repertoire.sessionSummary')}</button>
           )}

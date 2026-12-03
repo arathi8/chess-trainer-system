@@ -14,8 +14,7 @@ interface FriendsBarProps {
   state: FriendsState
 }
 
-// A bar docked at the bottom-left corner of every screen while someone is logged in (the language
-// switcher takes the bottom-right one).
+// A bar docked at the bottom-left corner of every screen while someone is logged in.
 export default function FriendsBar({ state }: FriendsBarProps) {
   const { t } = useTranslation()
   const { friends, requests, error, sendRequest, acceptRequest, deleteRequest } = state

@@ -31,6 +31,7 @@ import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, plyFromFen, s
 import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
+import LanguageSwitcher from './LanguageSwitcher'
 
 // training: play Stockfish with feedback hidden until the end; review: analyse an imported PGN
 export type GameMode = 'training' | 'review'
@@ -563,6 +564,7 @@ export default function GameBoard({
         </button>
 
         <div className="top-actions">
+          <LanguageSwitcher />
           {!gameFinished && (
             <button className="outline-btn" onClick={() => setResignOpen(true)}>
               {t('game.resign')}

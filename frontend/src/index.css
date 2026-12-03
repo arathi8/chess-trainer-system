@@ -157,8 +157,7 @@ button {
 .chat-head>div:nth-child(2){flex:1}
 .chat-head b{font-size:12px;display:block}
 .chat-head span{font-size:10px;color:#7f897d;display:block;margin-top:4px}
-/* The extra bottom padding lets the panel's last items scroll clear of the language switcher. */
-.chat-content{padding:20px 20px 64px;flex:1;overflow-y:auto}
+.chat-content{padding:20px;flex:1;overflow-y:auto}
 .message{margin:18px 0;font-size:12px;line-height:1.6;color:#c1c5bd}
 .message.system{color:#8b9487;font-style:italic;font-size:11px}
 .game-layout.finished{grid-template-columns:270px minmax(500px,1fr) 400px}
@@ -465,8 +464,8 @@ button:disabled{opacity:.6;cursor:default}
 .pgn-move:hover{background:#b8955724;border-bottom-color:transparent}
 .pgn-move:focus-visible{outline:1px solid var(--gold);outline-offset:1px}
 
-/* Language switcher: docked bottom-right on every screen (the friends bar is bottom-left) */
-.language-switcher{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;background:var(--panel);border:1px solid #3a4038;border-radius:999px;padding:3px;box-shadow:0 8px 25px #00000066}
+/* Language switcher, in every screen's header */
+.language-switcher{display:flex;background:var(--panel);border:1px solid #3a4038;border-radius:999px;padding:3px}
 .language-switcher button{background:none;border:0;border-radius:999px;padding:6px 11px;color:#abb0a8;font-size:11px;font-weight:800;letter-spacing:.6px;cursor:pointer}
 .language-switcher button:hover{color:#e5e4db}
 .language-switcher button.active{background:var(--gold-light);color:#1d211a}

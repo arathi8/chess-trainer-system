@@ -234,6 +234,10 @@ button {
 .coach-section[open]>summary svg{transform:rotate(180deg)}
 .coach-section-body>:first-child{margin-top:2px}
 .coach-section-body>:last-child{margin-bottom:6px}
+/* A move's explanation in its panel (MoveCoachPanel with `expandable`): the report's section style, unframed. */
+.move-coach .coach-panel-text{margin-top:8px}
+.move-coach .coach-panel-text:last-child{border-bottom:0}
+.move-coach .coach-panel-text>.report-section-body .message{margin-top:0}
 .report-section-body .eval-graph{margin:0}
 .report-section-body .report-phases,.report-section-body .report-moments{margin-bottom:0}
 .report-moments button{text-align:left;background:#202520;border:1px solid #30372e;border-radius:5px;padding:9px 11px;color:#c1c5bd;display:flex;flex-direction:column;gap:3px;cursor:pointer}
@@ -322,7 +326,7 @@ button {
 .repertoire-offbook p{margin:4px 0}
 .repertoire-offbook b{color:var(--gold-light)}
 .repertoire-intro{background:#202520;border:1px solid #30372e;border-radius:6px;padding:9px 12px;margin-bottom:12px}
-.repertoire-intro summary{cursor:pointer;font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase}
+.repertoire-intro>summary{cursor:pointer;font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase}
 .repertoire-intro .message{margin:10px 0 0}
 .repertoire-progress{margin-top:22px;padding-top:14px;border-top:1px solid #2a2e2a}
 .repertoire-progress summary{cursor:pointer;display:flex;flex-direction:column;gap:7px;font-size:11px;color:var(--gold);letter-spacing:.5px;list-style:none}

@@ -578,6 +578,7 @@ export const en: Messages = {
   },
   coach: {
     translating: "Translating the coach's text...",
+    analysisTitle: "Coach's analysis",
     tryAgain: 'Try again'
   },
   errors: {

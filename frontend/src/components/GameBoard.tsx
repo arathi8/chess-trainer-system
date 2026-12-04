@@ -668,6 +668,7 @@ export default function GameBoard({
         </>
       }
       askLabel={t('game.explainMove')}
+      expandable={t('coach.analysisTitle')}
       thinkingLabel={t('game.analysing')}
       texts={coachTexts}
       textKey={`move:${coachNode.id}`}

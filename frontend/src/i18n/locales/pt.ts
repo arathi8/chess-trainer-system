@@ -583,6 +583,8 @@ export const pt = {
   },
   coach: {
     translating: 'Traduzindo o texto do treinador...',
+    // The title of a move's explanation once written, a part that opens and closes (MoveCoachPanel).
+    analysisTitle: 'Análise do treinador',
     tryAgain: 'Tentar de novo'
   },
   // Codes the backend answers errors with (backend/app/routers/errors.py), plus the client's own.

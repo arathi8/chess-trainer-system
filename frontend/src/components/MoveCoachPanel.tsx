@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import CoachTextView from './CoachTextView'
+import { ChevronDown } from './icons'
 import type { PgnPlayable } from './CoachMarkdown'
 import type { PgnMoveRef } from '../pgnLinks'
 import type { CoachTexts } from '../useCoachTexts'
@@ -22,6 +23,9 @@ interface MoveCoachPanelProps {
   onConfigureLLM: () => void
   playable: PgnPlayable
   onPlayMove: (move: PgnMoveRef) => void
+  // Once written, the text is a part that opens and closes, titled `expandable`, with its sections opening and
+  // closing inside (the move's explanation, "why this move?"); without it, the text shows as it is.
+  expandable?: string
 }
 
 // The coach's explanation of one move, in every mode: "explain the selected move" after a game, "why this
@@ -40,9 +44,21 @@ export default function MoveCoachPanel({
   panelRef,
   onConfigureLLM,
   playable,
-  onPlayMove
+  onPlayMove,
+  expandable
 }: MoveCoachPanelProps) {
   const view = texts.view(textKey)
+  const coachText = (
+    <CoachTextView
+      texts={texts}
+      textKey={textKey}
+      onRetry={onAsk}
+      onConfigureLLM={onConfigureLLM}
+      playable={playable}
+      onPlayMove={onPlayMove}
+      sections={Boolean(expandable)}
+    />
+  )
   return (
     <div className={`move-coach${leaving ? ' leaving' : ''}`} ref={panelRef}>
       <span className="eyebrow small">{eyebrow}</span>
@@ -53,14 +69,17 @@ export default function MoveCoachPanel({
         </button>
       )}
       {notice}
-      <CoachTextView
-        texts={texts}
-        textKey={textKey}
-        onRetry={onAsk}
-        onConfigureLLM={onConfigureLLM}
-        playable={playable}
-        onPlayMove={onPlayMove}
-      />
+      {expandable && view.text ? (
+        <details className="report-section coach-panel-text" open>
+          <summary>
+            <span>{expandable}</span>
+            <ChevronDown />
+          </summary>
+          <div className="report-section-body">{coachText}</div>
+        </details>
+      ) : (
+        coachText
+      )}
     </div>
   )
 }

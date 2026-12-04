@@ -102,6 +102,10 @@ SECTION_TITLES = (
     '(e.g. "**Title**:"), then its text.'
 )
 
+# A move's explanation (generate_prompt, generate_theory_move_prompt) is short, in a few titled sections the
+# interface shows as parts that open and close.
+SHORT_SECTIONS = "Keep it short: up to 150 words in total, one to three sentences per section."
+
 
 PGN_NOTATION_RULE = (
     "Move notation: whenever you mention a move or a sequence of moves, write it in PGN notation (SAN with move "
@@ -169,24 +173,33 @@ def generate_prompt(
 
     if study:
         prompt = (
-            studied_game_line(study) + f" Explain the move {player} played, like a chess coach: the idea behind it "
-            "and how good it was compared with the engine's suggested best move. Then what it meant for "
-            f"{other}: if it was a mistake, how {other} could exploit or punish it; if it was strong, which threat "
-            f"or plan it created and how {other} could respond. Focus on a short answer."
+            studied_game_line(study) + f" Explain the move {player} played, like a chess coach, using Markdown, with "
+            "the three sections below, in this order. " + SECTION_TITLES + "\n"
+            f"- {player}'s idea: the idea behind the move.\n"
+            "- Compared with the best move: how good it was compared with the engine's suggested best move.\n"
+            f"- What it meant for {other}: if it was a mistake, how {other} could exploit or punish it; if it was "
+            f"strong, which threat or plan it created and how {other} could respond.\n" + SHORT_SECTIONS
         )
     elif by_opponent:
         prompt = (
             "The user wants to understand a move played by their OPPONENT, not by the user. "
-            "Explain it like a chess coach talking to the user: what the opponent's idea was and how good the move was "
-            "compared with the engine's suggested best move. Then tell the user what it means for them: if it was a "
-            "mistake, how the user could exploit or punish it; if it was strong, which threat or plan it creates and "
-            "how the user should respond. Always refer to it as the opponent's move. Focus on a short answer."
+            "Explain it like a chess coach talking to the user, using Markdown, with the three sections below, in "
+            "this order. " + SECTION_TITLES + "\n"
+            "- The opponent's idea: what the opponent was aiming for with the move.\n"
+            "- Compared with the best move: how good the move was compared with the engine's suggested best move.\n"
+            "- What it means for you: if it was a mistake, how the user could exploit or punish it; if it was "
+            "strong, which threat or plan it creates and how the user should respond.\n"
+            "Always refer to it as the opponent's move. " + SHORT_SECTIONS
         )
     else:
         prompt = (
             "The user wants to understand the engine evaluation of this position. "
-            "Explain it like a chess coach, comparing the suggested best move with the played move. "
-            "Focus on a short answer."
+            "Explain it like a chess coach, comparing the suggested best move with the played move, using Markdown, "
+            "with the three sections below, in this order. " + SECTION_TITLES + "\n"
+            "- The move played: its idea and how good it was.\n"
+            "- The best move: what the engine's suggested best move does better, or why the played move was the "
+            "best.\n"
+            "- What to take away: one practical lesson for similar positions.\n" + SHORT_SECTIONS
         )
 
     prompt += " " + PGN_NOTATION_RULE
@@ -497,10 +510,12 @@ def generate_theory_move_prompt(
         f"The student is training {opening_name} with {side} and wants to understand the move {move_label}, "
         + ("played by the student (a theory move of their repertoire)." if by_user
            else "played by the opponent (a theoretical reply)."),
-        "Explain in up to 150 words: the idea of the move, what it prepares or prevents, and why theory prefers "
-        "it in this position. "
-        + ("If there are theoretical alternatives, compare them briefly."
-           if by_user else "Then say how the student should reply, using the theoretical moves given."),
+        "Explain it using Markdown, with the three sections below, in this order. " + SECTION_TITLES,
+        "- The idea: what the move aims for, and what it prepares or prevents.",
+        "- Why theory plays it: why theory prefers it in this position.",
+        ("- The alternatives: compare the theoretical alternatives briefly (or say there are none)."
+         if by_user else "- How to reply: how the student should reply, using the theoretical moves given."),
+        SHORT_SECTIONS,
         "",
         "--- THEORY CONTEXT ---",
         f"Line up to the move: {format_san_line(context['line_sans'])}",

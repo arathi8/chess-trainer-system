@@ -664,6 +664,7 @@ export default function RepertoireTrainer({
           />
         }
         askLabel={t('repertoire.why.ask')}
+        expandable={t('coach.analysisTitle')}
         thinkingLabel={t('repertoire.why.thinking')}
         texts={coachTexts}
         textKey={explanationKey as string}
@@ -872,6 +873,7 @@ export default function RepertoireTrainer({
                 <CoachTextView
                   texts={coachTexts}
                   textKey="intro"
+                  sections
                   loadingLabel={t('repertoire.intro.preparing')}
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
@@ -892,6 +894,7 @@ export default function RepertoireTrainer({
                 <CoachTextView
                   texts={coachTexts}
                   textKey="intro"
+                  sections
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
                   playable={pgnPlayable()}

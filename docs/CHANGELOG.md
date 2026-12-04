@@ -2,7 +2,7 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
-## 2026-12-04 — synced up to `a2b40f5` (branch `feat/saved-game-analysis`)
+## 2026-12-04 — synced up to `8423fd4` (branch `feat/saved-game-analysis`)
 
 | Commit(s) | Change in the code | Documents updated |
 |---|---|---|
@@ -11,6 +11,7 @@ Each entry records one sync of this folder with the code. The most recent is at 
 | `e0c7699` | The evaluation graph at the top of the report (`EvalGraph`), from the moves' analyses | 01 (F6), 02 (modules) |
 | `b85c076`, `96e2d4d` | The report in sections that open and close (`ReportSection`), and each section of the coach's report too (`splitCoachSections`) | 01 (F6), 02 (modules) |
 | `a2b40f5` | Move explanations and "why this move?" written in short titled sections (`SHORT_SECTIONS`), shown as a "Coach's analysis" part that opens and closes with its sections inside; the opening's presentation in sections too | 01 (F7), 02 (modules) |
+| `8423fd4` | The profile's games in one "Saved games" section with three parts (against Stockfish, famous, imported); `Collapsible` shared by the report, the move explanation and the profile | 01 (F6, F16, F21), 02 (modules) |
 
 ## 2026-12-04 — synced up to `af5307a` (branch `feat/learning-path`)
 

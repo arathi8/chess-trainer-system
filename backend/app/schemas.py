@@ -124,6 +124,8 @@ class LLMSettingsOut(BaseModel):
 # --- Engine (/api/engine): the only endpoints that run Stockfish ---
 
 Color = Literal["white", "black"]
+# The player's category, cut from their rating (rating_service.category).
+Category = Literal["beginner", "intermediate", "advanced", "expert"]
 
 
 class PositionAnalysis(BaseModel):
@@ -198,6 +200,9 @@ class LLMRequest(BaseModel):
     api_key: Optional[str] = None
     model: Optional[str] = None
     base_url: Optional[str] = None
+    # The player's category, for how deep the coach goes. Omitted, a logged-in user's own applies
+    # (rating_service.category of their rating); without either, the prompts carry no level.
+    level: Optional[Category] = None
 
 
 class CoachMoveRequest(LLMRequest):
@@ -307,7 +312,6 @@ class RepertoireNode(BaseModel):
 
 
 Platform = Literal["fide", "lichess", "chesscom_rapid", "chesscom_blitz"]
-Category = Literal["beginner", "intermediate", "advanced", "expert"]
 
 
 class RatingOut(BaseModel):

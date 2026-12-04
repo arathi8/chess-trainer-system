@@ -31,6 +31,7 @@ from app.services.llm_service import (
 )
 from app.services.llm_settings_service import resolve_llm_settings
 from app.prompts import DEFAULT_LANGUAGE, LANGUAGES
+from app.services import rating_service
 from app.services.position_service import strategic_features
 from app.services.repertoire_service import (
     NotInTheoryError,
@@ -52,6 +53,14 @@ def request_language(accept_language: Optional[str] = Header(None)) -> str:
 
 
 RequestLanguage = Annotated[str, Depends(request_language)]
+
+
+def player_level(payload: LLMRequest, user: OptionalUser) -> Optional[str]:
+    """How deep the coach goes: the request's level or, without one, the logged-in user's category (from their
+    estimated rating). None for an anonymous request without a level."""
+    if payload.level:
+        return payload.level
+    return rating_service.category(user.rating.rating) if user is not None and user.rating is not None else None
 
 
 def answer(payload: LLMRequest, user: OptionalUser, write: Callable[..., str]) -> CoachResponse:
@@ -78,7 +87,8 @@ def providers():
 def move(payload: CoachMoveRequest, user: OptionalUser, language: RequestLanguage):
     """Explains a move of a game from its analysis (/api/engine/analysis)."""
     return answer(payload, user, lambda **llm: generate_move_evaluation(
-        payload.move_analysis.model_dump(), mover=payload.mover, language=language, **llm,
+        payload.move_analysis.model_dump(), mover=payload.mover, language=language,
+        level=player_level(payload, user), **llm,
     ))
 
 
@@ -94,6 +104,7 @@ def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLan
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
             language=language,
+            level=player_level(payload, user),
             **llm,
         ))
     except KeyError as e:
@@ -108,7 +119,9 @@ def opening_intro(payload: CoachOpeningIntroRequest, user: OptionalUser, languag
     except UnknownOpeningError as e:
         raise ApiError(404, "unknown_opening", str(e), name=payload.name)
     analysis = payload.position_analysis.model_dump() if payload.position_analysis else None
-    return answer(payload, user, lambda **llm: generate_opening_intro(overview, payload.color, analysis, language=language, **llm))
+    return answer(payload, user, lambda **llm: generate_opening_intro(
+        overview, payload.color, analysis, language=language, level=player_level(payload, user), **llm,
+    ))
 
 
 @router.post("/theory-move", response_model=CoachResponse)
@@ -122,7 +135,8 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: R
         raise ApiError(400, "not_in_theory", str(e))
     analysis = payload.move_analysis.model_dump() if payload.move_analysis else None
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
-        payload.name, payload.color, context, analysis, language=language, **llm,
+        payload.name, payload.color, context, analysis, language=language,
+        level=player_level(payload, user), **llm,
     ))
 
 
@@ -135,7 +149,8 @@ def position(payload: CoachPositionRequest, user: OptionalUser, language: Reques
         raise ApiError(400, "invalid_position", f"Invalid position: {e}")
     evaluation = payload.position_analysis.evaluation if payload.position_analysis else None
     return answer(payload, user, lambda **llm: generate_position_comment(
-        payload.fen, features, payload.last_move, evaluation, language=language, **llm,
+        payload.fen, features, payload.last_move, evaluation, language=language,
+        level=player_level(payload, user), **llm,
     ))
 
 

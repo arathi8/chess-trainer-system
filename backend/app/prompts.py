@@ -41,6 +41,40 @@ def answer_language(language: str = DEFAULT_LANGUAGE) -> str:
     )
 
 
+# How deep the coach goes, by the player's category (rating_service.category). Without a category (no rating,
+# no login), the prompts carry no guidance.
+LEVEL_GUIDANCE = {
+    "beginner": (
+        "The user is a beginner. Use simple words and explain any chess term you use; focus on one or two concrete "
+        "ideas (keeping pieces safe, developing them, castling, simple tactics) and keep sentences short."
+    ),
+    "intermediate": (
+        "The user is an intermediate club player. Common chess terms (open file, outpost, weak square, pawn "
+        "structure) need no definition; focus on the main plan and the strategic idea behind it."
+    ),
+    "advanced": (
+        "The user is an advanced player. Be precise and go deeper: pawn structures, piece placement, prophylaxis "
+        "and long-term plans; skip basic explanations."
+    ),
+    "expert": (
+        "The user is an expert. Be concise and technical: discuss subtle positional factors and the trade-offs "
+        "between plans, and never explain basics."
+    ),
+}
+LEVELS = tuple(LEVEL_GUIDANCE)
+
+
+def level_guidance(level: Optional[str]) -> Optional[str]:
+    """How complex the answer should be for the player's category; None without one."""
+    return LEVEL_GUIDANCE.get(level) if level else None
+
+
+def closing_lines(language: str = DEFAULT_LANGUAGE, level: Optional[str] = None) -> str:
+    """What closes every coach prompt: the player's level, when known, then the answer's language."""
+    guidance = level_guidance(level)
+    return (guidance + "\n" if guidance else "") + answer_language(language)
+
+
 # How each section of a structured answer starts: a title the model writes itself, so it is in the answer's
 # language (a title given ready-made, in English, gets copied as it is).
 SECTION_TITLES = (
@@ -85,7 +119,9 @@ def format_analysis_block(analysis: Dict[str, Any]) -> str:
     )
 
 
-def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language: str = DEFAULT_LANGUAGE) -> str:
+def generate_prompt(
+    move_analysis: Dict[str, Any], mover: str = "user", language: str = DEFAULT_LANGUAGE, level: Optional[str] = None
+) -> str:
     """Builds the complete semantic prompt anchoring the LLM to the engine's mathematical evaluation.
 
     `mover` is "user" when the user played the move, "opponent" when their opponent did.
@@ -130,7 +166,7 @@ def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language
             f"📉 Delta move: {move_delta}\n"
         )
 
-    return prompt + "\n" + answer_language(language)
+    return prompt + "\n" + closing_lines(language, level)
 
 
 # --- the post-game report (/api/coach/report) ---
@@ -172,6 +208,7 @@ def generate_report_prompt(
     lenient_plies: Optional[List[int]] = None,
     imported: bool = False,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
 ) -> str:
     intro = (
         "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
@@ -247,7 +284,7 @@ def generate_report_prompt(
     if pgn:
         lines += ["", "--- PGN ---", pgn]
 
-    lines += ["", answer_language(language)]
+    lines += ["", closing_lines(language, level)]
     return "\n".join(lines)
 
 
@@ -272,6 +309,7 @@ def generate_opening_intro_prompt(
     color: str,
     position_analysis: Optional[Dict[str, Any]] = None,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
 ) -> str:
     """Prompt to present an opening before the drill, from repertoire_service.opening_overview."""
     side = COLORS.get(color, color)
@@ -302,7 +340,7 @@ def generate_opening_intro_prompt(
         lines.append(format_analysis_block({**position_analysis, "label": "POSITION AT THE END OF THE REFERENCE LINE"}))
     else:
         lines += ["", ENGINE_UNAVAILABLE]
-    lines += ["", answer_language(language)]
+    lines += ["", closing_lines(language, level)]
     return "\n".join(lines)
 
 
@@ -312,6 +350,7 @@ def generate_theory_move_prompt(
     context: Dict[str, Any],
     move_analysis: Optional[Dict[str, Any]] = None,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
 ) -> str:
     """Prompt to explain why theory plays a move, from repertoire_service.theory_move_context."""
     side = COLORS.get(color, color)
@@ -347,7 +386,7 @@ def generate_theory_move_prompt(
         )
     else:
         lines += ["", ENGINE_UNAVAILABLE]
-    lines += ["", answer_language(language)]
+    lines += ["", closing_lines(language, level)]
     return "\n".join(lines)
 
 
@@ -414,6 +453,7 @@ def generate_position_comment_prompt(
     last_move: Optional[str] = None,
     evaluation: Optional[str] = None,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
 ) -> str:
     """Prompt to comment a position of a coached game after the opponent's move, from its strategic facts.
 
@@ -433,7 +473,7 @@ def generate_position_comment_prompt(
         *describe_position(features),
         (f"Stockfish's evaluation for White: {evaluation}" if evaluation else ENGINE_UNAVAILABLE),
         "",
-        answer_language(language),
+        closing_lines(language, level),
     ]
     return "\n".join(lines)
 

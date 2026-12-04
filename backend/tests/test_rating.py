@@ -65,3 +65,24 @@ def test_short_or_broken_assessments_are_refused(api):
     broken = api.post("/api/users/me/assessments", json={"stats": {"accuracy": 80}}, headers=headers)
     assert (broken.status_code, broken.json()["code"]) == (400, "invalid_game_stats")
     assert api.get("/api/users/me/rating").status_code == 401
+
+
+def test_the_coach_follows_the_players_level(api):
+    from test_coach import ITALIAN, MOVE
+
+    position = {"fen": ITALIAN, "color": "white", "last_move": "Bc5", "provider": "prompt"}
+    # Anonymous and without a level: no guidance.
+    text = api.post("/api/coach/position", json=position).json()["text"]
+    assert "The user is a" not in text
+    # The request's level.
+    text = api.post("/api/coach/position", json={**position, "level": "beginner"}).json()["text"]
+    assert "The user is a beginner" in text
+    # Signed in, the user's own category from their rating; the request's level still wins.
+    headers = register(api, "student")
+    api.put("/api/users/me/rating", json={"platform": "fide", "rating": 2100}, headers=headers)
+    text = api.post("/api/coach/move", json={**MOVE, "provider": "prompt"}, headers=headers).json()["text"]
+    assert "The user is an expert" in text
+    text = api.post("/api/coach/move", json={**MOVE, "provider": "prompt", "level": "beginner"}, headers=headers).json()["text"]
+    assert "The user is a beginner" in text
+    # The level line comes right before the language, at the end.
+    assert text.index("The user is a beginner") < text.index("Language: write your whole answer")

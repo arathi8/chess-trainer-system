@@ -4,12 +4,12 @@ from openai import OpenAI, APIError as OpenAIAPIError
 
 from app.prompts import (
     DEFAULT_LANGUAGE,
-    SYSTEM_PROMPT,
     generate_opening_intro_prompt,
     generate_prompt,
     generate_report_prompt,
     generate_theory_move_prompt,
     generate_translation_prompt,
+    system_prompt,
 )
 
 TIMEOUT = 60.0
@@ -63,9 +63,9 @@ def get_provider_options() -> Dict[str, Any]:
     return {"default_provider": DEFAULT_PROVIDER, "providers": providers}
 
 
-def format_prompt_only(prompt: str) -> str:
+def format_prompt_only(prompt: str, system: str) -> str:
     """Shows the full prompt (system + user) verbatim in a Markdown code block."""
-    return f"```text\n[SYSTEM]\n{SYSTEM_PROMPT}\n\n[USER]\n{prompt.strip()}\n```"
+    return f"```text\n[SYSTEM]\n{system}\n\n[USER]\n{prompt.strip()}\n```"
 
 
 class LLMService:
@@ -102,12 +102,12 @@ class LLMService:
             timeout=TIMEOUT
         )
 
-    def request(self, prompt: str) -> str:
+    def request(self, prompt: str, system: str) -> str:
         try:
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "system", "content": system},
                     {"role": "user", "content": prompt},
                 ],
             )
@@ -119,14 +119,17 @@ class LLMService:
 
 def complete_prompt(
     prompt: str,
+    language: str = DEFAULT_LANGUAGE,
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
-    """Sends the prompt to the configured LLM, or returns it as-is with the prompt-only provider."""
+    """Sends the prompt to the configured LLM, with the system prompt for `language`, or returns both as they are
+    with the prompt-only provider."""
+    system = system_prompt(language)
     if provider.lower() == PROMPT_ONLY_PROVIDER:
-        return format_prompt_only(prompt)
+        return format_prompt_only(prompt, system)
 
     llm_service = LLMService(
         provider=provider,
@@ -134,7 +137,7 @@ def complete_prompt(
         model=model,
         base_url=base_url,
     )
-    return llm_service.request(prompt)
+    return llm_service.request(prompt, system)
 
 
 def generate_move_evaluation(
@@ -152,7 +155,7 @@ def generate_move_evaluation(
     Instantiates the LLM service on demand using user-provided credentials or defaults.
     With the prompt-only provider, returns the generated prompt without calling any LLM.
     """
-    return complete_prompt(generate_prompt(move_analysis, mover, language), provider, api_key, model, base_url)
+    return complete_prompt(generate_prompt(move_analysis, mover, language), language, provider, api_key, model, base_url)
 
 
 def generate_game_report(
@@ -183,7 +186,7 @@ def generate_game_report(
         imported=imported,
         language=language,
     )
-    return complete_prompt(prompt, provider, api_key, model, base_url)
+    return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
 # --- repertoire training ---
 
@@ -199,7 +202,7 @@ def generate_opening_intro(
 ) -> str:
     """The coach's presentation of an opening. With the prompt-only provider, returns the prompt."""
     prompt = generate_opening_intro_prompt(overview, color, position_analysis, language)
-    return complete_prompt(prompt, provider, api_key, model, base_url)
+    return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
 
 def generate_theory_move_explanation(
@@ -215,7 +218,7 @@ def generate_theory_move_explanation(
 ) -> str:
     """Why theory plays a move. With the prompt-only provider, returns the prompt."""
     prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis, language)
-    return complete_prompt(prompt, provider, api_key, model, base_url)
+    return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
 
 def generate_translation(
@@ -229,4 +232,4 @@ def generate_translation(
     """A text the coach already wrote, translated into `language`: the same content, so the user does not get
     a different answer when switching languages. With the prompt-only provider, returns the prompt."""
     prompt = generate_translation_prompt(text, language)
-    return complete_prompt(prompt, provider, api_key, model, base_url)
+    return complete_prompt(prompt, language, provider, api_key, model, base_url)

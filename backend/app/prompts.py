@@ -2,7 +2,8 @@
 
 Each prompt is a function that takes data already computed (Stockfish's analysis, the game's statistics,
 the theory context) and returns the text; it picks and formats what goes in. Every prompt tells the model
-which language to answer in (`answer_language`): the request's, from its Accept-Language header. The
+which language to answer in, in the system prompt and at its end (`system_prompt`, `answer_language`): the
+request's, from its Accept-Language header. The
 services compute the data (report_service, repertoire_service) and call the LLM (llm_service).
 """
 
@@ -12,20 +13,40 @@ from app.services.report_service import format_san_line, pgn_move, played_move
 
 # --- shared by every prompt ---
 
-SYSTEM_PROMPT = "You are a chess expert assistant. Respond using Markdown formatting."
-
-# Language code → its name in the instruction.
+# Language code → its name in the instructions.
 LANGUAGES = {"pt": "Brazilian Portuguese", "en": "English"}
 DEFAULT_LANGUAGE = "pt"
 
 
-def answer_language(language: str = DEFAULT_LANGUAGE) -> str:
-    """The instruction on the language of the answer, for `language` (the default one when it is not offered)."""
-    name = LANGUAGES.get(language, LANGUAGES[DEFAULT_LANGUAGE])
+def language_name(language: str = DEFAULT_LANGUAGE) -> str:
+    """The name of `language` in the instructions (the default language when it is not offered)."""
+    return LANGUAGES.get(language, LANGUAGES[DEFAULT_LANGUAGE])
+
+
+def system_prompt(language: str = DEFAULT_LANGUAGE) -> str:
+    """The system prompt of every call. It states the answer's language, as models follow the system prompt most
+    closely: the prompts are in English, and without it they tend to copy their English titles."""
     return (
-        f"Language: write your whole answer in {name}. Keep every move exactly as the data writes it, in "
-        "PGN notation with English piece letters, whatever the language of the answer."
+        "You are a chess expert assistant. Respond using Markdown formatting. "
+        f"Write every answer entirely in {language_name(language)}, headings, section titles and bold labels included."
     )
+
+
+def answer_language(language: str = DEFAULT_LANGUAGE) -> str:
+    """The instruction on the language of the answer, the last line of every prompt (models weigh the end of a
+    prompt most)."""
+    return (
+        f"Language: write your whole answer in {language_name(language)}, including section titles and highlighted "
+        "texts. Keep PGN notation with English piece letters, whatever the language of the answer."
+    )
+
+
+# How each section of a structured answer starts: a title the model writes itself, so it is in the answer's
+# language (a title given ready-made, in English, gets copied as it is).
+SECTION_TITLES = (
+    "Start each section with a short bold title written in the language of the answer, followed by a colon "
+    '(e.g. "**Title**:"), then its text.'
+)
 
 
 PGN_NOTATION_RULE = (
@@ -91,7 +112,7 @@ def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language
             "Focus on a short answer."
         )
 
-    prompt += " " + PGN_NOTATION_RULE + " " + answer_language(language)
+    prompt += " " + PGN_NOTATION_RULE
 
     played = played_move(before["fen"], after["fen"])
     if played:
@@ -109,7 +130,7 @@ def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language
             f"📉 Delta move: {move_delta}\n"
         )
 
-    return prompt
+    return prompt + "\n" + answer_language(language)
 
 
 # --- the post-game report (/api/coach/report) ---
@@ -159,22 +180,22 @@ def generate_report_prompt(
         "The game was a test to gauge the user's skill. "
     )
     lines = [
-        intro + "Write a post-game report, using Markdown, with exactly these sections:",
-        "1. **Overall assessment**: a rough skill band (beginner / intermediate / advanced) justified by the numbers below. Do not claim an Elo rating.",
-        "2. **Opening & theory**: comment on the opening and the theoretical line played: whether the user followed theory, "
+        intro + "Write a post-game report, using Markdown, with the six sections below, in this order. " + SECTION_TITLES,
+        "- An overall assessment of the user's level: a rough skill band (beginner / intermediate / advanced) justified "
+        "by the numbers below. Do not claim an Elo rating.",
+        "- The opening and its theory: comment on the opening and the theoretical line played: whether the user followed theory, "
         "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
         "and the main ideas and typical plans of this opening for the user's side. End with 2 to 3 concrete study "
         "recommendations for this opening (e.g. the theoretical move to learn at the point where the user left theory, "
         "the main line or variation to study next, typical pawn structures and plans).",
-        "3. **Strengths**: what the user did well, based on the data.",
-        "4. **Areas for improvement**: ranked by importance; each one must cite move numbers from the data.",
-        "5. **Specific guidance**: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
-        "6. **Key moments**: one short explanation per key moment, comparing the played move with the best move.",
+        "- The user's strengths: what the user did well, based on the data.",
+        "- What to improve: ranked by importance; each point must cite move numbers from the data.",
+        "- Training guidance: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
+        "- The key moments: one short explanation per key moment, comparing the played move with the best move.",
         "Base every claim on the data below. Only mention moves that appear in it. For opening theory, do not invent "
         "move sequences beyond the reference line and theoretical moves given, and name variations only when confident. "
         "Be encouraging but honest and concise.",
         PGN_NOTATION_RULE,
-        answer_language(language),
         "",
         "--- GAME ---",
         f"User played: {stats['user_color']}",
@@ -226,6 +247,7 @@ def generate_report_prompt(
     if pgn:
         lines += ["", "--- PGN ---", pgn]
 
+    lines += ["", answer_language(language)]
     return "\n".join(lines)
 
 
@@ -255,15 +277,14 @@ def generate_opening_intro_prompt(
     side = COLORS.get(color, color)
     lines = [
         REPERTOIRE_COACH,
-        answer_language(language),
         "",
         f"The student will train the opening below playing {side}. Present it before the training, in up to "
-        "300 words, with exactly these sections:",
-        "1. **Main idea**: what the opening aims for and why it is played.",
-        f"2. **Typical plans for {side}**: what the student should aim for after the reference line.",
-        "3. **Pawn structure and key squares**.",
-        "4. **Pitfalls and common mistakes** for the student's side.",
-        "5. **How to train**: what to pay attention to when repeating the lines.",
+        "300 words, with the five sections below, in this order. " + SECTION_TITLES,
+        "- The main idea: what the opening aims for and why it is played.",
+        f"- Typical plans for {side}: what the student should aim for after the reference line.",
+        "- The pawn structure and the key squares.",
+        "- Pitfalls and common mistakes for the student's side.",
+        "- How to train: what to pay attention to when repeating the lines.",
         "",
         "--- OPENING (Lichess opening database) ---",
         f"Name: {overview['eco']} {overview['name']}",
@@ -281,6 +302,7 @@ def generate_opening_intro_prompt(
         lines.append(format_analysis_block({**position_analysis, "label": "POSITION AT THE END OF THE REFERENCE LINE"}))
     else:
         lines += ["", ENGINE_UNAVAILABLE]
+    lines += ["", answer_language(language)]
     return "\n".join(lines)
 
 
@@ -297,7 +319,6 @@ def generate_theory_move_prompt(
     move_label = f"{format_san_line([context['move_san']], context['ply'])}"
     lines = [
         REPERTOIRE_COACH,
-        answer_language(language),
         "",
         f"The student is training {opening_name} with {side} and wants to understand the move {move_label}, "
         + ("played by the student (a theory move of their repertoire)." if by_user
@@ -326,6 +347,7 @@ def generate_theory_move_prompt(
         )
     else:
         lines += ["", ENGINE_UNAVAILABLE]
+    lines += ["", answer_language(language)]
     return "\n".join(lines)
 
 

@@ -116,7 +116,8 @@ def test_compute_game_stats_and_prompt():
     assert stats["error_tags"]["missed_mate"] == 1
 
     prompt = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2], language="en")
-    for section in ("Overall assessment", "Strengths", "Areas for improvement", "Specific guidance", "Key moments"):
+    for section in ("An overall assessment", "The opening and its theory", "The user's strengths", "What to improve",
+                    "Training guidance", "The key moments"):
         assert section in prompt
     assert "missed a forced mate" in prompt
     assert "on move 2 the engine deliberately did not punish" in prompt
@@ -222,12 +223,14 @@ def test_game_report_endpoint():
 
     response = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers={"Accept-Language": "en"})
     assert response.status_code == 200
-    assert "Specific guidance" in response.json()["text"]
+    assert "Training guidance" in response.json()["text"]
 
     # The language comes with each request; without one (or an unknown one), Portuguese.
     for headers in ({"Accept-Language": "pt-BR,pt;q=0.9"}, {}, {"Accept-Language": "fr"}):
         text = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers=headers).json()["text"]
-        assert "Specific guidance" in text and "write your whole answer in Brazilian Portuguese" in text
+        assert "Training guidance" in text and "write your whole answer in Brazilian Portuguese" in text
+        # The system prompt states the language too, headings included.
+        assert "Write every answer entirely in Brazilian Portuguese, headings" in text
 
     # Same errors as the other coach endpoints: the stats were already delivered by /api/report/stats.
     response = client.post("/api/coach/report", json={**game, "provider": "gemini"})
@@ -286,7 +289,7 @@ def test_report_prompt_includes_opening_section():
     stats = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "white")
     stats["opening"] = identify_opening("1. e4 e5 2. Ba6 bxa6", "white")
     prompt = generate_report_prompt(stats, "0-1", "resignation", imported=True, language="en")
-    assert "Opening & theory" in prompt
+    assert "The opening and its theory" in prompt
     assert "C20 King's Pawn Game" in prompt
     assert "Left theory at move 2. Ba6, played by the user" in prompt
     assert "imported from a PGN" in prompt

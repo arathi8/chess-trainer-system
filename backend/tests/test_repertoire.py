@@ -158,7 +158,7 @@ def test_intro_endpoint_prompt(client):
     response = client.post("/api/coach/opening-intro", json={**intro, "position_analysis": FAKE_POSITION})
     assert response.status_code == 200
     prompt = response.json()["text"]
-    assert "playing Black" in prompt and "Main idea" in prompt
+    assert "playing Black" in prompt and "The main idea" in prompt
     assert "B90" in prompt and "5. Nc3 a6" in prompt
     assert "+0.30 pawns" in prompt  # Stockfish's evaluation of the reference position
     # Written in English; it says to answer in the request's language (Portuguese by default).

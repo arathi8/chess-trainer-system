@@ -2,7 +2,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.database import User
 from app.services import crypto_service
 from app.services.llm_service import DEFAULT_PROVIDER
 

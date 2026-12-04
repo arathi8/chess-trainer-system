@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AuthSession, User, utcnow
+from app.database import AuthSession, User, utcnow
 from app.routers.errors import ApiError
 
 SESSION_TTL = timedelta(days=30)

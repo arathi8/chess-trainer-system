@@ -1,15 +1,35 @@
-"""SQL database setup (SQLAlchemy).
+"""The SQL database (SQLAlchemy): the connection, the sessions and the tables.
 
 The database is chosen by the DATABASE_URL environment variable, so any SQLAlchemy-supported SQL
-engine works (PostgreSQL, MySQL, ...). Without it, a local SQLite file in data/ is used.
+engine works (PostgreSQL, MySQL, ...). Without it, a local SQLite file in data/ is used. The tables are
+created at startup; there are no migrations.
 """
 import os
-from typing import Iterator
+from datetime import datetime, timezone
+from typing import Iterator, Optional
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
+from sqlalchemy.types import TypeDecorator
 
 from app.paths import DATABASE_FILE
+
+# --- connection and sessions ---
 
 DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DATABASE_FILE}"
 
@@ -42,8 +62,6 @@ class Base(DeclarativeBase):
 
 def init_db() -> None:
     """Creates any missing tables. There are no migrations: existing tables are left untouched."""
-    from app import models  # noqa: F401  (registers the tables on Base.metadata)
-
     Base.metadata.create_all(engine)
 
 
@@ -51,3 +69,208 @@ def get_db() -> Iterator[Session]:
     """FastAPI dependency: one database session per request."""
     with SessionLocal() as db:
         yield db
+
+
+# --- tables ---
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """Timezone-aware UTC datetimes on every engine (SQLite would otherwise return naive ones)."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("Naive datetime: use timezone-aware UTC datetimes.")
+        return value.astimezone(timezone.utc)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+
+# Friendship is mutual: accepting a friend request stores one row per direction.
+friendships = Table(
+    "friendships",
+    Base.metadata,
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("friend_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("created_at", UTCDateTime, nullable=False, default=utcnow),
+    CheckConstraint("user_id <> friend_id", name="ck_friendships_not_self"),
+)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Player name shown to other users. Unique ignoring case (see the index below the class).
+    username: Mapped[str] = mapped_column(String(32))
+    real_name: Mapped[str] = mapped_column(String(120))
+    age: Mapped[int] = mapped_column(Integer)
+    # Always stored lowercase.
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    # Argon2 hash; the password itself is never stored.
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    games: Mapped[list["Game"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by=lambda: (Game.created_at.desc(), Game.id.desc()),
+    )
+    sessions: Mapped[list["AuthSession"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    friends: Mapped[list["User"]] = relationship(
+        secondary=friendships,
+        primaryjoin=lambda: User.id == friendships.c.user_id,
+        secondaryjoin=lambda: User.id == friendships.c.friend_id,
+        order_by=lambda: func.lower(User.username),
+    )
+    photo: Mapped[Optional["UserPhoto"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    llm_settings: Mapped[Optional["UserLLMSettings"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    preferences: Mapped[Optional["UserPreferences"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    repertoire_progress: Mapped[list["RepertoireProgress"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+    @property
+    def has_photo(self) -> bool:
+        # The photo bytes are deferred, so this does not load them.
+        return self.photo is not None
+
+    @property
+    def language(self) -> Optional[str]:
+        """The interface language the user chose, or None if they never did."""
+        return self.preferences.language if self.preferences else None
+
+
+Index("uq_users_username_lower", func.lower(User.__table__.c.username), unique=True)
+
+
+class FriendRequest(Base):
+    """A pending friend request. Accepting it creates the friendship; declining or cancelling deletes it."""
+
+    __tablename__ = "friend_requests"
+    __table_args__ = (
+        UniqueConstraint("sender_id", "receiver_id", name="uq_friend_requests_pair"),
+        CheckConstraint("sender_id <> receiver_id", name="ck_friend_requests_not_self"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    receiver_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    sender: Mapped[User] = relationship(foreign_keys=[sender_id])
+    receiver: Mapped[User] = relationship(foreign_keys=[receiver_id])
+
+
+class UserPresence(Base):
+    """When the user's app last reported in. Friends see the user as online while this is recent."""
+
+    __tablename__ = "user_presence"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class Game(Base):
+    __tablename__ = "games"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    pgn: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="games")
+
+
+class AuthSession(Base):
+    """A login. The client holds a random token; only its SHA-256 hash is stored here."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+    user: Mapped[User] = relationship(back_populates="sessions")
+
+
+class UserPhoto(Base):
+    __tablename__ = "user_photos"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # Detected from the image bytes, never taken from the client.
+    content_type: Mapped[str] = mapped_column(String(32))
+    # Deferred: loaded only when the image itself is served.
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="photo")
+
+
+class UserLLMSettings(Base):
+    """The user's own LLM provider settings, used by the coach in place of per-request ones."""
+
+    __tablename__ = "user_llm_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    # Encrypted with services.crypto_service; the plaintext key is never stored.
+    api_key_encrypted: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    model: Mapped[str] = mapped_column(String(120), default="")
+    base_url: Mapped[str] = mapped_column(String(500), default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="llm_settings")
+
+
+class UserPreferences(Base):
+    """Interface choices that follow the user across devices. A table of its own, like the photo and the LLM
+    settings, so adding it does not change the users table (there are no migrations)."""
+
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # One of the interface languages (schemas.Language).
+    language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="preferences")
+
+
+class RepertoireProgress(Base):
+    """A theory line the user completed in the repertoire drill: one row per opening, colour and line."""
+
+    __tablename__ = "repertoire_progress"
+    __table_args__ = (UniqueConstraint("user_id", "opening", "color", "line_key", name="uq_repertoire_progress_line"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # The opening as named in the catalog (family or variation) and the side the user plays.
+    opening: Mapped[str] = mapped_column(String(200))
+    color: Mapped[str] = mapped_column(String(5))
+    # The line's UCI moves from the starting position, space-separated (repertoire_service.line_keys).
+    line_key: Mapped[str] = mapped_column(Text)
+    completed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="repertoire_progress")

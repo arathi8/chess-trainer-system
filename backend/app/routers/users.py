@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
+from app.database import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
 from app.routers.errors import ApiError
 from app.schemas import (
     Color,

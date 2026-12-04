@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AuthSession, User
+from app.database import AuthSession, User
 from app.routers.errors import ApiError
 from app.schemas import AuthResponse, LoginRequest, RegisterRequest
 from app.services import presence_service

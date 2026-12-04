@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import database
 from conftest import register
-from app.models import UserPresence, utcnow
+from app.database import UserPresence, utcnow
 from app.services import presence_service
 
 

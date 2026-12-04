@@ -15,7 +15,7 @@ import { useEngineGame } from '../useEngineGame'
 import { useCoachTexts } from '../useCoachTexts'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
-import { fetchCoachMove, fetchCoachReport } from '../api/coach'
+import { fetchCoachMove, fetchCoachPosition, fetchCoachReport } from '../api/coach'
 import type { ReportContext } from '../api/coach'
 import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
@@ -33,8 +33,9 @@ import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
 
-// training: play Stockfish with feedback hidden until the end; review: analyse an imported PGN
-export type GameMode = 'training' | 'review'
+// training: play Stockfish with feedback hidden until the end; coached: the same game, with the coach commenting
+// the position after each opponent move (concepts, never a move to play); review: analyse an imported PGN
+export type GameMode = 'training' | 'coached' | 'review'
 
 // Engine analyses running at once when analysing an imported game.
 const IMPORT_ANALYSIS_CONCURRENCY = 2
@@ -65,6 +66,18 @@ const failureText = (err: unknown, fallback: string) => (err instanceof ApiError
 
 const MIN_MOVES_FOR_REPORT = 3
 
+// When the coach comments a coached game: after every opponent move, or when the user asks.
+export type CommentMode = 'every' | 'on-demand'
+const COMMENT_MODE_KEY = 'chesstrainer.comment-mode'
+
+function loadCommentMode(): CommentMode {
+  try {
+    return localStorage.getItem(COMMENT_MODE_KEY) === 'on-demand' ? 'on-demand' : 'every'
+  } catch {
+    return 'every'
+  }
+}
+
 // A player's pawn. On the dark background the solid glyph (♟) reads as the light, white piece and
 // the hollow one (♙) as the black piece, the reverse of their Unicode names.
 const PlayerPiece = ({ color }: { color: Color }) => (
@@ -93,6 +106,16 @@ export default function GameBoard({
   const [resignOpen, setResignOpen] = useState(false)
 
   const isReview = mode === 'review'
+  const isCoached = mode === 'coached'
+  const [commentMode, setCommentMode] = useState<CommentMode>(loadCommentMode)
+  const changeCommentMode = (next: CommentMode) => {
+    setCommentMode(next)
+    try {
+      localStorage.setItem(COMMENT_MODE_KEY, next)
+    } catch {
+      // The choice then lasts for this game only.
+    }
+  }
 
   // Training game: feedback stays hidden until the game ends, then the report is shown.
   // An imported game starts in that post-game state.
@@ -118,7 +141,15 @@ export default function GameBoard({
 
   // The game against Stockfish (or the imported one) and its tree of moves; both sides' moves are
   // classified in the background while the game goes on, for the history and the report.
-  const engineGame = useEngineGame({ initialGame, userColor, analyse: 'both' })
+  const engineGame = useEngineGame({
+    initialGame,
+    userColor,
+    analyse: 'both',
+    // In a coached game, the coach comments each position the opponent's move leads to (unless asked not to).
+    onEngineMove: id => {
+      if (isCoached && commentMode === 'every') commentPosition(id)
+    }
+  })
   const { game, gameRef, tree, treeRef, updateTree, analyse } = engineGame
   const isEngineThinking = engineGame.engineThinking
   // The move on the board: it follows the game as it is played, until the user navigates elsewhere.
@@ -181,6 +212,14 @@ export default function GameBoard({
     // During the game, moves are played from the current position only, not while looking at an earlier one.
     if (!navigation.atTip) return false
     return engineGame.playUserMove(sourceSquare, targetSquare)
+  }
+
+  // The coach's comment on the position after an opponent move (position:<id>): its strategic concepts,
+  // never a move to play.
+  const commentPosition = (nodeId: string) => {
+    const node = treeRef.current.nodes[nodeId]
+    if (!node) return
+    coachTexts.request(`position:${nodeId}`, () => fetchCoachPosition(node.fen, userColor, node.san, llmConfig))
   }
 
   // The coach explains one analysed move (either side's), anchored on its engine analysis.
@@ -430,6 +469,42 @@ export default function GameBoard({
     />
   )
 
+  // The coached game's panel: the comment on the latest opponent move up to the move shown (navigating back
+  // shows the comment of that moment), with the choice between commenting every move and on demand.
+  let commentNode: MoveNode | undefined = selectedNode
+  while (commentNode && isUserPly(commentNode.ply)) commentNode = tree.nodes[commentNode.parentId]
+  const positionComment = isCoached && commentNode && (
+    <MoveCoachPanel
+      eyebrow={t('game.positionEyebrow')}
+      target={
+        <>
+          {t('game.positionAfter')}: <b>{moveNumberLabel(commentNode.ply)} {commentNode.san}</b> ({t('game.byOpponent')})
+        </>
+      }
+      askLabel={t('game.commentPosition')}
+      thinkingLabel={t('game.commenting')}
+      texts={coachTexts}
+      textKey={`position:${commentNode.id}`}
+      onAsk={() => commentNode && commentPosition(commentNode.id)}
+      notice={
+        <div className="comment-mode" role="group" aria-label={t('game.commentModeLabel')}>
+          {(['every', 'on-demand'] as const).map(option => (
+            <button
+              key={option}
+              className={option === commentMode ? 'active' : undefined}
+              onClick={() => changeCommentMode(option)}
+            >
+              {t(option === 'every' ? 'game.commentEveryMove' : 'game.commentOnDemand')}
+            </button>
+          ))}
+        </div>
+      }
+      onConfigureLLM={() => setLlmSettingsOpen(true)}
+      playable={(startPly, sans) => playableMoves(tree, startPly, sans)}
+      onPlayMove={move => playPgnMove(move)}
+    />
+  )
+
   return (
     <main className="game-shell">
       <header className="topbar">
@@ -470,7 +545,7 @@ export default function GameBoard({
           <div className="stage-head">
             <div>
               <span className="eyebrow small">
-                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : 'game.trainingEyebrow')}
+                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : isCoached ? 'game.coachedEyebrow' : 'game.trainingEyebrow')}
               </span>
 
               <h1>
@@ -529,19 +604,21 @@ export default function GameBoard({
             <div className="bot-avatar">A</div>
 
             <div>
-              <b>{t(gameFinished ? 'game.coachTitle' : 'game.trainingTitle')}</b>
+              <b>{t(gameFinished ? 'game.coachTitle' : isCoached ? 'game.coachedTitle' : 'game.trainingTitle')}</b>
 
               <span>
                 <span className="live-dot" />
-                {t(gameFinished ? 'game.coachSubtitle' : 'game.hiddenFeedback')}
+                {t(gameFinished ? 'game.coachSubtitle' : isCoached ? 'game.coachedSubtitle' : 'game.hiddenFeedback')}
               </span>
             </div>
           </div>
 
           <div className="chat-content">
             {!gameFinished && (
-              <p className="message system">{t('game.trainingNotice')}</p>
+              <p className="message system">{t(isCoached ? 'game.coachedNotice' : 'game.trainingNotice')}</p>
             )}
+
+            {positionComment}
 
             {importProgress && (
               <p className="message system" style={{ color: '#d0af68' }}>

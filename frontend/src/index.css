@@ -461,3 +461,7 @@ button:disabled{opacity:.6;cursor:default}
 .language-switcher button{background:none;border:0;border-radius:999px;padding:6px 11px;color:#abb0a8;font-size:11px;font-weight:800;letter-spacing:.6px;cursor:pointer}
 .language-switcher button:hover{color:#e5e4db}
 .language-switcher button.active{background:var(--gold-light);color:#1d211a}
+/* Coached game: when the coach comments (every move / on demand). */
+.comment-mode{display:flex;gap:6px;margin:8px 0 4px}
+.comment-mode button{flex:1;border:1px solid #30372e;background:none;color:#8b9487;border-radius:5px;padding:6px 8px;font-size:11px;cursor:pointer}
+.comment-mode button.active{border-color:var(--gold);color:var(--gold-light);background:#b8955714}

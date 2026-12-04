@@ -31,6 +31,8 @@ function App() {
   const [game, setGame] = useState<Chess>(new Chess())
   const [pendingPgn, setPendingPgn] = useState<string | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
+  // The game against Stockfish the colour selection leads to (without a PGN to analyse).
+  const [pendingMode, setPendingMode] = useState<GameMode>('training')
   const [llmConfig, setLlmConfig] = useState<LLMConfig | null>(loadLLMConfig)
   const [repertoire, setRepertoire] = useState<RepertoireSelection | null>(null)
   const [user, setUser] = useState<UserProfile | null>(null)
@@ -99,6 +101,13 @@ function App() {
   }
 
   const handleNewGame = () => {
+    setPendingMode('training')
+    setScreen('color-selection')
+    setPendingPgn(null)
+  }
+
+  const handleCoachedGame = () => {
+    setPendingMode('coached')
     setScreen('color-selection')
     setPendingPgn(null)
   }
@@ -130,7 +139,7 @@ function App() {
       setPendingPgn(null)
     } else {
       setGame(new Chess())
-      setGameMode('training')
+      setGameMode(pendingMode)
     }
     
     setScreen('game')
@@ -161,6 +170,7 @@ function App() {
           user={user}
           photoUrl={photoUrl}
           onNewGame={handleNewGame} 
+          onCoachedGame={handleCoachedGame}
           onLoadPGN={handleLoadPGN}
           onLearnRepertoire={handleLearnRepertoire}
           onLogin={() => setAuthModalOpen(true)}
@@ -229,8 +239,11 @@ function App() {
           llmConfig={llmConfig}
           coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
-          onGameFinished={(pgn, result) => saveFinishedGame({ pgn, result, userColor })}
-          onNewGame={handleNewGame}
+          onGameFinished={(pgn, result) =>
+            saveFinishedGame({ pgn, result, userColor, kind: gameMode === 'coached' ? 'coached' : 'training' })
+          }
+          // Another game of the same kind.
+          onNewGame={gameMode === 'coached' ? handleCoachedGame : handleNewGame}
           onBackHome={handleBackHome}
         />
       )}

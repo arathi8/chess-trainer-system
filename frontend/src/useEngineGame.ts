@@ -15,12 +15,14 @@ interface EngineGameOptions {
   analyse: 'both' | 'user'
   // Called when a move ends the game.
   onGameOver?: (game: Chess) => void
+  // Called after each engine move, with its node in the tree and the position it led to.
+  onEngineMove?: (nodeId: string, game: Chess) => void
 }
 
 // A game against Stockfish, shared by the training game and the repertoire's play-out: the position and its
 // tree of moves, the user's moves and the engine's replies, and the analyses that run in the background
 // while the game goes on, which the end of the game waits for.
-export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, onGameOver }: EngineGameOptions) {
+export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, onGameOver, onEngineMove }: EngineGameOptions) {
   const [game, setGame] = useState(() => initialGame ?? new Chess())
   // Async work (engine replies, analyses, the end of the game) reads the latest game and tree from refs.
   const gameRef = useRef(game)
@@ -40,8 +42,10 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
   // Plies of the user's moves the engine deliberately did not punish (training leniency).
   const lenientPliesRef = useRef<number[]>([])
   const onGameOverRef = useRef(onGameOver)
+  const onEngineMoveRef = useRef(onEngineMove)
   useLayoutEffect(() => {
     onGameOverRef.current = onGameOver
+    onEngineMoveRef.current = onEngineMove
   })
 
   const updateTree = useCallback((update: (current: MoveTree) => MoveTree) => {
@@ -114,7 +118,8 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
         promotion: (engine_move[4] || 'q') as 'q' | 'r' | 'b' | 'n'
       })
       setPosition(next)
-      appendMove(move)
+      const id = appendMove(move)
+      onEngineMoveRef.current?.(id, next)
       if (next.isGameOver()) onGameOverRef.current?.(next)
     } catch (err) {
       console.error('Engine move error:', err)

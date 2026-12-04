@@ -10,13 +10,14 @@ interface LandingPageProps {
   user: UserProfile | null
   photoUrl: string | null
   onNewGame: () => void
+  onCoachedGame: () => void
   onLoadPGN: () => void
   onLearnRepertoire: () => void
   onLogin: () => void
   onProfile: () => void
 }
 
-export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLearnRepertoire, onLogin, onProfile }: LandingPageProps) {
+export default function LandingPage({ user, photoUrl, onNewGame, onCoachedGame, onLoadPGN, onLearnRepertoire, onLogin, onProfile }: LandingPageProps) {
   const { t } = useTranslation()
   return (
     <main className="landing">
@@ -49,6 +50,9 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
           <div className="hero-actions">
             <button className="primary-action" onClick={onNewGame}>
               <Plus /> {t('landing.newGame')} <ArrowRight />
+            </button>
+            <button className="secondary-action" onClick={onCoachedGame}>
+              <Book /> {t('landing.coachedGame')}
             </button>
             <button className="secondary-action" onClick={onLoadPGN}>
               <Upload /> {t('landing.loadPgn')}

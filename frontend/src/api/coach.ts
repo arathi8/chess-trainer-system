@@ -66,5 +66,12 @@ export async function fetchCoachTheoryMove(name: string, color: Color, moves: st
   return coachText('theory-move', { name, color, moves, move_analysis }, llm)
 }
 
+// A position of a coached game, right after the opponent's `lastMove` (SAN): the coach comments its strategic
+// concepts and never suggests a move. Only Stockfish's evaluation of the position reaches the coach.
+export async function fetchCoachPosition(fen: string, color: Color, lastMove: string, llm: CoachLLM) {
+  const position_analysis = await orNull(fetchPositionAnalysis(fen))
+  return coachText('position', { fen, color, last_move: lastMove, position_analysis }, llm)
+}
+
 // A text the coach already wrote, translated into the interface's language (sent as Accept-Language).
 export const fetchCoachTranslation = (text: string, llm: CoachLLM) => coachText('translate', { text }, llm)

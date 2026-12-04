@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Optional
 
@@ -11,6 +12,9 @@ from app.database import (
     Assessment,
     FriendRequest,
     Game,
+    GameReview,
+    LearningPathSettings,
+    PathSkip,
     PlayerRating,
     RepertoireProgress,
     User,
@@ -29,14 +33,18 @@ from app.schemas import (
     FriendRequestsOut,
     GameCreateRequest,
     GameOut,
+    LearningPathOut,
     LLMSettingsOut,
     LLMSettingsRequest,
+    PathSettings,
     ProfileUpdateRequest,
     RepertoireLineRequest,
     RepertoireLinesOut,
     RepertoireProgressOut,
     RatingOut,
     ReportedRatingRequest,
+    ReviewRequest,
+    SkipStageRequest,
     UserProfile,
     UserPublic,
 )
@@ -45,7 +53,8 @@ from app.services.auth_service import get_current_user
 from app.services.game_service import InvalidPGNError, read_headers, validate_pgn
 from app.services.llm_service import get_provider_options
 from app.services.photo_service import MAX_PHOTO_BYTES, detect_image_type
-from app.services import rating_service
+from app.services import learning_path_service, rating_service
+from app.services.famous_games_service import famous_game
 from app.services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
 
 router = APIRouter(prefix="/api/users/me", tags=["users"])
@@ -300,7 +309,8 @@ def add_assessment(payload: AssessmentRequest, user: User = Depends(get_current_
     row.assessments += 1
     assessment = Assessment(
         user_id=user.id, accuracy=accuracy, analysed_moves=analysed, blunders=blunders,
-        performance=performance, rating_before=before, rating_after=row.rating,
+        performance=performance, rating_before=before, rating_after=row.rating, color=payload.color,
+        opening_to_study=learning_path_service.opening_to_study(stats, payload.color),
     )
     db.add(assessment)
     db.commit()
@@ -311,6 +321,54 @@ def add_assessment(payload: AssessmentRequest, user: User = Depends(get_current_
 def list_assessments(user: User = Depends(get_current_user)):
     """The user's assessments, oldest first: the rating's history."""
     return [AssessmentOut.model_validate(a, from_attributes=True) for a in user.assessments]
+
+
+# --- Learning path ---
+
+
+@router.get("/learning-path", response_model=LearningPathOut)
+def get_learning_path(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The user's training cycle: stages, progress, recommendations and the next step."""
+    return learning_path_service.learning_path(user, db)
+
+
+@router.post("/reviews", status_code=204)
+def add_review(payload: ReviewRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records a game the user analysed, for the path's analysis stage."""
+    if payload.source == "own":
+        if not payload.ref.isdigit():
+            raise ApiError(404, "game_not_found", "Game not found.")
+        _get_own_game(db, user, int(payload.ref))
+    elif famous_game(payload.ref) is None:
+        raise ApiError(404, "unknown_famous_game", "Unknown famous game.")
+    db.add(GameReview(user_id=user.id, source=payload.source, ref=payload.ref))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.put("/learning-path/settings", response_model=LearningPathOut)
+def set_learning_path_settings(payload: PathSettings, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Customises the path: the openings to focus on (an empty list goes back to the recommended ones) and
+    the coached game's default comment mode."""
+    for opening in payload.focus_openings:
+        _opening_lines(opening.name)
+    if user.path_settings is None:
+        user.path_settings = LearningPathSettings()
+    user.path_settings.focus_openings = json.dumps([o.model_dump() for o in payload.focus_openings])
+    user.path_settings.comment_mode = payload.comment_mode
+    db.commit()
+    return learning_path_service.learning_path(user, db)
+
+
+@router.post("/learning-path/skip", response_model=LearningPathOut)
+def skip_path_stage(payload: SkipStageRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Skips a stage of the current cycle (until the next assessment)."""
+    if not user.assessments:
+        raise ApiError(409, "assessment_needed", "Take the assessment before skipping a stage.")
+    db.add(PathSkip(user_id=user.id, stage=payload.stage))
+    db.commit()
+    db.refresh(user)
+    return learning_path_service.learning_path(user, db)
 
 
 # --- Friends ---

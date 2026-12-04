@@ -155,6 +155,11 @@ class User(Base):
     assessments: Mapped[list["Assessment"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", order_by=lambda: Assessment.id
     )
+    reviews: Mapped[list["GameReview"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    path_settings: Mapped[Optional["LearningPathSettings"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    path_skips: Mapped[list["PathSkip"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     @property
     def has_photo(self) -> bool:
@@ -312,7 +317,54 @@ class Assessment(Base):
     performance: Mapped[int] = mapped_column(Integer)
     rating_before: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     rating_after: Mapped[int] = mapped_column(Integer)
+    # The side the user played, and the opening family to study when they left its theory early (the
+    # learning path recommends it); None when they stayed in book or the game left no named opening.
+    color: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+    opening_to_study: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="assessments")
+
+
+class GameReview(Base):
+    """A game the user analysed in the review mode: one of their own games or a famous one."""
+
+    __tablename__ = "game_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # "own" (ref: the id of the game in the history) or "famous" (ref: the famous game's id).
+    source: Mapped[str] = mapped_column(String(10))
+    ref: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="reviews")
+
+
+class LearningPathSettings(Base):
+    """How the user customised their learning path: the openings they want to focus on (instead of the
+    recommended ones) and the coached game's default comment mode."""
+
+    __tablename__ = "learning_path_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # JSON list of {"name": opening, "color": "white" | "black"}.
+    focus_openings: Mapped[str] = mapped_column(Text, default="[]")
+    comment_mode: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="path_settings")
+
+
+class PathSkip(Base):
+    """A stage of the learning path the user chose to skip; it counts until their next assessment."""
+
+    __tablename__ = "path_skips"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    stage: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="path_skips")
 

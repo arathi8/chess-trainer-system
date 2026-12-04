@@ -426,6 +426,8 @@ export const pt = {
     invalid_move_data: 'Os dados dos lances analisados são inválidos.',
     invalid_game_stats: 'As estatísticas da partida estão incompletas.',
     assessment_too_short: 'A partida foi curta demais para medir seu nível: são precisos pelo menos {{minimum}} lances seus analisados.',
+    unknown_famous_game: 'Partida famosa desconhecida.',
+    assessment_needed: 'Faça a avaliação antes de pular uma etapa.',
     unknown_opening: 'Abertura desconhecida: {{name}}.',
     not_in_theory: 'Esse lance não faz parte da teoria desta abertura.',
     not_a_line: 'Essa sequência não é uma linha da teoria desta abertura.',

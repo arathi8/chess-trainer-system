@@ -332,9 +332,10 @@ class ReportedRatingRequest(BaseModel):
 
 
 class AssessmentRequest(BaseModel):
-    """The statistics of an assessment game, as /api/report/stats returned them."""
+    """The statistics of an assessment game, as /api/report/stats returned them, and the side the user played."""
 
     stats: dict
+    color: Optional[Color] = None
 
 
 class AssessmentOut(BaseModel):
@@ -345,6 +346,8 @@ class AssessmentOut(BaseModel):
     performance: int
     rating_before: Optional[int]
     rating_after: int
+    color: Optional[Color] = None
+    opening_to_study: Optional[str] = None
     created_at: datetime
 
 
@@ -399,3 +402,93 @@ class RepertoireTreeResponse(BaseModel):
     reference_line: str
     lines: int
     tree: RepertoireNode
+
+
+# --- Learning path (/api/users/me/learning-path) ---
+
+PathStage = Literal["assessment", "repertoire", "coached", "analysis", "reassessment"]
+SkippableStage = Literal["repertoire", "coached", "analysis"]
+CommentMode = Literal["every", "on_demand"]
+
+
+class ReviewRequest(BaseModel):
+    """A game the user analysed: one of their own (ref: its id in the history) or a famous one (ref: its id)."""
+
+    source: Literal["own", "famous"]
+    ref: str = Field(min_length=1, max_length=64)
+
+
+class PathStageOut(BaseModel):
+    stage: PathStage
+    progress: int
+    target: int
+    done: bool
+    skipped: bool
+
+
+class OpeningRecommendation(BaseModel):
+    opening: RepertoireOpening
+    color: Color
+    # Why it is recommended: the user's own choice, the last assessment, or the category's curated list.
+    reason: Literal["focus", "assessment", "curated"]
+    completed: int
+    total: int
+
+
+class OwnGameRecommendation(BaseModel):
+    id: int
+    created_at: datetime
+    event: Optional[str] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
+    result: Optional[str] = None
+    opening: Optional[str] = None
+    eco: Optional[str] = None
+
+
+class AnalysisLeft(BaseModel):
+    own: bool
+    famous: bool
+
+
+class PathRecommendations(BaseModel):
+    openings: list[OpeningRecommendation]
+    own_game: Optional[OwnGameRecommendation]
+    famous_game: Optional[FamousGame]
+    analysis_left: AnalysisLeft
+
+
+class NextStep(BaseModel):
+    kind: Literal["assessment", "repertoire", "coached", "review_own", "review_famous", "play"]
+    opening: Optional[str] = None
+    color: Optional[Color] = None
+    game_id: Optional[int] = None
+    famous_id: Optional[str] = None
+
+
+class FocusOpening(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    color: Color
+
+
+class PathSettings(BaseModel):
+    focus_openings: list[FocusOpening] = Field(default_factory=list, max_length=6)
+    comment_mode: Optional[CommentMode] = None
+
+
+class SkipStageRequest(BaseModel):
+    stage: SkippableStage
+
+
+class LearningPathOut(BaseModel):
+    """The user's current training cycle, worked out from what they did since their last assessment."""
+
+    cycle: int
+    rating: Optional[int]
+    category: Optional[Category]
+    assessments: int
+    current_stage: PathStage
+    stages: list[PathStageOut]
+    recommendations: PathRecommendations
+    next: NextStep
+    settings: PathSettings

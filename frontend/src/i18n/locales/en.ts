@@ -423,6 +423,8 @@ export const en: Messages = {
     invalid_move_data: 'The data of the analysed moves is invalid.',
     invalid_game_stats: 'The game statistics are incomplete.',
     assessment_too_short: 'The game was too short to measure your level: at least {{minimum}} of your moves must be analysed.',
+    unknown_famous_game: 'Unknown famous game.',
+    assessment_needed: 'Take the assessment before skipping a stage.',
     unknown_opening: 'Unknown opening: {{name}}.',
     not_in_theory: 'That move is not part of this opening\'s theory.',
     not_a_line: "That sequence is not a line of this opening's theory.",

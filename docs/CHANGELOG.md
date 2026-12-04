@@ -2,13 +2,15 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
-## 2026-12-04 — synced up to `e0c7699` (branch `feat/saved-game-analysis`)
+## 2026-12-04 — synced up to `a2b40f5` (branch `feat/saved-game-analysis`)
 
 | Commit(s) | Change in the code | Documents updated |
 |---|---|---|
 | `422c791` | Saved game analyses: `game_analyses` and `game_analysis_texts` tables, `/users/me/analyses`, `analysis_service`; own, imported and famous games reopen with their engine analyses, stats and coach texts, and whatever is missing shows as not computed with a way to compute it (`useGameArchive`, `SavedAnalyses`, `has_analysis` in the history) | 01 (F16, F21), 02 (modules, API, data model), 03 (3.5b), 05 (C11), 06 (invariant 4, map, contracts), `CLAUDE.md` |
 | `a318fa3`, `97f7600` | The material edge beside each player's name in every game (`PlayerRow`); an evaluation bar beside the board when Stockfish's evaluation of the position is known and may show (`EvalBar`, `evaluationAt`) | 01 (F8), 02 (modules), 06 (map) |
 | `e0c7699` | The evaluation graph at the top of the report (`EvalGraph`), from the moves' analyses | 01 (F6), 02 (modules) |
+| `b85c076`, `96e2d4d` | The report in sections that open and close (`ReportSection`), and each section of the coach's report too (`splitCoachSections`) | 01 (F6), 02 (modules) |
+| `a2b40f5` | Move explanations and "why this move?" written in short titled sections (`SHORT_SECTIONS`), shown as a "Coach's analysis" part that opens and closes with its sections inside; the opening's presentation in sections too | 01 (F7), 02 (modules) |
 
 ## 2026-12-04 — synced up to `af5307a` (branch `feat/learning-path`)
 

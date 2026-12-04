@@ -137,6 +137,8 @@ The classifications of both sides colour the moves in the history (with the clas
 
 Computed in [report_service.py](../backend/app/services/report_service.py) and [openings_service.py](../backend/app/services/openings_service.py); shown in [GameReport.tsx](../frontend/src/components/GameReport.tsx).
 
+**Sections that open and close** (`ReportSection`, a native `<details>`): only the summary stays in view (result, accuracy, opening); the evaluation graph, the players' comparison (in a study) and the coach's analysis start open, and the moves by classification, the performance by phase and the key moments (with their count) start closed, a click away. Inside the coach's analysis, each section the prompt asks for ("**Title**:", `SECTION_TITLES`) opens and closes too, the first one open ([coachSections.ts](../frontend/src/coachSections.ts)); a text without at least two sections, or the prompt-only provider's prompt, shows whole.
+
 **Evaluation graph** at the top of the report ([EvalGraph.tsx](../frontend/src/components/EvalGraph.tsx)), as on lichess: Stockfish's evaluation of the position after each move (x: move number; y: White's winning chances on the classification's Win% curve, labelled in pawns), White's edge as a light area, the inaccuracies, mistakes and blunders as dots, a crosshair with the move and its evaluation, the board's position marked, and a click (or the arrows and Enter) showing the position. It comes from the moves' analyses only (no request of its own), shows as soon as two positions are evaluated, and leaves a gap where a move is not analysed.
 
 It needs at least 3 analysed user moves. Since commit `2ab6da0` it is split into **two sequential requests**, so the statistics show without waiting for the LLM:
@@ -169,6 +171,7 @@ Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([prompts.py](../ba
 
 - Available after the game ends. Selecting a classified move (clicking it in the history or navigating to it) shows the coach panel above the report (`5cdcc58`, `9395507`) with **Evaluate selected move**.
 - It works for any move, the user's or the opponent's, including one in a variation created during analysis.
+- **In short sections** (up to 150 words, `SHORT_SECTIONS`): the move played, the best move and what to take away (the opponent's idea, compared with the best move and what it means for the user, for an opponent's move; the player's idea, compared with the best move and what it meant for the other, in a study). Once written, the text is a part that opens and closes ("Coach's analysis"), and each section opens and closes inside it; the repertoire's "why this move?" (the idea, why theory plays it, the alternatives or how to reply) and the opening's presentation (its five sections) show the same way.
 - The prompt includes the FEN before/after, best move, evaluation, depth, main line, classification and delta.
 - It changes with who played the move (`mover`):
   - `user`: compares the move played with the best move.

@@ -922,6 +922,7 @@ export default function GameBoard({
                     <CoachTextView
                       texts={coachTexts}
                       textKey="report"
+                      sections
                       loadingLabel={t('report.generating')}
                       retryLabel={t('report.regenerate')}
                       onRetry={requestCoachReport}

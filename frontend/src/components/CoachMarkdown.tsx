@@ -4,6 +4,8 @@ import type { Components } from 'react-markdown'
 import { splitPgn } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import { keepFocusOff } from '../focus'
+import { splitCoachSections } from '../coachSections'
+import { ChevronDown } from './icons'
 
 // How many moves of a sequence can be played on the game's tree (0: none, shown as plain text).
 export type PgnPlayable = (startPly: number, sans: string[]) => number
@@ -56,10 +58,35 @@ interface CoachMarkdownProps {
   playable: PgnPlayable
   // Plays the sequence up to the clicked move and shows that position.
   onPlayMove: (move: PgnMoveRef) => void
+  // A long text (the report): each of its sections opens and closes, the first one open.
+  sections?: boolean
 }
 
-// The coach's Markdown, with the moves it cites in PGN notation as links to their positions.
-export default function CoachMarkdown({ text, playable, onPlayMove }: CoachMarkdownProps) {
+// The coach's Markdown, with the moves it cites in PGN notation as links to their positions. With `sections`,
+// a text written in sections (the report) shows each one as a part that opens and closes; a text without them
+// shows whole.
+export default function CoachMarkdown({ sections = false, ...props }: CoachMarkdownProps) {
+  const split = sections ? splitCoachSections(props.text) : null
+  if (!split) return <MarkdownText {...props} />
+  return (
+    <>
+      {split.intro && <MarkdownText {...props} text={split.intro} />}
+      {split.sections.map((section, index) => (
+        <details key={`${index}:${section.title}`} className="coach-section" open={index === 0}>
+          <summary>
+            <span>{section.title}</span>
+            <ChevronDown size={14} />
+          </summary>
+          <div className="coach-section-body">
+            <MarkdownText {...props} text={section.body} />
+          </div>
+        </details>
+      ))}
+    </>
+  )
+}
+
+function MarkdownText({ text, playable, onPlayMove }: Omit<CoachMarkdownProps, 'sections'>) {
   const { t } = useTranslation()
   const components: Components = {
     span: ({ node, children, ...props }) => {

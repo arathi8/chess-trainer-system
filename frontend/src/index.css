@@ -223,6 +223,17 @@ button {
 .report-section>summary svg{margin-left:auto;color:#767e74;transition:transform .2s ease}
 .report-section[open]>summary svg{transform:rotate(180deg)}
 .report-section-body{padding:2px 2px 14px}
+/* The coach report's own sections (CoachMarkdown with `sections`), nested in the report's: lighter, indented. */
+.coach-section{border-left:2px solid #30372f;margin:6px 0;padding-left:10px}
+.coach-section[open]{border-left-color:#b8955799}
+.coach-section>summary{display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer;list-style:none;font-size:12px;font-weight:600;font-style:normal;color:#c9c9be;user-select:none}
+.coach-section>summary::-webkit-details-marker{display:none}
+.coach-section>summary:hover{color:#ecece4}
+.coach-section>summary:focus-visible{outline:2px solid #b8955780;outline-offset:2px;border-radius:4px}
+.coach-section>summary svg{margin-left:auto;color:#767e74;transition:transform .2s ease}
+.coach-section[open]>summary svg{transform:rotate(180deg)}
+.coach-section-body>:first-child{margin-top:2px}
+.coach-section-body>:last-child{margin-bottom:6px}
 .report-section-body .eval-graph{margin:0}
 .report-section-body .report-phases,.report-section-body .report-moments{margin-bottom:0}
 .report-moments button{text-align:left;background:#202520;border:1px solid #30372e;border-radius:5px;padding:9px 11px;color:#c1c5bd;display:flex;flex-direction:column;gap:3px;cursor:pointer}

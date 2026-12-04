@@ -1,10 +1,11 @@
-"""The theory of the openings the user can study (Lichess dataset)."""
+"""The study material: the theory of the openings (Lichess dataset) and the famous games collection."""
 
 from fastapi import APIRouter
 
 from app.routers.errors import ApiError
 
-from app.schemas import RepertoireCatalogResponse, RepertoireTreeResponse
+from app.schemas import FamousGamesResponse, RepertoireCatalogResponse, RepertoireTreeResponse
+from app.services.famous_games_service import famous_games
 from app.services.repertoire_service import UnknownOpeningError, build_repertoire_tree, list_repertoire_catalog
 
 router = APIRouter(prefix="/api/repertoire", tags=["repertoire"])
@@ -23,3 +24,9 @@ def repertoire_tree(name: str):
         return build_repertoire_tree(name)
     except UnknownOpeningError as e:
         raise ApiError(404, "unknown_opening", str(e), name=name)
+
+
+@router.get("/famous-games", response_model=FamousGamesResponse)
+def famous_games_list():
+    """The bundled famous games, by category, with their PGN."""
+    return FamousGamesResponse(games=famous_games())

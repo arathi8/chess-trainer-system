@@ -373,6 +373,26 @@ class RepertoireProgressOut(BaseModel):
     updated_at: datetime
 
 
+class FamousGame(BaseModel):
+    """A famous game from the bundled collection, ready to be reviewed."""
+
+    id: str
+    name: str
+    white: str
+    black: str
+    event: str
+    year: Optional[int]
+    result: str
+    # The category of player it suits best, and what it teaches.
+    level: Category
+    theme: str
+    pgn: str
+
+
+class FamousGamesResponse(BaseModel):
+    games: list[FamousGame]
+
+
 class RepertoireTreeResponse(BaseModel):
     name: str
     eco: str

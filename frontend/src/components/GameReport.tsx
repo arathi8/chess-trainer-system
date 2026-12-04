@@ -102,6 +102,8 @@ interface GameReportProps {
   message: string | null
   // Under the message: a way to work out what is missing (stats that failed or are out of date).
   actions?: ReactNode
+  // The evaluation graph (EvalGraph), at the top: it shows as soon as moves are analysed, before the stats.
+  graph?: ReactNode
   onSelectMoment: (fen: string, ply: number) => void
 }
 
@@ -113,6 +115,7 @@ export default function GameReport({
   coach,
   message,
   actions,
+  graph,
   onSelectMoment
 }: GameReportProps) {
   const { t } = useTranslation()
@@ -130,6 +133,7 @@ export default function GameReport({
 
       {message && <p className="message system">{message}</p>}
       {actions}
+      {graph}
 
       {statsLoading && !stats && (
         <p className="message system" style={{ color: '#d0af68' }}>

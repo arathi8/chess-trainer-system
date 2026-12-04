@@ -280,6 +280,12 @@ export const pt = {
     }
   },
   report: {
+    evalGraph: 'Avaliação ao longo da partida',
+    evalGraphLabel: 'Gráfico da avaliação do Stockfish lance a lance; use as setas para percorrer e Enter para ver a posição',
+    evalGraphStart: 'Posição inicial',
+    evalGraphMissing: 'Sem avaliação',
+    evalGraphHint: 'Área clara: vantagem das brancas. Clique num ponto para ver a posição.',
+    evalGraphGaps: 'Área clara: vantagem das brancas. Os trechos em branco são lances ainda sem análise do Stockfish.',
     eyebrow: 'RELATÓRIO DA PARTIDA',
     calculating: '🤔 Calculando as estatísticas da partida...',
     accuracy: 'Precisão',

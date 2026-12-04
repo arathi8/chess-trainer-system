@@ -5,6 +5,8 @@ import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import ChessBoardView from './ChessBoardView'
 import PlayerRow from './PlayerRow'
+import EvalGraph from './EvalGraph'
+import type { EvalGraphPoint } from './EvalGraph'
 import LLMSettings from './LLMSettings'
 import GameReport from './GameReport'
 import MoveList from './MoveList'
@@ -596,6 +598,23 @@ export default function GameBoard({
   // training, like every other feedback) and only where the engine has looked at it.
   const evaluation = gameFinished ? evaluationAt(tree, cursorId) : null
 
+  // The report's evaluation graph: the starting position and the position after each of the game's moves.
+  const graphMoves = mainline(tree).slice(0, game.history().length)
+  const startPly = (graphMoves[0]?.ply ?? 0) - 1
+  const graphPoints: EvalGraphPoint[] = [
+    { ply: startPly, san: null, fen: tree.startFen, evaluation: evaluationAt(tree, ROOT), classification: null },
+    ...graphMoves.map(node => ({
+      ply: node.ply,
+      san: node.san,
+      fen: node.fen,
+      evaluation: evaluationAt(tree, node.id),
+      classification: node.analysis?.move_classification ?? null
+    }))
+  ]
+  const graphCurrentPly =
+    cursorId === ROOT ? startPly : graphMoves.some(node => node.id === cursorId) ? tree.nodes[cursorId].ply : null
+  // A move of the game by its ply, from the report (the graph, a key moment); before the first, the start.
+  const selectGamePly = (ply: number) => selectMove(graphMoves.find(move => move.ply === ply)?.id ?? ROOT)
 
   // The pieces the user may move: during the game their own (even while the engine thinks, to move once it
   // has replied) and only on the current position; after it, the side to move in any position shown.
@@ -913,10 +932,8 @@ export default function GameBoard({
                   )}
                   message={reportMessage}
                   actions={reportActions}
-                  onSelectMoment={(_fen, ply) => {
-                    const node = mainline(tree).find(move => move.ply === ply)
-                    if (node) selectMove(node.id)
-                  }}
+                  graph={<EvalGraph points={graphPoints} currentPly={graphCurrentPly} onSelect={selectGamePly} />}
+                  onSelectMoment={(_fen, ply) => selectGamePly(ply)}
                 />
                 {assessment && (
                   <div className="report-opening assessment-result">

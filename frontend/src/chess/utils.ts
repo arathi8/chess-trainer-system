@@ -95,7 +95,7 @@ export interface EvaluationBar {
 
 // Same curve as engine_service.cp_to_win_percent, so the bar agrees with the classifications.
 const WIN_PERCENT_K = 0.00368208
-const winPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-WIN_PERCENT_K * cp)) - 1)
+export const winPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-WIN_PERCENT_K * cp)) - 1)
 
 // Reads the engine's evaluation ("+0.35 pawns", "Mate in -3 moves": always from White's point of view) of the
 // position `fen`; null when it is not in that format. "Mate in 0" is a finished mate: the side to move is mated.

@@ -281,6 +281,12 @@ export const en: Messages = {
     }
   },
   report: {
+    evalGraph: 'Evaluation over the game',
+    evalGraphLabel: "Graph of Stockfish's evaluation move by move; use the arrows to move along it and Enter to see the position",
+    evalGraphStart: 'Starting position',
+    evalGraphMissing: 'No evaluation',
+    evalGraphHint: "Light area: White's edge. Click a point to see the position.",
+    evalGraphGaps: "Light area: White's edge. The blank stretches are moves Stockfish has not analysed yet.",
     eyebrow: 'GAME REPORT',
     calculating: '🤔 Computing the game statistics...',
     accuracy: 'Accuracy',

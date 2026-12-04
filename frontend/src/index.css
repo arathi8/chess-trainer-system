@@ -154,6 +154,27 @@ button {
 .eval-bar-label.top{top:3px}
 .eval-bar-label.on-white{color:#2a2a26}
 .eval-bar-label.on-black{color:#ecece4}
+/* The report's evaluation graph (EvalGraph), as on lichess: White's chances as a light area over a dark one. */
+.eval-graph{margin:4px 0 18px}
+.eval-graph-plot{position:relative;margin-top:8px;border-radius:5px;outline:none;cursor:pointer}
+.eval-graph-plot:focus-visible{box-shadow:0 0 0 2px #b8955780}
+.eval-graph-plot svg{display:block;width:100%;height:auto;touch-action:none}
+.eval-graph-black{fill:#2c2f2b}
+.eval-graph-white{fill:#d9d9cf}
+.eval-graph-line{fill:none;stroke:#b89557;stroke-width:1.5;stroke-linejoin:round}
+.eval-graph-grid{stroke:#767e74;stroke-width:.5;stroke-opacity:.35}
+.eval-graph-mid{stroke:#767e74;stroke-width:.8;stroke-dasharray:3 3}
+.eval-graph-axis{fill:#767e74;font-size:8px}
+.eval-graph-current{stroke:#b89557;stroke-width:1.2;stroke-opacity:.8}
+.eval-graph-cross{stroke:#c1c5bd;stroke-width:1;stroke-opacity:.7}
+.eval-graph-dot{stroke:#1b1e1b;stroke-width:1.5}
+.eval-graph-dot.inaccuracy{fill:#e9bd5a}
+.eval-graph-dot.mistake{fill:#e8913a}
+.eval-graph-dot.blunder{fill:#e0524f}
+.eval-graph-tip{position:absolute;top:4px;transform:translateX(8px);pointer-events:none;background:#161916f0;border:1px solid #30372f;border-radius:5px;padding:5px 8px;white-space:nowrap;font-size:11px;color:#8b9487}
+.eval-graph-tip.left{transform:translateX(calc(-100% - 8px))}
+.eval-graph-tip b{display:block;color:#ecece4;font-size:12px}
+.eval-graph-note{display:block;margin-top:6px;color:#767e74;font-size:10px}
 .chessboard-container{box-shadow:0 14px 35px #0008;border:7px solid #28281f;}
 .rank-labels{position:absolute;left:3px;top:7px;bottom:27px;display:flex;flex-direction:column;justify-content:space-around;color:#8b7044;font-size:10px}
 .file-labels{position:absolute;bottom:1px;left:26px;right:7px;display:flex;justify-content:space-around;color:#8b7044;font-size:10px}

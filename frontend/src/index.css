@@ -488,3 +488,22 @@ button:disabled{opacity:.6;cursor:default}
 .focus-form input{flex:2}
 .focus-form select{flex:1}
 .focus-form .outline-btn{padding:11px 14px;font-size:12px}
+.home-path{max-width:460px;margin-bottom:28px}
+.next-step.home{margin:0;padding:18px;background:#1c211c;box-shadow:0 12px 40px #00000040}
+.tools-menu{display:flex;flex-direction:column;gap:10px}
+.tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px}
+.tool-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:#1d221d;border:1px solid #323a31;border-radius:8px;padding:13px 15px;color:#e5e4db;cursor:pointer}
+.tool-card:hover{border-color:#ae8b4e}
+.tool-card svg{color:var(--gold)}
+.tool-card b{font-size:13px}
+.tool-card small{font-size:11px;color:#8b9487;line-height:1.4}
+.plan-btn{padding:10px 15px;box-shadow:none}
+.profile-rating{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* The home screen holds the path and the tools: the copy column grows, the decorative board shrinks. */
+.landing .hero-copy{flex:1 1 600px;max-width:640px}
+.landing .hero-board{flex:0 1 460px;min-width:300px}
+.landing .hero h1{font-size:clamp(46px,5vw,76px);margin:10px 0 18px}
+.landing .hero p{margin-bottom:24px}
+.home-path{max-width:none}
+@media (max-width:900px){.landing .hero-board{display:none}}
+.landing .next-step p{margin:0;font-size:12px;max-width:none}

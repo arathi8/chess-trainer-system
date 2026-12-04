@@ -65,6 +65,8 @@ interface GameBoardProps {
   // The learning path's next step, under the report once the game is recorded; refreshKey changes when it is.
   nextStep?: (refreshKey: number) => ReactNode
   onNewGame: () => void
+  // The header's way to the training plan (signed in only).
+  planButton?: ReactNode
   onBackHome: () => void
 }
 
@@ -102,6 +104,7 @@ export default function GameBoard({
   review,
   nextStep,
   onNewGame,
+  planButton,
   onBackHome
 }: GameBoardProps) {
   const { t } = useTranslation()
@@ -533,6 +536,7 @@ export default function GameBoard({
 
         <div className="top-actions">
           <LanguageSwitcher />
+          {planButton}
           {!gameFinished && (
             <button className="outline-btn" onClick={() => setResignOpen(true)}>
               {t('game.resign')}

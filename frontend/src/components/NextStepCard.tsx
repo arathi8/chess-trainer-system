@@ -11,6 +11,8 @@ interface NextStepCardProps {
   signedIn: boolean
   // Changes when the activity that led here was recorded: the path is fetched again.
   refreshKey?: number
+  // On the home screen it is titled "your path"; under a report, "next step".
+  home?: boolean
   onAction: (action: PathAction) => void
   onOpenPlan: () => void
   onLogin: () => void
@@ -18,7 +20,7 @@ interface NextStepCardProps {
 
 // The learning path's "next step", at the end of every tool's report: where the user is in their cycle and
 // one button to go on. Without a login it invites the user to sign in to get a plan.
-export default function NextStepCard({ signedIn, refreshKey = 0, onAction, onOpenPlan, onLogin }: NextStepCardProps) {
+export default function NextStepCard({ signedIn, refreshKey = 0, home = false, onAction, onOpenPlan, onLogin }: NextStepCardProps) {
   const { t } = useTranslation()
   const [path, setPath] = useState<LearningPath | null>(null)
 
@@ -37,8 +39,8 @@ export default function NextStepCard({ signedIn, refreshKey = 0, onAction, onOpe
 
   if (!signedIn) {
     return (
-      <div className="next-step">
-        <span className="eyebrow small">{t('path.nextStep')}</span>
+      <div className={home ? 'next-step home' : 'next-step'}>
+        <span className="eyebrow small">{t(home ? 'path.homeEyebrow' : 'path.nextStep')}</span>
         <p>{t('path.signInForPlan')}</p>
         <button className="outline-btn full" onClick={onLogin}>{t('landing.login')}</button>
       </div>
@@ -47,8 +49,8 @@ export default function NextStepCard({ signedIn, refreshKey = 0, onAction, onOpe
   if (!path) return null
 
   return (
-    <div className="next-step">
-      <span className="eyebrow small">{t('path.nextStep')}</span>
+    <div className={home ? 'next-step home' : 'next-step'}>
+      <span className="eyebrow small">{t(home ? 'path.homeEyebrow' : 'path.nextStep')}</span>
       {path.rating !== null && path.category && (
         <b className="next-step-rating">
           {t('path.ratingLine', { rating: path.rating, category: categoryLabel(t, path.category) })}

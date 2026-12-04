@@ -134,6 +134,8 @@ interface RepertoireTrainerProps {
   // each time a completed line is saved.
   nextStep?: (refreshKey: number) => ReactNode
   onChangeOpening: () => void
+  // The header's way to the training plan (signed in only).
+  planButton?: ReactNode
   onBackHome: () => void
 }
 
@@ -146,6 +148,7 @@ export default function RepertoireTrainer({
   onPlayoutFinished,
   nextStep,
   onChangeOpening,
+  planButton,
   onBackHome
 }: RepertoireTrainerProps) {
   const { t } = useTranslation()
@@ -737,6 +740,7 @@ export default function RepertoireTrainer({
         </button>
         <div className="top-actions">
           <LanguageSwitcher />
+          {planButton}
           {phase !== 'summary' && phase !== 'intro' && tree && (
             <button className="outline-btn" onClick={openSummary}>{t('repertoire.sessionSummary')}</button>
           )}

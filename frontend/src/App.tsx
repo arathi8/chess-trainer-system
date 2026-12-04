@@ -14,6 +14,8 @@ import RepertoireTrainer from './components/RepertoireTrainer'
 import TrainingPlan from './components/TrainingPlan'
 import NextStepCard from './components/NextStepCard'
 import AssessmentInvite from './components/AssessmentInvite'
+import PlanButton from './components/PlanButton'
+import ToolsMenu from './components/ToolsMenu'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
 import { fetchGame, fetchPhoto, logout, restoreSession, saveGame } from './api/account'
@@ -61,6 +63,8 @@ function App() {
   // Bumped by each game opened, so a game opened from another game's report starts afresh.
   const [gameKey, setGameKey] = useState(0)
   const [inviteOpen, setInviteOpen] = useState(false)
+  // Whether the screen on show was opened from a step of the training plan: going back returns to the plan.
+  const [fromPath, setFromPath] = useState(false)
   const [llmConfig, setLlmConfig] = useState<LLMConfig | null>(loadLLMConfig)
   const [repertoire, setRepertoire] = useState<RepertoireSelection | null>(null)
   const [user, setUser] = useState<UserProfile | null>(null)
@@ -169,9 +173,9 @@ function App() {
     setPendingPgn(null)
   }
 
-  const handleNewGame = () => chooseColorFor('training')
+  const startFreeGame = () => chooseColorFor('training')
 
-  const handleCoachedGame = () => chooseColorFor('coached')
+  const startCoachedGame = () => chooseColorFor('coached')
 
   const startAssessment = () => {
     dismissInvite()
@@ -208,18 +212,19 @@ function App() {
     reviewPgn(saved.pgn, color, { source: 'own', ref: String(saved.id) })
   }
 
-  // What the learning path's buttons open.
+  // What the learning path's buttons open; the screen then leads back to the plan.
   const runPathAction = (action: PathAction) => {
+    setFromPath(true)
     switch (action.kind) {
       case 'assessment':
         return startAssessment()
       case 'repertoire':
-        if (action.opening && action.color) return handleRepertoireStart({ opening: action.opening, color: action.color })
-        return handleLearnRepertoire()
+        if (action.opening && action.color) return trainOpening({ opening: action.opening, color: action.color })
+        return openRepertoire()
       case 'coached':
-        return handleCoachedGame()
+        return startCoachedGame()
       case 'play':
-        return handleNewGame()
+        return startFreeGame()
       case 'review_own':
         fetchGame(action.gameId)
           .then(reviewOwnGame)
@@ -230,7 +235,20 @@ function App() {
     }
   }
 
-  const openTrainingPlan = () => (user ? setScreen('training-plan') : setAuthModalOpen(true))
+  const openTrainingPlan = () => {
+    if (!user) return setAuthModalOpen(true)
+    setFromPath(false)
+    setScreen('training-plan')
+  }
+
+  // The tools used directly, outside the plan (it still counts what they do).
+  const direct = (open: () => void) => () => {
+    setFromPath(false)
+    open()
+  }
+
+  // The header's way to the plan, on the tools' screens.
+  const planButton = user ? <PlanButton onOpen={openTrainingPlan} fromPath={fromPath} /> : null
 
   // The learning path's next step, at the end of each tool's report.
   const nextStep = (refreshKey: number) => (
@@ -243,7 +261,7 @@ function App() {
     />
   )
 
-  const handleLoadPGN = () => {
+  const openPgnLoader = () => {
     setScreen('pgn-loader')
   }
 
@@ -269,20 +287,30 @@ function App() {
     }
   }
 
+  const goHome = () => {
+    setFromPath(false)
+    setScreen('home')
+  }
+
+  // Back from a tool: to the plan if it was opened from there, else home.
+  const goBack = () => {
+    if (fromPath && user) {
+      setFromPath(false)
+      return setScreen('training-plan')
+    }
+    goHome()
+  }
+
   const handleCancelColorSelection = () => {
-    setScreen('home')
     setPendingPgn(null)
+    goBack()
   }
 
-  const handleBackHome = () => {
-    setScreen('home')
-  }
-
-  const handleLearnRepertoire = () => {
+  const openRepertoire = () => {
     setScreen('repertoire-picker')
   }
 
-  const handleRepertoireStart = (selection: RepertoireSelection) => {
+  const trainOpening = (selection: RepertoireSelection) => {
     setRepertoire(selection)
     setScreen('repertoire')
   }
@@ -293,10 +321,24 @@ function App() {
         <LandingPage 
           user={user}
           photoUrl={photoUrl}
-          onNewGame={handleNewGame} 
-          onCoachedGame={handleCoachedGame}
-          onLoadPGN={handleLoadPGN}
-          onLearnRepertoire={handleLearnRepertoire}
+          path={
+            <NextStepCard
+              signedIn={user !== null}
+              home
+              onAction={runPathAction}
+              onOpenPlan={openTrainingPlan}
+              onLogin={() => setAuthModalOpen(true)}
+            />
+          }
+          tools={
+            <ToolsMenu
+              onFreeGame={direct(startFreeGame)}
+              onCoachedGame={direct(startCoachedGame)}
+              onRepertoire={direct(openRepertoire)}
+              onAnalyseGame={direct(openPgnLoader)}
+            />
+          }
+          onOpenPlan={openTrainingPlan}
           onLogin={() => setAuthModalOpen(true)}
           onProfile={() => setScreen('profile')}
         />
@@ -312,9 +354,10 @@ function App() {
           llmSettings={savedLLMSettings}
           onLLMSettingsChange={setSavedLLMSettings}
           onReviewGame={reviewOwnGame}
-          onTrainRepertoire={handleRepertoireStart}
+          onTrainRepertoire={trainOpening}
+          onOpenPlan={openTrainingPlan}
           onLogout={handleLogout}
-          onBack={handleBackHome}
+          onBack={goHome}
         />
       )}
 
@@ -323,14 +366,14 @@ function App() {
           // A new login loads its own plan.
           key={user.id}
           onAction={runPathAction}
-          onBack={handleBackHome}
+          onBack={goHome}
         />
       )}
 
       {screen === 'repertoire-picker' && (
         <RepertoirePicker
-          onStart={handleRepertoireStart}
-          onBack={handleBackHome}
+          onStart={trainOpening}
+          onBack={goBack}
         />
       )}
 
@@ -345,15 +388,16 @@ function App() {
           onLLMConfigChange={handleLLMConfigChange}
           onPlayoutFinished={saveFinishedGame}
           nextStep={nextStep}
-          onChangeOpening={handleLearnRepertoire}
-          onBackHome={handleBackHome}
+          planButton={planButton}
+          onChangeOpening={openRepertoire}
+          onBackHome={goBack}
         />
       )}
       
       {screen === 'pgn-loader' && (
         <LoadPGNPage 
           onPGNLoaded={handlePGNLoaded}
-          onBack={handleBackHome}
+          onBack={goBack}
         />
       )}
       
@@ -381,8 +425,9 @@ function App() {
           }
           nextStep={nextStep}
           // Another game of the same kind.
-          onNewGame={assessing ? startAssessment : gameMode === 'coached' ? handleCoachedGame : handleNewGame}
-          onBackHome={handleBackHome}
+          planButton={planButton}
+          onNewGame={assessing ? startAssessment : gameMode === 'coached' ? startCoachedGame : startFreeGame}
+          onBackHome={goBack}
         />
       )}
 

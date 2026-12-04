@@ -11,7 +11,9 @@ import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from './icons'
 import { percent } from '../chess/utils'
-import { colorLabel } from '../i18n/labels'
+import { categoryLabel, colorLabel } from '../i18n/labels'
+import { fetchRating } from '../api/learningPath'
+import type { Rating } from '../api/learningPath'
 import LanguageSwitcher from './LanguageSwitcher'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
@@ -33,6 +35,7 @@ interface ProfilePageProps {
   onReviewGame: (game: SavedGame) => void
   // Opens the repertoire trainer on an opening the user has trained.
   onTrainRepertoire: (selection: RepertoireSelection) => void
+  onOpenPlan: () => void
   onLogout: () => void
   onBack: () => void
 }
@@ -47,6 +50,7 @@ export default function ProfilePage({
   onPhotoChange,
   onReviewGame,
   onTrainRepertoire,
+  onOpenPlan,
   onLogout,
   onBack
 }: ProfilePageProps) {
@@ -80,6 +84,15 @@ export default function ProfilePage({
         setGames([])
         setGamesError(errorText(err))
       })
+  }, [])
+
+  // --- Rating (its history and the plan are on the training plan's screen) ---
+  const [rating, setRating] = useState<Rating | null>(null)
+
+  useEffect(() => {
+    fetchRating()
+      .then(setRating)
+      .catch(err => console.error('Could not load the rating:', err))
   }, [])
 
   // --- Repertoire ---
@@ -212,6 +225,12 @@ export default function ProfilePage({
             <div>
               <h1>{user.username}</h1>
               <p className="profile-meta">{t('profile.memberSince', { email: user.email, date: date(user.created_at) })}</p>
+              <p className="profile-meta profile-rating">
+                {rating?.rating != null && rating.category
+                  ? t('path.ratingLine', { rating: rating.rating, category: categoryLabel(t, rating.category) })
+                  : t('path.plan.noLevel')}{' '}
+                <button className="link-btn" onClick={onOpenPlan}>{t('path.openPlan')}</button>
+              </p>
               <div className="form-actions">
                 <label className={`outline-btn file-btn${photoBusy ? ' disabled' : ''}`}>
                   {t(user.has_photo ? 'profile.changePhoto' : 'profile.addPhoto')}

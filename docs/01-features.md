@@ -137,6 +137,8 @@ The classifications of both sides colour the moves in the history (with the clas
 
 Computed in [report_service.py](../backend/app/services/report_service.py) and [openings_service.py](../backend/app/services/openings_service.py); shown in [GameReport.tsx](../frontend/src/components/GameReport.tsx).
 
+**Evaluation graph** at the top of the report ([EvalGraph.tsx](../frontend/src/components/EvalGraph.tsx)), as on lichess: Stockfish's evaluation of the position after each move (x: move number; y: White's winning chances on the classification's Win% curve, labelled in pawns), White's edge as a light area, the inaccuracies, mistakes and blunders as dots, a crosshair with the move and its evaluation, the board's position marked, and a click (or the arrows and Enter) showing the position. It comes from the moves' analyses only (no request of its own), shows as soon as two positions are evaluated, and leaves a gap where a move is not analysed.
+
 It needs at least 3 analysed user moves. Since commit `2ab6da0` it is split into **two sequential requests**, so the statistics show without waiting for the LLM:
 
 1. `POST /api/report/stats` — the deterministic part, fast, no LLM. As soon as it answers, the screen shows the statistics and classifications.
@@ -182,6 +184,8 @@ Since `enhance-board-navigation` (PR #5), in [GameBoard.tsx](../frontend/src/com
 - The squares of the move shown are highlighted (`4a18800`); the board takes the largest size that fits the central column without scrolling (`f2441f9`, `useFitSquare`).
 - During training, navigation only shows earlier positions; moves are played on the current position only.
 - Since the shared components phase (`68c49ae`, `d3242e7`), the board (`ChessBoardView`), the move list and the navigation (`useMoveNavigation`) are the same in the three modes, the repertoire included.
+- **Material edge** beside each player's name, in every game (training, coached, imported, the repertoire): the opponent's pieces the player has more of in the position shown (traded pieces cancel out; read from the board, so a promotion counts as its new piece) and the points ahead (1/3/3/5/9) ([PlayerRow.tsx](../frontend/src/components/PlayerRow.tsx), `materialBalance`).
+- **Evaluation bar** beside the board, as on lichess and chess.com: Stockfish's evaluation of the position shown (not the move's delta), filled by White's winning chances (the classification's Win% curve), with the value or `M<n>` at the better side's end ([EvalBar.tsx](../frontend/src/components/EvalBar.tsx), `evaluationBar`, `evaluationAt`). It shows only where the engine has looked at the position and the feedback may show: after a game, in an imported game, and after the repertoire's game against Stockfish; never during a training game.
 
 ## F9. LLM settings (BYOK — *bring your own key*)
 
@@ -270,6 +274,7 @@ Since PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/A
 - **Repertoire** (`b0f4bdd`): the openings trained, per colour, with each one's completed lines and the date of the last training, and a button that opens their training.
 - **Friends**: a request by player name; the friendship only exists once the other user accepts. The friends bar, in the bottom left corner, shows who is online (app open in the last 90 s) and the pending requests.
 - **Saved LLM settings** (F9).
+- **Saved analyses** (F21): a game in the history is tagged when its analysis is saved; the other games analysed are listed too.
 
 ## F17. Cited moves become links
 
@@ -315,3 +320,10 @@ The training plan is the main path through the app (`a210f78` … this sync): th
 - A screen opened from the plan shows **"Back to the plan"** in its header and returns there.
 - Signed in, assessment games go to the history with `Event "Chess Trainer: assessment"`.
 
+## F21. Saved game analyses
+
+[useGameArchive.ts](../frontend/src/useGameArchive.ts), [SavedAnalyses.tsx](../frontend/src/components/SavedAnalyses.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx); backend in [routers/analyses.py](../backend/app/routers/analyses.py) and [analysis_service.py](../backend/app/services/analysis_service.py).
+
+- Signed in, **what is worked out on a game is saved** with it: each move's Stockfish analysis, the stats (both sides' in a study) and the coach's texts (the report, "Evaluate move", "Why this move?"), per language. Opening the game again shows them without recomputing; nothing is saved with the "Prompt only" provider.
+- **Every game analysed is kept**: the user's own (from the history, deleted with it), the **imported PGNs** (recognised again by their headers and moves, so loading the same PGN reopens its analysis) and the **famous games**. The imported and famous ones are listed under "Load PGN" and in the profile, each saying what is saved, to open again or delete.
+- **Nothing missing is hidden**: moves without a saved analysis are analysed on opening; a selected move that is not analysed says so and offers "Analyse move"; stats that failed or are older than the moves analysed offer "Try again" / "Update stats"; a missing report is asked for, and a move without an explanation keeps its "Evaluate move" button.

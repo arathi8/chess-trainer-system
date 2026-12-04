@@ -4,13 +4,13 @@ Technical documentation of the project's current state, taken directly from read
 
 | Sync | |
 |---|---|
-| Branch | `feat/learning-path` (on top of `feat/coached-game`, on top of `develop`) |
-| Last commit covered | `af5307a` — *feat: write a neutral report on a studied game* |
+| Branch | `feat/saved-game-analysis` (on top of `feat/learning-path`, `feat/coached-game` and `develop`) |
+| Last commit covered | `e0c7699` — *feat: add an evaluation graph to the game report* |
 | Date | 2026-12-04 |
 | Uncommitted changes considered | none |
-| Status | The training plan is the main path: an assessment game gives a FIDE-like rating and category, which set the coach's language, and a cycle of repertoire lines, coached games and game analysis (own and famous games) leads to the next assessment; every tool's report ends with the plan's next step, and the tools stay directly at hand. The modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes (in "prompt only" mode they are asked again in the new language). A loaded game opens on its starting position, the user's side is read from its headers when it can be, and a game the user did not play (always a famous one) is studied, the coach speaking of its players, with a neutral report on the game that covers both of them. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
+| Status | The training plan is the main path: an assessment game gives a FIDE-like rating and category, which set the coach's language, and a cycle of repertoire lines, coached games and game analysis (own and famous games) leads to the next assessment; every tool's report ends with the plan's next step, and the tools stay directly at hand. The modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes (in "prompt only" mode they are asked again in the new language). A loaded game opens on its starting position, the user's side is read from its headers when it can be, and a game the user did not play (always a famous one) is studied, the coach speaking of its players, with a neutral report on the game that covers both of them. Signed in, every analysed game (own, imported or famous) keeps its engine analyses, stats and coach texts to be opened again without recomputing; every game shows the material edge beside the players, an evaluation bar beside the board once the engine's evaluation may show, and an evaluation graph on top of the report; repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
 
-To see what changed in the code since this documentation: `git log --oneline af5307a..HEAD` and `git diff af5307a HEAD --stat`.
+To see what changed in the code since this documentation: `git log --oneline e0c7699..HEAD` and `git diff e0c7699 HEAD --stat`.
 
 ## Core principle
 

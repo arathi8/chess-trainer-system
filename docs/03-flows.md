@@ -196,6 +196,35 @@ sequenceDiagram
     API-->>GB: {text}
 ```
 
+## 3.5b Opening a game again (saved analysis)
+
+Signed in, every analysed game has a record in `game_analyses` (F21). A finished training game gets it as soon as it is saved to the history; an imported, famous or history game, when it is opened.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (review)
+    participant GA as useGameArchive
+    participant API as FastAPI
+
+    U->>GB: opens a game (history, PGN, famous, saved analyses)
+    GB->>GA: open({source, ref | pgn, user_color, study})
+    GA->>API: POST /users/me/analyses
+    API-->>GA: moves, stats, opponent_stats, report_context, texts
+    GB->>GB: nodeAtPath for each saved move (setAnalysis)<br/>useCoachTexts.seed(texts)
+    loop moves without a saved analysis only
+        GB->>API: POST /engine/analysis
+    end
+    alt no report-relevant move was newly analysed and stats are saved
+        GB-->>U: the saved stats and report
+    else
+        GB->>API: POST /report/stats, then /coach/report
+    end
+    GB-)GA: saveEngine (debounced) / saveText on each new coach text
+    GA-)API: PUT /users/me/analyses/{id}/engine, PUT …/texts
+```
+
 ## 3.6 Explaining a move
 
 ```mermaid

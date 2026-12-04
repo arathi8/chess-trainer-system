@@ -1,0 +1,7 @@
+# For running the tests and the CLI, on top of what the server needs.
+-r requirements.txt
+pytest==9.2.0
+# FastAPI's TestClient (starlette.testclient) is built on httpx2.
+httpx2==2.13.1
+# The CLI (cli.py) calls the API with requests.
+requests==2.34.2

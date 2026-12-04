@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 // Height an element takes in a column, margins included.
 function outerHeight(el: Element): number {
@@ -13,23 +13,29 @@ export function useFitSquare<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [size, setSize] = useState<number | null>(null)
 
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const style = getComputedStyle(el)
+    const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    const height = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    const others = [...el.children].filter(child => !child.hasAttribute('data-fit'))
+    const reserved = others.reduce((sum, child) => sum + outerHeight(child), 0)
+    setSize(Math.max(0, Math.floor(Math.min(width, height - reserved))))
+  }, [])
+
+  // After every render, before it is painted: what sits next to the board (a notice, the controls) may
+  // have changed, and the board never shows at a size that does not fit.
+  useLayoutEffect(measure)
+
+  // And when the area itself is resized (the window, the panels).
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => {
-      const style = getComputedStyle(el)
-      const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      const height = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-      const others = [...el.children].filter(child => !child.hasAttribute('data-fit'))
-      const reserved = others.reduce((sum, child) => sum + outerHeight(child), 0)
-      setSize(Math.max(0, Math.floor(Math.min(width, height - reserved))))
-    }
-    // Measured before the first paint, so the board never shows at a size that does not fit.
-    measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [measure])
 
   return { ref, size }
 }

@@ -7,8 +7,9 @@ import {
   removeFriend,
   reportPresence,
   sendFriendRequest
-} from './auth'
-import type { Friend, FriendRequests } from './auth'
+} from './api/account'
+import type { Friend, FriendRequests } from './api/account'
+import { errorText } from './api/client'
 
 // How often the app tells the server it is open, and how often it asks for its friends' status.
 // The server counts a user as online for 90 seconds after the last heartbeat.
@@ -17,7 +18,6 @@ const REFRESH_MS = 20_000
 
 const fetchSnapshot = () => Promise.all([fetchFriends(), fetchFriendRequests()])
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')
 
 // Keeps the logged-in user online for their friends while the app is open.
 export function usePresence(userId: number | null) {

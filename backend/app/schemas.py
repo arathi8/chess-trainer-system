@@ -1,0 +1,327 @@
+from datetime import datetime
+from typing import Annotated, Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+
+# Player name: letters, digits and underscore only, so it is safe to show and to look up.
+Username = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_]{3,20}$")]
+RealName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Age = Annotated[int, Field(ge=5, le=120)]
+# The upper bound keeps the password hashing cost bounded.
+Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
+# The interface languages; the same as the coach's prompts (app.prompts.LANGUAGES).
+Language = Literal["pt", "en"]
+
+
+class RegisterRequest(BaseModel):
+    username: Username
+    real_name: RealName
+    age: Age
+    email: EmailStr
+    password: Password
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class ProfileUpdateRequest(BaseModel):
+    """Only the fields that are sent are changed."""
+
+    username: Optional[Username] = None
+    real_name: Optional[RealName] = None
+    age: Optional[Age] = None
+    language: Optional[Language] = None
+
+
+class UserPublic(BaseModel):
+    """What other users may see."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+
+
+class UserProfile(UserPublic):
+    """What the user sees about themself."""
+
+    real_name: str
+    age: int
+    email: str
+    created_at: datetime
+    has_photo: bool
+    # None until the user picks a language; the browser's choice applies meanwhile.
+    language: Optional[Language] = None
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserProfile
+
+
+class GameCreateRequest(BaseModel):
+    pgn: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]
+
+
+class GameOut(BaseModel):
+    id: int
+    pgn: str
+    created_at: datetime
+    # Read from the PGN headers; None when the PGN does not have them.
+    event: Optional[str] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
+    result: Optional[str] = None
+    # Set on the repertoire's play-outs: the opening studied.
+    opening: Optional[str] = None
+    eco: Optional[str] = None
+
+
+class FriendAddRequest(BaseModel):
+    """The player name of the user a friend request is sent to."""
+
+    username: str = Field(min_length=1, max_length=32)
+
+
+class FriendOut(UserPublic):
+    """A friend, with whether their app is open right now."""
+
+    online: bool
+
+
+class FriendRequestOut(BaseModel):
+    """A pending request. `user` is the other side: the sender when received, the receiver when sent."""
+
+    id: int
+    user: UserPublic
+    created_at: datetime
+
+
+class FriendRequestsOut(BaseModel):
+    received: list[FriendRequestOut]
+    sent: list[FriendRequestOut]
+
+
+class LLMSettingsRequest(BaseModel):
+    provider: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+    # Omitted or blank keeps the saved key, as long as the provider is the same.
+    api_key: Optional[Annotated[str, StringConstraints(max_length=512)]] = None
+    model: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    base_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class LLMSettingsOut(BaseModel):
+    """The saved settings. The API key is never sent back, only whether one is saved."""
+
+    provider: str
+    model: str
+    base_url: str
+    has_api_key: bool
+
+
+# --- Engine (/api/engine): the only endpoints that run Stockfish ---
+
+Color = Literal["white", "black"]
+
+
+class PositionAnalysis(BaseModel):
+    """Stockfish's view of one position. Evaluations are from White's point of view."""
+
+    model_config = ConfigDict(extra="allow")
+
+    fen: str
+    best_move: str
+    evaluation: str
+    depth: int
+    line: str
+
+
+class EnginePositionRequest(BaseModel):
+    fen: str
+
+
+class EngineMoveRequest(EnginePositionRequest):
+    # Training games make the engine lenient towards early mistakes
+    training: bool = False
+
+
+class EngineMoveResponse(BaseModel):
+    engine_move: str
+    grace_applied: bool = False
+
+
+class EngineAnalysisRequest(EnginePositionRequest):
+    # The move to analyse from `fen`, in UCI or SAN
+    move: str
+
+
+class MoveAnalysis(BaseModel):
+    """A move analysed by Stockfish: the position before and after it, and its classification."""
+
+    before_move_analysis: PositionAnalysis
+    after_move_analysis: PositionAnalysis
+    move_classification: str
+    move_delta: float
+
+
+# --- Report (/api/report): deterministic game statistics ---
+
+
+class AnalysedMove(MoveAnalysis):
+    ply: int
+    san: str
+
+
+class GameStatsRequest(BaseModel):
+    user_color: Color
+    pgn: str = ""
+    moves: list[AnalysedMove]
+    total_user_moves: Optional[int] = None
+
+
+class GameStatsResponse(BaseModel):
+    stats: dict[str, Any]
+
+
+# --- Coach (/api/coach): the only endpoints that call the LLM. They take Stockfish's results ready,
+# from the engine endpoints, and answer with the coach's text. ---
+
+
+class LLMRequest(BaseModel):
+    """The BYOK settings every coach request may carry. Omitted, a logged-in user's saved settings apply
+    (see llm_settings_service.resolve_llm_settings); an omitted model or base_url falls back to the
+    provider's default."""
+
+    provider: Optional[str] = None
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+class CoachMoveRequest(LLMRequest):
+    move_analysis: MoveAnalysis
+    # Who played the evaluated move: the user or their opponent
+    mover: Literal["user", "opponent"] = "user"
+
+
+class CoachReportRequest(LLMRequest):
+    # As returned by /api/report/stats
+    stats: dict[str, Any]
+    result: str
+    termination: str
+    pgn: str = ""
+    lenient_plies: list[int] = []
+    # True for games imported from a PGN rather than played against the engine
+    imported: bool = False
+
+
+class CoachOpeningIntroRequest(LLMRequest):
+    # Opening name as listed by /api/repertoire/catalog
+    name: str
+    color: Color
+    # /api/engine/position of the end of the reference line; None when Stockfish failed (the prompt says so)
+    position_analysis: Optional[PositionAnalysis] = None
+
+
+class CoachTheoryMoveRequest(LLMRequest):
+    name: str
+    color: Color
+    # UCI moves from the starting position up to and including the move to explain
+    moves: list[str]
+    # /api/engine/analysis of that move; None when Stockfish failed (the prompt says so)
+    move_analysis: Optional[MoveAnalysis] = None
+
+
+class CoachTranslateRequest(LLMRequest):
+    # A text the coach wrote; it is translated into the language of the request (Accept-Language).
+    text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+
+
+class CoachResponse(BaseModel):
+    text: str
+
+
+class LLMProviderOption(BaseModel):
+    label: str
+    model: str
+    base_url: str
+    requires_api_key: bool
+    uses_llm: bool
+
+
+class LLMProvidersResponse(BaseModel):
+    default_provider: str
+    providers: dict[str, LLMProviderOption]
+
+
+# --- Repertoire (/api/repertoire): the theory of the openings ---
+
+
+class RepertoireOpening(BaseModel):
+    name: str
+    eco: str
+    reference_line: str
+    lines: int
+    # Side that usually studies it: who plays the opening's defining move
+    default_color: Color
+
+
+class RepertoireFamily(RepertoireOpening):
+    variations: list[RepertoireOpening]
+
+
+class RepertoireCatalogResponse(BaseModel):
+    families: list[RepertoireFamily]
+
+
+class RepertoireNodeOpening(BaseModel):
+    eco: str
+    name: str
+
+
+class RepertoireNode(BaseModel):
+    # None only on the root (starting position)
+    san: Optional[str]
+    uci: Optional[str]
+    fen: str
+    ply: int
+    popularity: int
+    # Set when a named line of this opening ends here
+    opening: Optional[RepertoireNodeOpening]
+    # Most mainstream first; empty at the end of a line
+    children: list["RepertoireNode"]
+
+
+class RepertoireLineRequest(BaseModel):
+    """A line the user completed (POST /api/users/me/repertoire-progress/lines)."""
+
+    opening: str = Field(min_length=1, max_length=200)
+    color: Color
+    # The line's UCI moves from the starting position, space-separated.
+    line_key: str = Field(min_length=1, max_length=2000)
+
+
+class RepertoireLinesOut(BaseModel):
+    """The lines of one opening and colour the user has completed."""
+
+    lines: list[str]
+
+
+class RepertoireProgressOut(BaseModel):
+    """How far the user got in one opening and colour: completed lines out of the opening's lines."""
+
+    opening: RepertoireOpening
+    color: Color
+    completed: int
+    total: int
+    updated_at: datetime
+
+
+class RepertoireTreeResponse(BaseModel):
+    name: str
+    eco: str
+    reference_line: str
+    lines: int
+    tree: RepertoireNode

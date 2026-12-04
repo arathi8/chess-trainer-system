@@ -13,16 +13,21 @@ import type { RepertoireSelection } from './components/RepertoirePicker'
 import RepertoireTrainer from './components/RepertoireTrainer'
 import { loadLLMConfig, saveLLMConfig } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
-import { fetchPhoto, logout, restoreSession, saveGame } from './auth'
-import type { UserProfile } from './auth'
+import { fetchPhoto, logout, restoreSession, saveGame } from './api/account'
+import { historyPgn } from './gameHistory'
+import type { FinishedGame } from './gameHistory'
+import type { UserProfile } from './api/account'
+import type { Color } from './api/types'
 import { useFriends, usePresence } from './useFriends'
+import { useCoachSettings } from './useCoachSettings'
+import i18n from './i18n'
+import { LanguageContext, useLanguage } from './i18n/useLanguage'
 
 type Screen = 'home' | 'pgn-loader' | 'color-selection' | 'game' | 'profile' | 'repertoire-picker' | 'repertoire'
-type PlayerColor = 'white' | 'black'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
-  const [userColor, setUserColor] = useState<PlayerColor>('white')
+  const [userColor, setUserColor] = useState<Color>('white')
   const [game, setGame] = useState<Chess>(new Chess())
   const [pendingPgn, setPendingPgn] = useState<string | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
@@ -35,6 +40,12 @@ function App() {
   // Friends, their online status and pending requests, shared by the friends bar and the profile page.
   const friendsState = useFriends(user?.id ?? null)
   usePresence(user?.id ?? null)
+
+  // The interface language, saved in the profile when logged in.
+  const languageState = useLanguage(user, setUser)
+
+  // The LLM settings saved in the profile, and whether the coach has settings to use.
+  const { saved: savedLLMSettings, setSaved: setSavedLLMSettings, coach } = useCoachSettings(user, llmConfig)
 
   // Resume the login kept from a previous visit.
   useEffect(() => {
@@ -76,19 +87,10 @@ function App() {
     setScreen('home')
   }
 
-  // Games against the engine go to the history of the logged-in user.
-  const handleGameFinished = (pgn: string, result: string) => {
+  // Games against the engine (training games and repertoire play-outs) go to the history of the logged-in user.
+  const saveFinishedGame = (game: FinishedGame) => {
     if (!user) return
-    const record = new Chess()
-    record.loadPgn(pgn)
-    const today = new Date()
-    const pad = (n: number) => String(n).padStart(2, '0')
-    record.setHeader('Event', 'Chess Trainer')
-    record.setHeader('Date', `${today.getFullYear()}.${pad(today.getMonth() + 1)}.${pad(today.getDate())}`)
-    record.setHeader('White', userColor === 'white' ? user.username : 'Stockfish')
-    record.setHeader('Black', userColor === 'black' ? user.username : 'Stockfish')
-    record.setHeader('Result', result)
-    saveGame(record.pgn()).catch(err => console.error('Could not save the game:', err))
+    saveGame(historyPgn(game, user.username)).catch(err => console.error('Could not save the game:', err))
   }
 
   const handleLLMConfigChange = (config: LLMConfig | null) => {
@@ -110,7 +112,7 @@ function App() {
     setScreen('color-selection')
   }
 
-  const handleColorSelected = (color: PlayerColor) => {
+  const handleColorSelected = (color: Color) => {
     setUserColor(color)
     
     if (pendingPgn) {
@@ -121,7 +123,7 @@ function App() {
         setGameMode('review')
       } catch (err) {
         console.error('Invalid PGN:', err)
-        alert('PGN inválido. Iniciando jogo novo.')
+        alert(i18n.t('pgnLoader.invalidStartingNew'))
         setGame(new Chess())
         setGameMode('training')
       }
@@ -153,7 +155,7 @@ function App() {
   }
 
   return (
-    <>
+    <LanguageContext.Provider value={languageState}>
       {screen === 'home' && (
         <LandingPage 
           user={user}
@@ -173,7 +175,10 @@ function App() {
           friendsState={friendsState}
           onUserChange={setUser}
           onPhotoChange={handlePhotoChange}
+          llmSettings={savedLLMSettings}
+          onLLMSettingsChange={setSavedLLMSettings}
           onReviewGame={handlePGNLoaded}
+          onTrainRepertoire={handleRepertoireStart}
           onLogout={handleLogout}
           onBack={handleBackHome}
         />
@@ -192,7 +197,10 @@ function App() {
           key={`${repertoire.opening.name}|${repertoire.color}`}
           selection={repertoire}
           llmConfig={llmConfig}
+          coach={coach}
+          signedIn={user !== null}
           onLLMConfigChange={handleLLMConfigChange}
+          onPlayoutFinished={saveFinishedGame}
           onChangeOpening={handleLearnRepertoire}
           onBackHome={handleBackHome}
         />
@@ -219,8 +227,9 @@ function App() {
           userColor={userColor}
           mode={gameMode}
           llmConfig={llmConfig}
+          coach={coach}
           onLLMConfigChange={handleLLMConfigChange}
-          onGameFinished={handleGameFinished}
+          onGameFinished={(pgn, result) => saveFinishedGame({ pgn, result, userColor })}
           onNewGame={handleNewGame}
           onBackHome={handleBackHome}
         />
@@ -234,7 +243,7 @@ function App() {
           onCancel={() => setAuthModalOpen(false)}
         />
       )}
-    </>
+    </LanguageContext.Provider>
   )
 }
 

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
-import { login, register } from '../auth'
-import type { UserProfile } from '../auth'
+import { errorText } from '../api/client'
+import { login, register } from '../api/account'
+import type { UserProfile } from '../api/account'
 
 type AuthMode = 'login' | 'register'
 
@@ -12,6 +14,7 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps) {
+  const { t } = useTranslation()
   const [mode, setMode] = useState<AuthMode>('login')
   const [username, setUsername] = useState('')
   const [realName, setRealName] = useState('')
@@ -44,39 +47,35 @@ export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps)
         : await login(email.trim(), password)
       onAuthenticated(user)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível concluir. Tente novamente.')
+      setError(errorText(err))
       setSubmitting(false)
     }
   }
 
   return (
     <Modal
-      eyebrow="CONTA"
-      title={isRegister ? 'Criar conta' : 'Entrar'}
-      description={
-        isRegister
-          ? 'Crie um perfil para guardar seu histórico de partidas e adicionar amigos.'
-          : 'Entre com seu email e senha para acessar seu perfil.'
-      }
+      eyebrow={t('auth.eyebrow')}
+      title={t(isRegister ? 'auth.registerTitle' : 'auth.loginTitle')}
+      description={t(isRegister ? 'auth.registerDescription' : 'auth.loginDescription')}
       onCancel={onCancel}
     >
       <form className="settings-form" onSubmit={handleSubmit}>
         {isRegister && (
           <>
             <label>
-              Nome de jogador
+              {t('auth.username')}
               <input
                 required
                 pattern="[A-Za-z0-9_]{3,20}"
-                title="De 3 a 20 caracteres: letras, números e _"
+                title={t('auth.usernameHint')}
                 autoComplete="username"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="ex.: magnus_fan"
+                placeholder={t('auth.usernamePlaceholder')}
               />
             </label>
             <label>
-              Nome real
+              {t('auth.realName')}
               <input
                 required
                 maxLength={120}
@@ -86,7 +85,7 @@ export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps)
               />
             </label>
             <label>
-              Idade
+              {t('auth.age')}
               <input
                 required
                 type="number"
@@ -100,7 +99,7 @@ export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps)
         )}
 
         <label>
-          Email
+          {t('auth.email')}
           <input
             required
             type="email"
@@ -111,7 +110,7 @@ export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps)
         </label>
 
         <label>
-          Senha
+          {t('auth.password')}
           <input
             required
             type="password"
@@ -120,17 +119,17 @@ export default function AuthModal({ onAuthenticated, onCancel }: AuthModalProps)
             autoComplete={isRegister ? 'new-password' : 'current-password'}
             value={password}
             onChange={e => setPassword(e.target.value)}
-            placeholder={isRegister ? 'Mínimo de 8 caracteres' : undefined}
+            placeholder={isRegister ? t('auth.passwordPlaceholder') : undefined}
           />
         </label>
 
         {error && <div className="form-error" role="alert">⚠️ {error}</div>}
 
         <button type="submit" className="primary-action full" disabled={submitting}>
-          {submitting ? 'Aguarde...' : isRegister ? 'Criar conta' : 'Entrar'}
+          {submitting ? t('common.wait') : t(isRegister ? 'auth.register' : 'auth.login')}
         </button>
         <button type="button" className="outline-btn full" onClick={switchMode} disabled={submitting}>
-          {isRegister ? 'Já tenho conta' : 'Criar uma conta'}
+          {t(isRegister ? 'auth.haveAccount' : 'auth.createAccount')}
         </button>
       </form>
     </Modal>

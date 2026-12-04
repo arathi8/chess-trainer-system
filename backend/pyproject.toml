@@ -1,0 +1,5 @@
+# Only the test configuration: the backend is run from this folder (python -m app.main), not installed.
+[tool.pytest.ini_options]
+# The app package is imported from backend/, by the tests and by the app itself.
+pythonpath = ["."]
+testpaths = ["tests"]

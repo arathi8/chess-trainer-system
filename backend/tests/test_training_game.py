@@ -1,25 +1,21 @@
 import random
-import sys
-from pathlib import Path
 
 import chess
 import chess.engine
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from services.engine_service import (  # noqa: E402
+from app.prompts import generate_report_prompt
+from app.services.engine_service import (
     choose_lenient_move,
     choose_varied_move,
     find_stockfish,
     get_engine_move,
 )
-from services.openings_service import identify_opening  # noqa: E402
-from services.report_service import (  # noqa: E402
+from app.services.openings_service import identify_opening
+from app.services.report_service import (
     compute_game_stats,
     error_tags,
     game_phase,
-    generate_report_prompt,
     move_accuracy,
     pgn_move,
     played_move,
@@ -119,11 +115,17 @@ def test_compute_game_stats_and_prompt():
     assert [km["san"] for km in stats["key_moments"]] == ["d3", "Ba6"]
     assert stats["error_tags"]["missed_mate"] == 1
 
-    prompt = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2])
-    for section in ("Overall assessment", "Strengths", "Areas for improvement", "Specific guidance", "Key moments"):
+    prompt = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2], language="en")
+    for section in ("An overall assessment", "The opening and its theory", "The user's strengths", "What to improve",
+                    "Training guidance", "The key moments"):
         assert section in prompt
     assert "missed a forced mate" in prompt
     assert "on move 2 the engine deliberately did not punish" in prompt
+
+    # The prompt is written once, in English: only the language of the answer changes.
+    assert "write your whole answer in English" in prompt
+    portuguese = generate_report_prompt(stats, "0-1", "resignation", pgn="1. e4 e5", lenient_plies=[2], language="pt")
+    assert portuguese == prompt.replace("in English", "in Brazilian Portuguese")
 
 
 # --- lenient engine ---
@@ -169,13 +171,35 @@ def test_engine_move_rejects_invalid_fen():
 
 # --- API ---
 
+@needs_stockfish
+def test_engine_endpoints():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    position = client.post("/api/engine/position", json={"fen": chess.STARTING_FEN})
+    assert position.status_code == 200
+    assert {"fen", "best_move", "evaluation", "depth", "line"} <= position.json().keys()
+
+    analysis = client.post("/api/engine/analysis", json={"fen": chess.STARTING_FEN, "move": "e2e4"})
+    assert analysis.status_code == 200
+    assert analysis.json()["move_classification"]
+
+    move = client.post("/api/engine/move", json={"fen": chess.STARTING_FEN, "training": True})
+    assert move.status_code == 200
+    assert chess.Move.from_uci(move.json()["engine_move"]) in chess.Board().legal_moves
+
+    assert client.post("/api/engine/position", json={"fen": "not a fen"}).status_code == 400
+    assert client.post("/api/engine/analysis", json={"fen": chess.STARTING_FEN, "move": "e2e5"}).status_code == 400
+
+
 def test_game_stats_endpoint():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     response = client.post(
-        "/api/game-stats",
+        "/api/report/stats",
         json={"user_color": "white", "pgn": "1. e4 e5 2. Ba6 bxa6", "moves": [GOOD_MOVE, HUNG_BISHOP]},
     )
     assert response.status_code == 200
@@ -183,29 +207,36 @@ def test_game_stats_endpoint():
     assert stats["classification_counts"]["Blunder"] == 1
     assert stats["opening"]["eco"] == "C20"
 
-    response = client.post("/api/game-stats", json={"user_color": "white", "moves": []})
+    response = client.post("/api/report/stats", json={"user_color": "white", "moves": []})
     assert response.status_code == 400
 
 
 def test_game_report_endpoint():
     from fastapi.testclient import TestClient
-    from chess_trainer_system_server import app
+    from app.main import app
 
     client = TestClient(app)
     stats = client.post(
-        "/api/game-stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}
+        "/api/report/stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}
     ).json()["stats"]
     game = {"stats": stats, "result": "0-1", "termination": "resignation"}
 
-    response = client.post("/api/game-report", json={**game, "provider": "prompt"})
+    response = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers={"Accept-Language": "en"})
     assert response.status_code == 200
-    assert "Specific guidance" in response.json()["report"]
+    assert "Training guidance" in response.json()["text"]
 
-    # Same errors as /api/move-evaluation: the stats were already delivered by /api/game-stats.
-    response = client.post("/api/game-report", json={**game, "provider": "gemini"})
+    # The language comes with each request; without one (or an unknown one), Portuguese.
+    for headers in ({"Accept-Language": "pt-BR,pt;q=0.9"}, {}, {"Accept-Language": "fr"}):
+        text = client.post("/api/coach/report", json={**game, "provider": "prompt"}, headers=headers).json()["text"]
+        assert "Training guidance" in text and "write your whole answer in Brazilian Portuguese" in text
+        # The system prompt states the language too, headings included.
+        assert "Write every answer entirely in Brazilian Portuguese, headings" in text
+
+    # Same errors as the other coach endpoints: the stats were already delivered by /api/report/stats.
+    response = client.post("/api/coach/report", json={**game, "provider": "gemini"})
     assert response.status_code == 400
 
-    response = client.post("/api/game-report", json={**game, "stats": {}, "provider": "prompt"})
+    response = client.post("/api/coach/report", json={**game, "stats": {}, "provider": "prompt"})
     assert response.status_code == 400
 
 
@@ -257,8 +288,8 @@ def test_identify_opening_non_standard_start():
 def test_report_prompt_includes_opening_section():
     stats = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "white")
     stats["opening"] = identify_opening("1. e4 e5 2. Ba6 bxa6", "white")
-    prompt = generate_report_prompt(stats, "0-1", "resignation", imported=True)
-    assert "Opening & theory" in prompt
+    prompt = generate_report_prompt(stats, "0-1", "resignation", imported=True, language="en")
+    assert "The opening and its theory" in prompt
     assert "C20 King's Pawn Game" in prompt
     assert "Left theory at move 2. Ba6, played by the user" in prompt
     assert "imported from a PGN" in prompt
@@ -267,17 +298,21 @@ def test_report_prompt_includes_opening_section():
 # --- per-move coach ---
 
 def test_semantic_prompt_for_opponent_move():
-    from services.llm_service import generate_prompt
+    from app.prompts import generate_prompt
 
     move_analysis = HUNG_BISHOP  # a Blunder losing 30% win chance
 
-    user_prompt = generate_prompt(move_analysis)
+    user_prompt = generate_prompt(move_analysis, language="en")
     assert "OPPONENT" not in user_prompt and "BEFORE USER MOVE" in user_prompt
 
-    opponent_prompt = generate_prompt(move_analysis, mover="opponent")
+    opponent_prompt = generate_prompt(move_analysis, mover="opponent", language="en")
     assert "played by their OPPONENT" in opponent_prompt
     assert "BEFORE OPPONENT MOVE" in opponent_prompt
     assert "System Classification of the opponent's move: Blunder" in opponent_prompt
+
+    # In Portuguese, the same prompt asking for an answer in Portuguese.
+    portuguese = generate_prompt(move_analysis, mover="opponent", language="pt")
+    assert portuguese == opponent_prompt.replace("in English", "in Brazilian Portuguese")
 
 
 # --- PGN notation in prompts (the interface links these moves) ---
@@ -298,16 +333,19 @@ def test_played_move_from_the_two_positions():
 
 
 def test_semantic_prompts_ask_for_pgn_notation():
-    from services.llm_service import generate_prompt
+    from app.prompts import generate_prompt
 
-    move_prompt = generate_prompt(HUNG_BISHOP)
+    move_prompt = generate_prompt(HUNG_BISHOP, language="en")
     assert "PGN notation" in move_prompt
     assert "Move played by the user: 2. Ba6" in move_prompt
     assert "Suggested best move: 2. Nf3" in move_prompt
     assert "Suggested best move: 2... bxa6" in move_prompt
-    assert "Move played by the opponent: 2. Ba6" in generate_prompt(HUNG_BISHOP, mover="opponent")
+    assert "Move played by the opponent: 2. Ba6" in generate_prompt(HUNG_BISHOP, mover="opponent", language="en")
 
     stats = compute_game_stats([HUNG_BISHOP, MISSED_MATE, GOOD_MOVE], "white")
-    report_prompt = generate_report_prompt(stats, result="0-1", termination="resignation")
+    report_prompt = generate_report_prompt(stats, result="0-1", termination="resignation", language="en")
     assert "PGN notation" in report_prompt
     assert "Best move: 4. Qxf7#" in report_prompt
+
+    # Whatever the answer's language, the moves stay in PGN with English letters, so they become links.
+    assert "PGN notation with English piece letters" in generate_prompt(HUNG_BISHOP, language="pt")

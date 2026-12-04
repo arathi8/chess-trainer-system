@@ -1,31 +1,9 @@
-import { API_BASE_URL } from './api'
-
-export interface LLMProviderOption {
-  label: string
-  model: string
-  base_url: string
-  requires_api_key: boolean
-  uses_llm: boolean
-}
-
-// Served by the backend, which owns the available providers and their defaults.
-export interface LLMProviderCatalog {
-  default_provider: string
-  providers: Record<string, LLMProviderOption>
-}
-
-// Field names match the BYOK fields of the /move-evaluation and /game-report requests.
+// Field names match the BYOK fields of the /api/coach requests.
 export interface LLMConfig {
   provider: string
   api_key: string
   model: string
   base_url: string
-}
-
-export async function fetchLLMProviders(): Promise<LLMProviderCatalog> {
-  const response = await fetch(`${API_BASE_URL}/llm-providers`)
-  if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
-  return response.json()
 }
 
 const STORAGE_KEY = 'chesstrainer.llm-config'

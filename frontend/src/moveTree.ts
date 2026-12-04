@@ -1,24 +1,9 @@
 import type { Chess, Move } from 'chess.js'
+import type { MoveAnalysis } from './api/types'
 import { moveNumberLabel, plyFromFen } from './chess/utils'
 
 // Shared with the repertoire mode; re-exported for the move tree's users.
 export { moveNumberLabel, plyFromFen }
-
-// Engine evaluation of one position, as returned by /api/engine-analysis.
-export interface PositionAnalysis {
-  fen: string
-  best_move: string
-  evaluation: string
-  depth: number
-  line: string
-}
-
-export interface MoveAnalysis {
-  classification: string
-  delta: number
-  before: PositionAnalysis
-  after: PositionAnalysis
-}
 
 export interface MoveNode {
   id: string
@@ -55,11 +40,17 @@ export function moveUci(move: Pick<Move, 'from' | 'to' | 'promotion'>): string {
 }
 
 // Adds `move` after `parentId`, or returns the existing child when that move was already played there.
-export function addMove(tree: MoveTree, parentId: string, move: Move): { tree: MoveTree; id: string } {
+// A `main` move becomes the main continuation (a move of the game being played, ahead of the lines the
+// user opened from there); otherwise it is a variation unless it is the first move there.
+export function addMove(tree: MoveTree, parentId: string, move: Move, main = false): { tree: MoveTree; id: string } {
   const uci = moveUci(move)
   const siblings = tree.children[parentId] ?? []
   const existing = siblings.find(id => tree.nodes[id].uci === uci)
-  if (existing) return { tree, id: existing }
+  if (existing) {
+    if (!main || siblings[0] === existing) return { tree, id: existing }
+    const reordered = [existing, ...siblings.filter(id => id !== existing)]
+    return { tree: { ...tree, children: { ...tree.children, [parentId]: reordered } }, id: existing }
+  }
 
   const id = String(tree.nextId)
   const node: MoveNode = {
@@ -78,7 +69,7 @@ export function addMove(tree: MoveTree, parentId: string, move: Move): { tree: M
     tree: {
       ...tree,
       nodes: { ...tree.nodes, [id]: node },
-      children: { ...tree.children, [parentId]: [...siblings, id], [id]: [] },
+      children: { ...tree.children, [parentId]: main ? [id, ...siblings] : [...siblings, id], [id]: [] },
       nextId: tree.nextId + 1
     }
   }
@@ -128,6 +119,25 @@ export function lineFrom(tree: MoveTree, id: string): MoveNode[] {
     line.push(tree.nodes[current])
   }
   return line
+}
+
+// The moves from the start to `id` (inclusive).
+export function lineTo(tree: MoveTree, id: string): MoveNode[] {
+  const line: MoveNode[] = []
+  for (let current = id; current !== ROOT; current = tree.nodes[current].parentId) line.unshift(tree.nodes[current])
+  return line
+}
+
+// Only the moves from the start to `id`: every line opened from them is dropped.
+export function keepLine(tree: MoveTree, id: string): MoveTree {
+  const line = lineTo(tree, id)
+  const nodes: Record<string, MoveNode> = {}
+  const children: Record<string, string[]> = { [ROOT]: line.length > 0 ? [line[0].id] : [] }
+  line.forEach((node, i) => {
+    nodes[node.id] = node
+    children[node.id] = i + 1 < line.length ? [line[i + 1].id] : []
+  })
+  return { ...tree, nodes, children }
 }
 
 export function mainline(tree: MoveTree): MoveNode[] {

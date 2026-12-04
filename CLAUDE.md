@@ -1,26 +1,27 @@
 # Chess Trainer System
 
-Treinador de xadrez web (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), FastAPI + Python (`backend/`), Stockfish local via UCI e LLM com chave do próprio usuário (BYOK). Três modos: **Novo jogo** (treino contra o Stockfish), **Carregar PGN** (análise de partida) e **Aprender repertório** (drill de aberturas do catálogo Lichess).
+A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), FastAPI + Python (`backend/`), a local Stockfish over UCI, and an LLM with the user's own key (BYOK). Three modes: **New game** (training against Stockfish), **Load PGN** (game analysis) and **Learn repertoire** (opening drills from the Lichess catalog).
 
-## Antes de começar
+## Before you start
 
-1. Leia [docs/06-guia-para-ia.md](docs/06-guia-para-ia.md): contexto, invariantes, mapa de onde mexer, como rodar e testar, armadilhas.
-2. Confira se a documentação está em dia: o último commit coberto está em [docs/README.md](docs/README.md). Rode `git log --oneline <commit>..HEAD`; se houver commits novos, leve isso em conta e, se a tarefa envolver a documentação, atualize `docs/` seguindo a seção 6.7 do guia.
-3. Modo **Aprender repertório**: decisões e implementação em [docs/07-modo-repertorio.md](docs/07-modo-repertorio.md).
-4. Para detalhes: [features](docs/01-features.md), [arquitetura e API](docs/02-arquitetura.md), [fluxos](docs/03-fluxos.md), [design patterns](docs/04-design-patterns.md), [débitos técnicos](docs/05-observacoes-tecnicas.md).
+1. Read [docs/06-ai-guide.md](docs/06-ai-guide.md): context, invariants, a map of where to change things, how to run and test, pitfalls.
+2. Check that the documentation is up to date: the last commit it covers is in [docs/README.md](docs/README.md). Run `git log --oneline <commit>..HEAD`; if there are newer commits, take them into account and, if the task involves the documentation, update `docs/` following section 6.7 of the guide.
+3. **Learn repertoire** mode: decisions and implementation in [docs/07-repertoire-mode.md](docs/07-repertoire-mode.md).
+4. For details: [features](docs/01-features.md), [architecture and API](docs/02-architecture.md), [flows](docs/03-flows.md), [design patterns](docs/04-design-patterns.md), [technical debt](docs/05-technical-notes.md).
 
-## Regras essenciais
+## Essential rules
 
-- **Stockfish decide, LLM explica.** Avaliações, classificações e estatísticas são determinísticas e vão prontas no prompt; a LLM só traduz em linguagem didática e não pode inventar lances fora dos dados.
-- **Backend sem estado** e **BYOK**: tudo vem na requisição; a chave da LLM nunca é lida do ambiente nem persistida.
-- **Feedback oculto durante a partida de treino**; tudo aparece no fim. Estatísticas (`/api/game-stats`) aparecem antes da narrativa (`/api/game-report`).
-- Mudanças em formatos de dados que cruzam frontend ↔ backend (`PositionAnalysis`, `stats`, códigos de classificação e de temas) precisam ser feitas dos dois lados.
-- `frontend/src/components/GameBoard.tsx` serve aos modos `training` e `review` (PGN importado): teste os dois fluxos. O modo repertório tem tela própria (`RepertoireTrainer.tsx`); não o misture no `GameBoard`.
-- No modo repertório, **a teoria define o lance certo** (árvore do `repertoire_service`); um lance fora dela sempre pede confirmação antes de sair da teoria.
+- **Stockfish decides, the LLM explains.** Evaluations, classifications and statistics are deterministic and go into the prompt ready-made; the LLM only puts them into teaching language and must not make up moves outside the data. In the routes: only `/api/engine/*` runs Stockfish and only `/api/coach/*` calls the LLM, receiving the engine's analysis in the request and answering `{text}`.
+- **Self-contained requests**: the server keeps nothing in memory between requests; everything comes in the request, and what persists (account, history, repertoire progress, friends, saved LLM settings) is in the database, found through the token. The only in-memory data are caches of the static openings dataset (catalog, theory trees), which give the same answer to every request. **BYOK**: the LLM key comes from the request or, without one, from the settings saved in the profile (encrypted, never sent back to the client); it is never read from the environment.
+- **Feedback hidden during a training game**; everything shows at the end. Statistics (`/api/report/stats`) show before the narrative (`/api/coach/report`).
+- Changes to data formats that cross frontend ↔ backend (`PositionAnalysis`, `stats`, classification and theme codes) must be made on both sides: contracts in `backend/app/schemas.py`, client in `frontend/src/api/` (the only place that calls `fetch`).
+- `frontend/src/components/GameBoard.tsx` serves the `training` and `review` (imported PGN) modes: test both flows. The repertoire mode has its own screen (`RepertoireTrainer.tsx`); do not mix it into `GameBoard`. What they have in common lives in shared components and hooks (`ChessBoardView`, `MoveList`, `BoardControls`, `MoveCoachPanel`/`CoachTextView`, `StatsSummary`, `useMoveNavigation`, `useEngineGame`, `useCoachTexts`) and helpers (`chess/utils.ts`, `i18n/labels.ts`): change them there and test the three modes, instead of copying code.
+- In the repertoire mode, **theory defines the right move** (the `repertoire_service` tree); a move outside it always asks for confirmation before leaving theory.
 
-## Convenções
+## Conventions
 
-- Interface em português; código, comentários e commits em inglês. Prompts novos de LLM em português (modelo: `REPERTOIRE_COACH` em `llm_service.py`); os antigos ainda estão em inglês (débito D1).
-- Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `chore:`), imperativo, corpo explicando o porquê.
-- Testes: `cd backend && python -m pytest tests -q` (precisa de `pytest` e `httpx`; testes com motor são pulados sem Stockfish).
-- Frontend: `cd frontend && yarn dev` (Yarn, não npm).
+- **Portuguese and English**: no interface text written in a component; everything in `frontend/src/i18n/locales/` (`pt.ts` defines the keys, `en.ts` is typed with the same shape). LLM prompts written once, in English, all in `backend/app/prompts.py`, each one saying which language to answer in (`answer_language`: the request's language). Backend errors are `ApiError` with a code, translated in the frontend. Code, comments, commits and documentation in English.
+- Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `chore:`), imperative, with a body explaining why.
+- Backend: `cd backend && python -m app.main` (the app lives in `backend/app/`; local data in `backend/data/`, the app's own files in `backend/app/resources/`, paths only in `app/paths.py`, database connection and tables in `app/database.py`, every prompt in `app/prompts.py`).
+- Tests: `cd backend && python -m pytest tests -q` (dependencies in `requirements-dev.txt`; engine tests are skipped without Stockfish; `conftest.py` uses a temporary database).
+- Frontend: `cd frontend && yarn dev` (Yarn, not npm).

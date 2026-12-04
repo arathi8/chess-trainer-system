@@ -1,5 +1,6 @@
 // Pure drill logic over the repertoire theory tree: no React, no I/O.
-import type { Color, RepertoireNode } from './api'
+import type { RepertoireNode } from '../api/repertoire'
+import type { Color } from '../api/types'
 
 // Identifies a node by the UCI moves leading to it from the root ('' for the root).
 export const pathKey = (ucis: string[]): string => ucis.join(' ')
@@ -29,8 +30,6 @@ export function leafKeys(node: RepertoireNode, key: string): string[] {
   if (isLineEnd(node)) return [key]
   return node.children.flatMap(child => leafKeys(child, childKey(key, child)))
 }
-
-export const countLines = (root: RepertoireNode): number => leafKeys(root, '').length
 
 // Whether every line through this node has already been completed in the session.
 export const isExhausted = (node: RepertoireNode, key: string, completed: ReadonlySet<string>): boolean =>

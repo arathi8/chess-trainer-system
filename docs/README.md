@@ -1,63 +1,66 @@
-# Documentação — Chess Trainer System
+# Documentation — Chess Trainer System
 
-Documentação técnica do estado atual do projeto, extraída diretamente da leitura do código. Serve como base comum para o time e como contexto para sessões futuras com assistentes de IA (Claude ou outros).
+Technical documentation of the project's current state, taken directly from reading the code. It is common ground for the team and context for future sessions with AI assistants (Claude or others).
 
-| Sincronização | |
+| Sync | |
 |---|---|
-| Branch | `feat/learn-repertoire` (criada a partir da `develop`, que já contém a `feat/training-game`) |
-| Último commit coberto | `3d79911` — *fix: let the repertoire drill hand over to Stockfish at any point* |
-| Data | 2026-11-12 |
-| Alterações não commitadas consideradas | nenhuma |
-| Situação | Modo **Aprender repertório** implementado; primeiro teste manual feito e corrigido (`3d79911`); falta repetir o roteiro completo antes do PR — ver [07-modo-repertorio.md](07-modo-repertorio.md) |
+| Branch | `integration-layout` (all the integration phases on top of `develop`) |
+| Last commit covered | `b568288` — *refactor: keep every prompt in app/prompts.py* |
+| Date | 2026-12-03 |
+| Uncommitted changes considered | none |
+| Status | The three modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
 
-Para saber o que mudou no código desde esta documentação: `git log --oneline 3d79911..HEAD` e `git diff 3d79911 HEAD --stat`.
+To see what changed in the code since this documentation: `git log --oneline b568288..HEAD` and `git diff b568288 HEAD --stat`.
 
-## Princípio central
+## Core principle
 
-> **O Stockfish é a fonte da verdade; a LLM é o professor que traduz.**
+> **Stockfish is the source of truth; the LLM is the teacher who translates.**
 
-Toda afirmação que chega ao jogador nasce de um dado concreto calculado de forma determinística (avaliação do Stockfish, probabilidade de vitória, heurísticas táticas do `python-chess`, base de aberturas do Lichess). A LLM recebe esses dados já prontos em um prompt estruturado e tem a única função de explicá-los de forma didática. Ela nunca é a responsável por decidir se um lance é bom ou ruim.
+Every statement that reaches the player comes from concrete data computed deterministically (Stockfish's evaluation, win probability, `python-chess` tactical heuristics, the Lichess openings dataset). The LLM receives that data ready-made in a structured prompt, and its only job is to explain it in a teaching way. It is never the one deciding whether a move is good or bad.
 
 ```mermaid
 flowchart LR
-    SF["Stockfish<br/>(avaliação numérica)"] --> DET["Camada determinística<br/>classificação · estatísticas · aberturas · temas táticos"]
+    SF["Stockfish<br/>(numeric evaluation)"] --> DET["Deterministic layer<br/>classification · statistics · openings · tactical themes"]
     DB[("openings.tsv<br/>Lichess")] --> DET
-    DET --> PR["Prompt estruturado<br/>(dados ancorados)"]
-    PR --> LLM["LLM<br/>(narrativa didática)"]
-    LLM --> J(["Jogador"])
-    DET -- "badges, precisão, tabelas" --> J
+    DET --> PR["Structured prompt<br/>(anchored data)"]
+    PR --> LLM["LLM<br/>(teaching narrative)"]
+    LLM --> J(["Player"])
+    DET -- "badges, accuracy, tables" --> J
 ```
 
-## Índice
+## Index
 
-| Documento | Conteúdo |
+| Document | Content |
 |---|---|
-| [01-features.md](01-features.md) | Catálogo de funcionalidades extraídas do código, com regras e parâmetros |
-| [02-arquitetura.md](02-arquitetura.md) | Visão de contexto, containers, componentes, contratos da API e modelo de dados |
-| [03-fluxos.md](03-fluxos.md) | Diagramas de sequência e de estados dos fluxos principais |
-| [04-design-patterns.md](04-design-patterns.md) | Padrões de projeto e arquiteturais identificados (backend e frontend) |
-| [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md) | Débitos técnicos, inconsistências e pontos de atenção antes de evoluir |
-| [arquitetura.html](arquitetura.html) | Versão visual (abre no navegador) com todos os diagramas renderizados |
-| [06-guia-para-ia.md](06-guia-para-ia.md) | Contexto condensado, invariantes e convenções para assistentes de IA trabalharem no projeto |
-| [07-modo-repertorio.md](07-modo-repertorio.md) | Plano, decisões e implementação do modo "Aprender repertório" |
-| [CHANGELOG.md](CHANGELOG.md) | Registro de cada sincronização da documentação com o código |
+| [01-features.md](01-features.md) | Catalog of the features found in the code, with their rules and parameters |
+| [02-architecture.md](02-architecture.md) | Context, containers, components, API contracts and data model |
+| [03-flows.md](03-flows.md) | Sequence and state diagrams of the main flows |
+| [04-design-patterns.md](04-design-patterns.md) | Design and architectural patterns found (backend and frontend) |
+| [05-technical-notes.md](05-technical-notes.md) | Technical debt, inconsistencies and points of attention before evolving the code |
+| [architecture.html](architecture.html) | Visual version (opens in the browser) with every diagram rendered |
+| [06-ai-guide.md](06-ai-guide.md) | Condensed context, invariants and conventions for AI assistants working on the project |
+| [07-repertoire-mode.md](07-repertoire-mode.md) | Plan, decisions and implementation of the "Learn repertoire" mode |
+| [CHANGELOG.md](CHANGELOG.md) | Record of each sync of the documentation with the code |
 
-Os diagramas estão em [Mermaid](https://mermaid.js.org/): renderizam no GitHub, no VS Code (extensão *Markdown Preview Mermaid Support*) e no [arquitetura.html](arquitetura.html).
+The diagrams are in [Mermaid](https://mermaid.js.org/): they render on GitHub, in VS Code (*Markdown Preview Mermaid Support* extension) and in [architecture.html](architecture.html).
 
-## Resumo em uma página
+## One-page summary
 
-| Camada | Tecnologia | Responsabilidade |
+| Layer | Technology | Responsibility |
 |---|---|---|
-| Frontend (SPA) | React 19 + TypeScript + Vite, `chess.js`, `react-chessboard`, `react-markdown` | Tabuleiro interativo, validação local de lances, orquestração das chamadas, exibição do relatório |
-| API | FastAPI + Pydantic (`backend/chess_trainer_system_server.py`) | 10 endpoints REST, contratos de entrada/saída, tradução de erros em HTTP, pré-carga das aberturas na inicialização |
-| Serviços | Python (`backend/services/`) | `engine_service` (Stockfish), `report_service` (estatísticas + prompt do relatório), `openings_service` (teoria), `repertoire_service` (catálogo e árvore de repertório), `llm_service` (provedores LLM) |
-| Motor | Stockfish via protocolo UCI (`python-chess`) | Jogar e avaliar posições (profundidade 20) |
-| LLM | Qualquer API compatível com OpenAI (Gemini configurado por padrão) — chave do próprio usuário (BYOK) | Explicação de lance e relatório pós-partida |
-| Dados | `backend/data/openings.tsv` (Lichess chess-openings, CC0) | Identificação de abertura e desvio da teoria |
+| Frontend (SPA) | React 19 + TypeScript + Vite, `chess.js`, `react-chessboard`, `react-markdown` | Interactive board with navigation and variations, local move validation, orchestration of the calls (single client in `src/api/`), report, profile and friends |
+| API | FastAPI + Pydantic (`backend/app/routers/`, contracts in `backend/app/schemas.py`) | Groups `/engine` (the only one that runs Stockfish), `/coach` (the only one that calls the LLM), `/report`, `/repertoire`, `/auth` and `/users/me`; errors translated into HTTP; openings preloaded at startup |
+| Services | Python (`backend/app/services/`) | `engine_service` (Stockfish), `report_service` (statistics + report prompt), `openings_service` (theory), `repertoire_service` (catalog and tree), `llm_service` (LLM providers and prompts), `llm_settings_service` (settings from the request or the profile), account services (`auth`, `crypto`, `presence`, `photo`, `game`) |
+| Database | SQLAlchemy; SQLite in `backend/data/` by default (`DATABASE_URL` for another one) | Accounts, logins, game history, repertoire progress, friends, presence, photo and saved LLM settings (encrypted key) |
+| Engine | Stockfish over the UCI protocol (`python-chess`) | Playing and evaluating positions (depth 20) |
+| LLM | Any OpenAI-compatible API (Gemini configured by default) — the user's own key (BYOK), from the tab or saved in the profile | Move explanation, post-game report, opening presentation and "why this move?" |
+| Data | `backend/app/resources/openings.tsv` (Lichess chess-openings, CC0) | Opening identification and leaving theory |
 
-Pontos de entrada:
+Entry points:
 
-- **Novo jogo** → partida de treino contra o Stockfish, todos os lances analisados durante o jogo mas com feedback oculto até o fim → estatísticas imediatas + narrativa do treinador.
-- **Carregar PGN** → importação de partida → análise automática de todos os lances → relatório.
-- **Aprender repertório** → escolher abertura/defesa do catálogo Lichess → apresentação pelo treinador (LLM) → drill das linhas teóricas (com confirmação ao sair da teoria e "por que esse lance?") → partida contra o Stockfish a partir da posição → resumo da sessão.
-- **CLI** (`backend/chess_trainer_system_cli.py`) → avaliação de um lance (FEN + UCI) via API, interativa ou por arquivos.
+- **New game** → training game against Stockfish, every move analysed during the game but with feedback hidden until the end → immediate statistics + the coach's narrative.
+- **Load PGN** → game import → automatic analysis of every move → report.
+- **Learn repertoire** → pick an opening/defence from the Lichess catalog → presentation by the coach (LLM) → drill of the theory lines (with confirmation before leaving theory and "why this move?") → game against Stockfish from the position → session summary.
+- **Language** → PT | EN switcher on every screen; the coach answers in the chosen language, which is saved in the profile.
+- **Account (optional)** → sign up and log in → profile with game history (opens in analysis mode), repertoire progress, friends with online status and saved LLM settings.
+- **CLI** (`backend/cli.py`) → evaluation of a move (FEN + UCI) through the API, interactive or from files.

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { deleteLLMSettings, fetchLLMSettings, saveLLMSettings } from '../auth'
-import type { LLMSettings } from '../auth'
-import { fetchLLMProviders } from '../llmConfig'
-import type { LLMProviderCatalog } from '../llmConfig'
+import { deleteLLMSettings, saveLLMSettings } from '../api/account'
+import type { LLMSettings } from '../api/account'
+import { fetchLLMProviders } from '../api/coach'
+import type { LLMProviderCatalog } from '../api/coach'
+import { errorText } from '../api/client'
+import { useTranslation } from 'react-i18next'
+import LLMProviderFields from './LLMProviderFields'
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente novamente.')
 
 interface FormProps {
   catalog: LLMProviderCatalog
@@ -14,6 +16,7 @@ interface FormProps {
 }
 
 function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
+  const { t } = useTranslation()
   const [provider, setProvider] = useState(
     saved && catalog.providers[saved.provider] ? saved.provider : catalog.default_provider
   )
@@ -23,7 +26,6 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const defaults = catalog.providers[provider]
   const keyIsSaved = saved?.provider === provider && saved.has_api_key
 
   // Key, model and URL belong to one provider: never carry them over to another.
@@ -48,7 +50,7 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
       })
       onSaved(result)
       setApiKey('')
-      setMessage({ ok: true, text: 'Configuração salva.' })
+      setMessage({ ok: true, text: t('llm.saved') })
     } catch (err) {
       setMessage({ ok: false, text: errorText(err) })
     } finally {
@@ -57,7 +59,7 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
   }
 
   const handleRemove = async () => {
-    if (!window.confirm('Remover a configuração de LLM salva (inclusive a chave de API)?')) return
+    if (!window.confirm(t('llm.confirmRemove'))) return
     setBusy(true)
     setMessage(null)
     try {
@@ -66,7 +68,7 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
       setApiKey('')
       setModel('')
       setBaseUrl('')
-      setMessage({ ok: true, text: 'Configuração removida.' })
+      setMessage({ ok: true, text: t('llm.removed') })
     } catch (err) {
       setMessage({ ok: false, text: errorText(err) })
     } finally {
@@ -76,57 +78,23 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
 
   return (
     <form className="settings-form" onSubmit={handleSubmit}>
-      <label>
-        Provedor
-        <select value={provider} onChange={e => changeProvider(e.target.value)}>
-          {Object.entries(catalog.providers).map(([id, { label }]) => (
-            <option key={id} value={id}>{label}</option>
-          ))}
-        </select>
-      </label>
-
-      {defaults.uses_llm ? (
-        <>
-          <label>
-            Chave de API
-            <input
-              type="password"
-              autoComplete="off"
-              required={defaults.requires_api_key && !keyIsSaved}
-              value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
-              placeholder={keyIsSaved ? 'Chave salva. Deixe em branco para manter' : 'Sua chave de API'}
-            />
-          </label>
-          <label>
-            Modelo
-            <input value={model} onChange={e => setModel(e.target.value)} placeholder={defaults.model} />
-          </label>
-          <label>
-            URL base
-            <input
-              type="url"
-              value={baseUrl}
-              onChange={e => setBaseUrl(e.target.value)}
-              placeholder={defaults.base_url}
-            />
-          </label>
-        </>
-      ) : (
-        <p className="message system">
-          Nenhuma LLM será chamada: "Avaliar lance" exibirá o prompt gerado para você copiar.
-        </p>
-      )}
+      <LLMProviderFields
+        catalog={catalog}
+        value={{ provider, api_key: apiKey, model, base_url: baseUrl }}
+        onProviderChange={changeProvider}
+        onChange={(field, value) => ({ api_key: setApiKey, model: setModel, base_url: setBaseUrl })[field](value)}
+        keySaved={keyIsSaved}
+      />
 
       {message && (
         <div className={message.ok ? 'form-success' : 'form-error'} role="status">{message.text}</div>
       )}
 
       <div className="form-actions">
-        <button type="submit" className="primary-action" disabled={busy}>Salvar</button>
+        <button type="submit" className="primary-action" disabled={busy}>{t('common.save')}</button>
         {saved && (
           <button type="button" className="outline-btn" onClick={handleRemove} disabled={busy}>
-            Remover configuração
+            {t('llm.remove')}
           </button>
         )}
       </div>
@@ -134,37 +102,37 @@ function LLMSettingsForm({ catalog, saved, onSaved }: FormProps) {
   )
 }
 
-export default function LLMProfileSettings() {
+interface LLMProfileSettingsProps {
+  // Loaded by the app with the login (useCoachSettings), which the coach also reads; undefined while loading.
+  saved: LLMSettings | null | undefined
+  onSavedChange: (settings: LLMSettings | null) => void
+}
+
+export default function LLMProfileSettings({ saved, onSavedChange }: LLMProfileSettingsProps) {
+  const { t } = useTranslation()
   const [catalog, setCatalog] = useState<LLMProviderCatalog | null>(null)
-  const [saved, setSaved] = useState<LLMSettings | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([fetchLLMProviders(), fetchLLMSettings()])
-      .then(([providers, settings]) => {
-        setCatalog(providers)
-        setSaved(settings)
-      })
+    fetchLLMProviders()
+      .then(setCatalog)
       .catch(err => setLoadError(errorText(err)))
       .finally(() => setLoaded(true))
   }, [])
 
   return (
     <section className="profile-section">
-      <span className="eyebrow small">TREINADOR</span>
-      <h2>Configuração da LLM</h2>
-      <p className="profile-meta">
-        Guardada no servidor com a chave criptografada. Vale para todas as suas partidas quando você está
-        logado. A configuração feita na partida, em "Configurar LLM", tem prioridade enquanto a aba estiver aberta.
-      </p>
+      <span className="eyebrow small">{t('llm.profileEyebrow')}</span>
+      <h2>{t('llm.profileTitle')}</h2>
+      <p className="profile-meta">{t('llm.profileDescription')}</p>
 
-      {!loaded ? (
-        <p className="message system">Carregando...</p>
+      {!loaded || saved === undefined ? (
+        <p className="message system">{t('common.loading')}</p>
       ) : catalog ? (
-        <LLMSettingsForm catalog={catalog} saved={saved} onSaved={setSaved} />
+        <LLMSettingsForm catalog={catalog} saved={saved} onSaved={onSavedChange} />
       ) : (
-        <div className="form-error" role="alert">{loadError ?? 'Não foi possível carregar os provedores.'}</div>
+        <div className="form-error" role="alert">{loadError ?? t('llm.providersFailed')}</div>
       )}
     </section>
   )

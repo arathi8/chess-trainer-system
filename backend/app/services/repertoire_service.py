@@ -62,6 +62,10 @@ def catalog_entry(lines: List[OpeningLine], opening_name: str, default_color: st
     }
 
 
+# The dataset does not change while the server runs, so the catalog and the trees are built once (per opening)
+# and then served from memory. Callers share the returned objects and must not change them: the routers
+# serialise them and the coach's prompts only read them.
+@lru_cache(maxsize=1)
 def list_repertoire_catalog() -> List[Dict[str, Any]]:
     """
     Families sorted by name, each with its variations. A variation inherits the family's default
@@ -91,6 +95,7 @@ def list_repertoire_catalog() -> List[Dict[str, Any]]:
     return catalog
 
 
+@lru_cache(maxsize=128)
 def build_repertoire_tree(opening_name: str) -> Dict[str, Any]:
     """
     Merges every line of the opening (and its variations) into one move tree rooted at the

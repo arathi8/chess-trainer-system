@@ -5,13 +5,14 @@ import type { Color } from './api/types'
 export const GAME_EVENTS = {
   training: 'Chess Trainer',
   coached: 'Chess Trainer: coached',
+  assessment: 'Chess Trainer: assessment',
   repertoire: 'Chess Trainer: repertoire'
 } as const
 
 export type GameKind = keyof typeof GAME_EVENTS
 
 // A finished game against Stockfish, as it goes to the history of the signed-in user: a training game, a
-// coached game, or a repertoire play-out (which also names the opening studied).
+// coached game, an assessment, or a repertoire play-out (which also names the opening studied).
 export interface FinishedGame {
   pgn: string
   // In PGN notation: '1-0', '0-1', '1/2-1/2', or '*' for a play-out the user ended before it was over.

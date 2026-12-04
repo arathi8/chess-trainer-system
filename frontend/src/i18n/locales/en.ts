@@ -130,7 +130,7 @@ export const en: Messages = {
     commentOnDemand: 'When I ask',
     coachSubtitle: 'Report and move-by-move analysis',
     hiddenFeedback: 'Feedback hidden until the game ends',
-    trainingNotice: 'Training game in progress. Play as usual: the system is gauging your level. The moves, the accuracy and the recommendations appear when the game ends (or when you click "End game").',
+    trainingNotice: 'Training game in progress. Play as usual: the moves, the accuracy and the recommendations appear when the game ends (or when you click "End game").',
     analysingImport: '🔍 Analysing your moves: {{done}} of {{total}}...',
     moveCoachEyebrow: 'MOVE ANALYSIS',
     analysedMove: 'Move analysed',
@@ -142,10 +142,120 @@ export const en: Messages = {
     classifyingOpponent: "Classifying the opponent's moves...",
     statsFailed: 'The statistics could not be computed right now.',
     notEnoughMoves: 'Not enough moves to assess: at least {{count}} analysed moves are needed.',
+    assessmentEyebrow: 'ASSESSMENT GAME',
+    assessmentTitle: 'Assessment game',
+    assessmentNotice: 'Assessment game: play as in a normal game, without hurry. The accuracy of your moves estimates your rating and builds your training plan. Feedback stays hidden until the end.',
+    assessmentResult: 'YOUR ESTIMATED RATING',
+    assessmentFirst: 'Performance in this game: {{performance}}. It is your first estimate; the next assessments refine it.',
+    assessmentUpdate: 'Performance in this game: {{performance}} (the rating was {{before}}).',
+    recordFailed: 'This game could not be recorded in your training plan.',
     resignEyebrow: 'END GAME',
     resignTitle: 'End the game?',
     resignDescription: 'The game ends as a resignation, and the report with the analysis of your moves is generated.',
     resignConfirm: 'End and see the report'
+  },
+  path: {
+    nextStep: 'NEXT STEP',
+    signInForPlan: 'Sign in to get a training plan: an assessment of your level and the next steps to improve.',
+    openPlan: 'See the training plan',
+    ratingLine: 'Rating {{rating}} · {{category}}',
+    category: {
+      beginner: 'Beginner',
+      intermediate: 'Intermediate',
+      advanced: 'Advanced',
+      expert: 'Expert'
+    },
+    stage: {
+      assessment: 'Assessment',
+      repertoire: 'Repertoire',
+      coached: 'Coached games',
+      analysis: 'Game analysis',
+      reassessment: 'Reassessment'
+    },
+    progress: {
+      assessment: 'Your plan starts with an assessment game against Stockfish, which measures your level.',
+      repertoire: 'Repertoire stage: {{progress}} of {{target}} opening lines trained.',
+      coached: 'Coached games stage: {{progress}} of {{target}} played.',
+      analysis: 'Analysis stage: {{progress}} of {{target}} games analysed (one of yours and a famous one).',
+      reassessment: 'Cycle complete: time for a new assessment to measure your progress.'
+    },
+    next: {
+      assessment: 'Take the assessment',
+      reassessment: 'Take the reassessment',
+      repertoire: 'Train the {{opening}} ({{color}})',
+      repertoireCatalog: 'Choose an opening to train',
+      coached: 'Play a coached game',
+      reviewOwn: 'Analyse your latest game',
+      reviewFamous: 'Study {{name}}',
+      play: 'Play a free game'
+    },
+    reason: {
+      focus: 'your choice',
+      assessment: 'you left its theory in the assessment',
+      curated: 'suited to your level'
+    },
+    theme: {
+      tactics: 'tactics',
+      development: 'development',
+      king_attack: 'king attack',
+      sacrifice: 'sacrifice',
+      positional: 'positional play'
+    },
+    platform: {
+      fide: 'FIDE',
+      lichess: 'Lichess',
+      chesscom_rapid: 'Chess.com (rapid)',
+      chesscom_blitz: 'Chess.com (blitz)'
+    },
+    reported: {
+      platform: 'Platform',
+      rating: 'Rating',
+      save: 'Save rating',
+      saved: 'Rating saved.',
+      hint: 'Before your first assessment it is the starting estimate; afterwards the assessments lead.'
+    },
+    invite: {
+      eyebrow: 'TRAINING PLAN',
+      title: 'Shall we measure your level?',
+      description: 'An assessment game against Stockfish estimates your rating and builds your training plan: openings, coached games and analyses at your level.',
+      start: 'Take the test now',
+      haveRating: 'Do you have a Lichess, Chess.com or FIDE rating?'
+    },
+    plan: {
+      levelEyebrow: 'YOUR LEVEL',
+      level_one: '{{category}} · {{count}} assessment',
+      level_other: '{{category}} · {{count}} assessments',
+      noLevel: 'No rating yet: take the assessment or enter your rating from another platform.',
+      cycleEyebrow: 'CYCLE {{cycle}}',
+      title: 'Your training plan',
+      stageProgress: '{{progress}} of {{target}}',
+      done: 'Done',
+      skipped: 'Skipped',
+      skip: 'Skip for now',
+      reassessNow: 'Take a reassessment now',
+      recommendationsEyebrow: 'RECOMMENDATIONS',
+      recommendationsTitle: 'To train now',
+      openings: 'Openings',
+      noOpenings: 'You have trained every line of the recommended openings. Pick another one in the repertoire.',
+      linesDone: '{{completed}} of {{total}} lines',
+      ownGame: 'One of your games',
+      noOwnGame: 'You have no games to analyse yet: play one and it shows up here.',
+      famousGame: 'A famous game',
+      noFamousGame: 'You have studied every famous game of the collection.',
+      study: 'Study',
+      historyEyebrow: 'PROGRESS',
+      historyTitle: 'Assessment history',
+      noHistory: 'No assessment yet.',
+      historyRating: 'Rating {{rating}}',
+      historyDetails: 'performance {{performance}} · accuracy {{accuracy}}%',
+      settingsEyebrow: 'CUSTOMISE',
+      settingsTitle: 'Your way',
+      focusOpenings: 'Focus openings',
+      focusHint: 'Choose the openings you want to train instead of the recommended ones.',
+      focusPlaceholder: 'Opening name',
+      add: 'Add',
+      remove: 'Remove'
+    }
   },
   report: {
     eyebrow: 'GAME REPORT',

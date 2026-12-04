@@ -1,4 +1,5 @@
-// /api/auth and /api/users/me: the user's account, profile, games, friends, saved LLM settings and repertoire progress.
+// /api/auth and /api/users/me: the user's account, profile, games, friends, saved LLM settings and repertoire progress
+// (the rating and the learning path are in learningPath.ts).
 import { ApiError, apiFetch, apiRequest, getToken, setToken } from './client'
 import type { RepertoireOpening } from './repertoire'
 import type { Color } from './types'
@@ -151,6 +152,8 @@ export const deleteLLMSettings = () => apiRequest<void>('/users/me/llm-settings'
 // --- Game history ---
 
 export const fetchGames = () => apiRequest<SavedGame[]>('/users/me/games?limit=200')
+
+export const fetchGame = (id: number) => apiRequest<SavedGame>(`/users/me/games/${id}`)
 
 export const saveGame = (pgn: string) =>
   apiRequest<SavedGame>('/users/me/games', { method: 'POST', body: { pgn } })

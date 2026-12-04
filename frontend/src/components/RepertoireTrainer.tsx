@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import type { Arrow } from 'react-chessboard'
@@ -130,6 +130,9 @@ interface RepertoireTrainerProps {
   onLLMConfigChange: (config: LLMConfig | null) => void
   // A play-out that ended with moves out of theory, for the game history.
   onPlayoutFinished?: (game: FinishedGame) => void
+  // The learning path's next step, after a line, in the summary and after a play-out; refreshKey changes
+  // each time a completed line is saved.
+  nextStep?: (refreshKey: number) => ReactNode
   onChangeOpening: () => void
   onBackHome: () => void
 }
@@ -141,6 +144,7 @@ export default function RepertoireTrainer({
   signedIn,
   onLLMConfigChange,
   onPlayoutFinished,
+  nextStep,
   onChangeOpening,
   onBackHome
 }: RepertoireTrainerProps) {
@@ -166,6 +170,8 @@ export default function RepertoireTrainer({
   // Wrong answers (or hints asked) at the current position: 1 highlights the piece, 2+ draws the arrow.
   const [attempts, setAttempts] = useState(0)
   const [completed, setCompleted] = useState<Set<string>>(() => new Set())
+  // Lines saved in the profile this session: the learning path counts them.
+  const [savedLines, setSavedLines] = useState(0)
   // When repeating a line, the opponent replays these moves.
   const [forcedLine, setForcedLine] = useState<string[] | null>(null)
   const [pending, setPending] = useState<PendingOffBook | null>(null)
@@ -299,7 +305,11 @@ export default function RepertoireTrainer({
     if (isLineEnd(child)) {
       const leaf = pathKey(ucisOf(nextPath))
       setCompleted(prev => new Set(prev).add(leaf))
-      if (signedIn) saveCompletedLine(opening.name, color, leaf).catch(err => console.error('Could not save the line:', err))
+      if (signedIn) {
+        saveCompletedLine(opening.name, color, leaf)
+          .then(() => setSavedLines(n => n + 1))
+          .catch(err => console.error('Could not save the line:', err))
+      }
       setStats(prev => ({ ...prev, linesCompleted: prev.linesCompleted + 1 }))
       setPhase('line-complete')
     }
@@ -712,6 +722,7 @@ export default function RepertoireTrainer({
             <button className="primary-action full" onClick={() => startLine(null)}>{t('repertoire.playout.backToLines')}</button>
             <button className="outline-btn full" onClick={openSummary}>{t('repertoire.playout.seeSummary')}</button>
           </div>
+          {nextStep?.(savedLines)}
         </>
       )}
     </div>
@@ -921,6 +932,7 @@ export default function RepertoireTrainer({
                     : t('repertoire.lineComplete.seen', { seen: linesSeen, total: totalLines })}
                 </p>
                 <p className="message system">{t('repertoire.lineComplete.chooseBelow')}</p>
+                {nextStep?.(savedLines)}
               </div>
             )}
 
@@ -991,6 +1003,7 @@ export default function RepertoireTrainer({
                   </button>
                   <button className="outline-btn full" onClick={onChangeOpening}>{t('repertoire.changeOpening')}</button>
                 </div>
+                {nextStep?.(savedLines)}
               </div>
             )}
 

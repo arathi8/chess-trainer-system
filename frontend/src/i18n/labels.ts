@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { classificationOf } from '../chess/classifications'
-import type { Color } from '../api/types'
+import type { Category, Color } from '../api/types'
+import type { LearningPath, PathStage } from '../api/learningPath'
 import { pt } from './locales/pt'
 
 // Translations of the codes the backend sends (colours, classifications, phases, error themes, evaluations). A code
@@ -33,4 +34,45 @@ export function evaluationLabel(t: TFunction, evaluation: string): string {
 // described in the interface's language.
 export function providerLabel(t: TFunction, id: string, label: string): string {
   return id === 'prompt' ? t('llm.promptOnlyProvider') : label
+}
+
+export function categoryLabel(t: TFunction, category: Category): string {
+  return t(`path.category.${category}`)
+}
+
+export function stageLabel(t: TFunction, stage: PathStage): string {
+  return t(`path.stage.${stage}`)
+}
+
+// Where the user is in their cycle, in one sentence: the current stage and its progress.
+export function stageProgressLabel(t: TFunction, path: LearningPath): string {
+  const current = path.stages.find(stage => stage.stage === path.current_stage)
+  const counts = { progress: current?.progress ?? 0, target: current?.target ?? 0 }
+  return t(`path.progress.${path.current_stage}`, counts)
+}
+
+// The action the path proposes now, as its button says it.
+export function nextStepLabel(t: TFunction, path: LearningPath): string {
+  const { next } = path
+  switch (next.kind) {
+    case 'assessment':
+      return t(path.assessments > 0 ? 'path.next.reassessment' : 'path.next.assessment')
+    case 'repertoire':
+      return next.opening && next.color
+        ? t('path.next.repertoire', { opening: next.opening, color: colorLabel(t, next.color) })
+        : t('path.next.repertoireCatalog')
+    case 'coached':
+      return t('path.next.coached')
+    case 'review_own':
+      return t('path.next.reviewOwn')
+    case 'review_famous':
+      return t('path.next.reviewFamous', { name: path.recommendations.famous_game?.name ?? '' })
+    case 'play':
+      return t('path.next.play')
+  }
+}
+
+// What a famous game teaches (backend famous_games_service.THEMES).
+export function themeLabel(t: TFunction, code: string): string {
+  return Object.hasOwn(pt.path.theme, code) ? t(`path.theme.${code as keyof typeof pt.path.theme}`) : code
 }

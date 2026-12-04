@@ -2,6 +2,9 @@
 
 export type Color = 'white' | 'black'
 
+// The player's category, cut from their rating (backend rating_service).
+export type Category = 'beginner' | 'intermediate' | 'advanced' | 'expert'
+
 // Stockfish's view of one position. Evaluations are from White's point of view.
 export interface PositionAnalysis {
   fen: string

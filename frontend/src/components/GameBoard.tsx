@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import type { ReactNode } from 'react'
 import type { Move } from 'chess.js'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -20,6 +21,8 @@ import type { ReportContext } from '../api/coach'
 import { fetchGameStats } from '../api/report'
 import type { GameStats } from '../api/report'
 import { ApiError } from '../api/client'
+import { saveAssessment, saveReview } from '../api/learningPath'
+import type { Assessment, ReviewRef } from '../api/learningPath'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import { detectTermination, importedOutcome, outcomeOf, pgnResult } from '../chess/outcome'
 import type { Outcome, Termination } from '../chess/outcome'
@@ -32,6 +35,8 @@ import type { MoveNode, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
+import { loadCommentMode, saveCommentMode } from '../commentMode'
+import type { CommentMode } from '../commentMode'
 
 // training: play Stockfish with feedback hidden until the end; coached: the same game, with the coach commenting
 // the position after each opponent move (concepts, never a move to play); review: analyse an imported PGN
@@ -50,8 +55,15 @@ interface GameBoardProps {
   // Whether the coach has LLM settings to use (this tab's or the profile's), and where they come from.
   coach: CoachSettings
   onLLMConfigChange: (config: LLMConfig | null) => void
-  // Called once when a game played against the engine ends, with its PGN and result (1-0, 0-1, 1/2-1/2).
-  onGameFinished?: (pgn: string, result: string) => void
+  // Called once when a game played against the engine ends, with its PGN and result (1-0, 0-1, 1/2-1/2); the
+  // next step is shown once the promise it may return (saving the game) settles.
+  onGameFinished?: (pgn: string, result: string) => Promise<void> | void
+  // A training game played to assess the user's level: its stats go to /users/me/assessments.
+  purpose?: 'assessment'
+  // An imported game analysed for the learning path (the user's own or a famous one), recorded once its stats are in.
+  review?: ReviewRef
+  // The learning path's next step, under the report once the game is recorded; refreshKey changes when it is.
+  nextStep?: (refreshKey: number) => ReactNode
   onNewGame: () => void
   onBackHome: () => void
 }
@@ -65,18 +77,6 @@ const failureText = (err: unknown, fallback: string) => (err instanceof ApiError
 
 
 const MIN_MOVES_FOR_REPORT = 3
-
-// When the coach comments a coached game: after every opponent move, or when the user asks.
-export type CommentMode = 'every' | 'on-demand'
-const COMMENT_MODE_KEY = 'chesstrainer.comment-mode'
-
-function loadCommentMode(): CommentMode {
-  try {
-    return localStorage.getItem(COMMENT_MODE_KEY) === 'on-demand' ? 'on-demand' : 'every'
-  } catch {
-    return 'every'
-  }
-}
 
 // A player's pawn. On the dark background the solid glyph (♟) reads as the light, white piece and
 // the hollow one (♙) as the black piece, the reverse of their Unicode names.
@@ -98,6 +98,9 @@ export default function GameBoard({
   coach,
   onLLMConfigChange,
   onGameFinished,
+  purpose,
+  review,
+  nextStep,
   onNewGame,
   onBackHome
 }: GameBoardProps) {
@@ -107,14 +110,11 @@ export default function GameBoard({
 
   const isReview = mode === 'review'
   const isCoached = mode === 'coached'
+  const isAssessment = mode === 'training' && purpose === 'assessment'
   const [commentMode, setCommentMode] = useState<CommentMode>(loadCommentMode)
   const changeCommentMode = (next: CommentMode) => {
     setCommentMode(next)
-    try {
-      localStorage.setItem(COMMENT_MODE_KEY, next)
-    } catch {
-      // The choice then lasts for this game only.
-    }
+    saveCommentMode(next)
   }
 
   // Training game: feedback stays hidden until the game ends, then the report is shown.
@@ -138,6 +138,10 @@ export default function GameBoard({
   // it cites, which the coach keeps explaining until the user picks a move in the history.
   const [coachHoldId, setCoachHoldId] = useState<string | null>(null)
   const [reportMessage, setReportMessage] = useState<string | null>(null)
+  // The assessment this game made (its new rating), and whether the game was recorded where the learning
+  // path counts it (history, assessments, reviews): the next step is fetched after that.
+  const [assessment, setAssessment] = useState<Assessment | null>(null)
+  const [recordedKey, setRecordedKey] = useState(0)
 
   // The game against Stockfish (or the imported one) and its tree of moves; both sides' moves are
   // classified in the background while the game goes on, for the history and the report.
@@ -251,7 +255,7 @@ export default function GameBoard({
     coachTexts.request('report', () => fetchCoachReport(context, llmConfig))
   }
 
-  const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean) => {
+  const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean): Promise<GameStats | null> => {
     const moves: AnalysedMove[] = gameMoves()
       .filter(node => isUserPly(node.ply))
       .filter(isAnalysed)
@@ -262,13 +266,13 @@ export default function GameBoard({
       setReportMessage(
         t('game.notEnoughMoves', { count: MIN_MOVES_FOR_REPORT })
       )
-      return
+      return null
     }
 
     setStatsLoading(true)
     const gameStats = await requestGameStats(finalGame, moves)
     setStatsLoading(false)
-    if (!gameStats) return
+    if (!gameStats) return null
 
     setStats(gameStats)
     reportContextRef.current = {
@@ -280,6 +284,20 @@ export default function GameBoard({
       imported
     }
     requestCoachReport()
+    return gameStats
+  }
+
+  // Records what the learning path counts from this game, then lets the next step show.
+  const recordForPath = async (gameStats: GameStats | null, saved?: Promise<void> | void) => {
+    await saved
+    try {
+      if (isAssessment && gameStats) setAssessment(await saveAssessment(gameStats, userColor))
+      if (review && gameStats) await saveReview(review)
+    } catch (err) {
+      console.error('Could not record the game for the learning path:', err)
+      setReportMessage(failureText(err, t('game.recordFailed')))
+    }
+    setRecordedKey(key => key + 1)
   }
 
   // Classifies every move of one side of the game that has no analysis yet, a few at a time.
@@ -323,7 +341,7 @@ export default function GameBoard({
     setOutcome(outcomeOf(finalGame, termination, userColor))
     engineGame.stop()
     setStatsLoading(true)
-    onGameFinished?.(finalGame.pgn(), result)
+    const saved = onGameFinished?.(finalGame.pgn(), result)
 
     // Moves were analysed during the game: wait for the last ones, then retry any that failed.
     // The badges appear now, with the stats, while the coach's report is generated.
@@ -331,7 +349,7 @@ export default function GameBoard({
     await analyseMoves('user')
 
     analyseOpponentMoves()
-    await submitReport(finalGame, result, termination, false)
+    await recordForPath(await submitReport(finalGame, result, termination, false), saved)
   }
 
   // Analyses every user move of an imported PGN, then builds the same report as a training game.
@@ -345,7 +363,7 @@ export default function GameBoard({
 
     analyseOpponentMoves()
     const termination = importedGame.isGameOver() ? detectTermination(importedGame) : 'imported game'
-    await submitReport(importedGame, importedGame.getHeaders().Result ?? '*', termination, true)
+    await recordForPath(await submitReport(importedGame, importedGame.getHeaders().Result ?? '*', termination, true))
   }
 
   // A loaded game goes straight to analysis and the report.
@@ -545,7 +563,7 @@ export default function GameBoard({
           <div className="stage-head">
             <div>
               <span className="eyebrow small">
-                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : isCoached ? 'game.coachedEyebrow' : 'game.trainingEyebrow')}
+                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : isCoached ? 'game.coachedEyebrow' : isAssessment ? 'game.assessmentEyebrow' : 'game.trainingEyebrow')}
               </span>
 
               <h1>
@@ -604,7 +622,7 @@ export default function GameBoard({
             <div className="bot-avatar">A</div>
 
             <div>
-              <b>{t(gameFinished ? 'game.coachTitle' : isCoached ? 'game.coachedTitle' : 'game.trainingTitle')}</b>
+              <b>{t(gameFinished ? 'game.coachTitle' : isCoached ? 'game.coachedTitle' : isAssessment ? 'game.assessmentTitle' : 'game.trainingTitle')}</b>
 
               <span>
                 <span className="live-dot" />
@@ -615,7 +633,7 @@ export default function GameBoard({
 
           <div className="chat-content">
             {!gameFinished && (
-              <p className="message system">{t(isCoached ? 'game.coachedNotice' : 'game.trainingNotice')}</p>
+              <p className="message system">{t(isCoached ? 'game.coachedNotice' : isAssessment ? 'game.assessmentNotice' : 'game.trainingNotice')}</p>
             )}
 
             {positionComment}
@@ -652,6 +670,18 @@ export default function GameBoard({
                     if (node) selectMove(node.id)
                   }}
                 />
+                {assessment && (
+                  <div className="report-opening assessment-result">
+                    <span>{t('game.assessmentResult')}</span>
+                    <b>{assessment.rating_after}</b>
+                    <small>
+                      {assessment.rating_before === null
+                        ? t('game.assessmentFirst', { performance: assessment.performance })
+                        : t('game.assessmentUpdate', { performance: assessment.performance, before: assessment.rating_before })}
+                    </small>
+                  </div>
+                )}
+                {recordedKey > 0 && nextStep?.(recordedKey)}
               </div>
             )}
           </div>

@@ -465,3 +465,26 @@ button:disabled{opacity:.6;cursor:default}
 .comment-mode{display:flex;gap:6px;margin:8px 0 4px}
 .comment-mode button{flex:1;border:1px solid #30372e;background:none;color:#8b9487;border-radius:5px;padding:6px 8px;font-size:11px;cursor:pointer}
 .comment-mode button.active{border-color:var(--gold);color:var(--gold-light);background:#b8955714}
+
+/* Learning path: the next step under each tool's report, the assessment invite and the training plan. */
+.link-btn{background:none;border:0;color:var(--gold);font-size:12px;padding:6px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.next-step{display:flex;flex-direction:column;gap:8px;margin:16px 0;padding:14px;background:#1f241e;border:1px solid #4a3f28;border-radius:8px}
+.next-step p{margin:0;font-size:12px;line-height:1.5;color:#c1c5bd}
+.next-step-rating{font-size:13px;color:#e5e4db;font-weight:600}
+.next-step .primary-action{padding:12px}
+.next-step .link-btn{align-self:flex-start}
+.assessment-result b{font:400 28px Georgia,serif;color:#f4f0e5}
+.invite-reported{margin-top:16px;text-align:left;font-size:12px;color:#abb0a8}
+.invite-reported summary{cursor:pointer;margin-bottom:12px}
+.reported-rating-fields{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.path-stages{list-style:none;margin:20px 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+.path-stages li{display:flex;align-items:center;gap:12px;background:#1a1e1a;border:1px solid #2a2e2a;border-radius:8px;padding:10px 14px;font-size:13px;color:#d7d7cc}
+.path-stages li.current{border-color:var(--gold)}
+.path-stages li.done{opacity:.7}
+.path-stages .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.path-stages small{color:#7f897d;font-size:11px}
+.path-stages .outline-btn{padding:8px 12px;font-size:12px}
+.focus-form{flex-direction:row;align-items:center;margin-top:10px}
+.focus-form input{flex:2}
+.focus-form select{flex:1}
+.focus-form .outline-btn{padding:11px 14px;font-size:12px}

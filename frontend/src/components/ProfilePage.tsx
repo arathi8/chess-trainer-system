@@ -29,7 +29,8 @@ interface ProfilePageProps {
   onLLMSettingsChange: (settings: LLMSettings | null) => void
   onUserChange: (user: UserProfile) => void
   onPhotoChange: (photo: Blob | null) => void
-  onReviewGame: (pgn: string) => void
+  // Opens one of the history's games for analysis (the learning path counts it).
+  onReviewGame: (game: SavedGame) => void
   // Opens the repertoire trainer on an opening the user has trained.
   onTrainRepertoire: (selection: RepertoireSelection) => void
   onLogout: () => void
@@ -418,7 +419,7 @@ export default function ProfilePage({
                       {game.opening ? ` · ${t('profile.repertoireGame', { eco: game.eco ?? '', name: game.opening })}` : ''}
                     </small>
                   </span>
-                  <button className="outline-btn" onClick={() => onReviewGame(game.pgn)}>{t('profile.review')}</button>
+                  <button className="outline-btn" onClick={() => onReviewGame(game)}>{t('profile.review')}</button>
                   <button className="outline-btn" onClick={() => handleDeleteGame(game)}>{t('profile.deleteGame')}</button>
                 </li>
               ))}

@@ -129,7 +129,7 @@ export const pt = {
     commentOnDemand: 'Quando eu pedir',
     coachSubtitle: 'Relatório e análise por lance',
     hiddenFeedback: 'Feedback oculto até o fim da partida',
-    trainingNotice: 'Partida de treino em andamento. Jogue normalmente: o sistema está avaliando seu nível. Os lances, a precisão e as recomendações aparecerão ao final da partida (ou ao clicar em "Encerrar partida").',
+    trainingNotice: 'Partida de treino em andamento. Jogue normalmente: os lances, a precisão e as recomendações aparecerão ao final da partida (ou ao clicar em "Encerrar partida").',
     analysingImport: '🔍 Analisando seus lances: {{done}} de {{total}}...',
     moveCoachEyebrow: 'ANÁLISE POR LANCE',
     analysedMove: 'Lance analisado',
@@ -141,10 +141,120 @@ export const pt = {
     classifyingOpponent: 'Classificando os lances do oponente...',
     statsFailed: 'Não foi possível calcular as estatísticas no momento.',
     notEnoughMoves: 'Lances insuficientes para avaliar: são necessários pelo menos {{count}} lances analisados.',
+    assessmentEyebrow: 'PARTIDA DE AVALIAÇÃO',
+    assessmentTitle: 'Partida de avaliação',
+    assessmentNotice: 'Partida de avaliação: jogue como numa partida normal, sem pressa. A precisão dos seus lances estima o seu rating e monta o seu plano de treino. O feedback fica oculto até o fim.',
+    assessmentResult: 'SEU RATING ESTIMADO',
+    assessmentFirst: 'Desempenho nesta partida: {{performance}}. É a sua primeira estimativa; as próximas avaliações a refinam.',
+    assessmentUpdate: 'Desempenho nesta partida: {{performance}} (o rating era {{before}}).',
+    recordFailed: 'Não foi possível registrar esta partida no seu plano de treino.',
     resignEyebrow: 'ENCERRAR PARTIDA',
     resignTitle: 'Encerrar a partida?',
     resignDescription: 'A partida será encerrada como abandono, e o relatório com a análise dos seus lances será gerado.',
     resignConfirm: 'Encerrar e ver o relatório'
+  },
+  path: {
+    nextStep: 'PRÓXIMO PASSO',
+    signInForPlan: 'Entre para ter um plano de treino: uma avaliação do seu nível e os próximos passos para evoluir.',
+    openPlan: 'Ver plano de treino',
+    ratingLine: 'Rating {{rating}} · {{category}}',
+    category: {
+      beginner: 'Iniciante',
+      intermediate: 'Intermediário',
+      advanced: 'Avançado',
+      expert: 'Especialista'
+    },
+    stage: {
+      assessment: 'Avaliação',
+      repertoire: 'Repertório',
+      coached: 'Partidas comentadas',
+      analysis: 'Análise de partidas',
+      reassessment: 'Reavaliação'
+    },
+    progress: {
+      assessment: 'Seu plano começa com uma partida de avaliação contra o Stockfish, que mede o seu nível.',
+      repertoire: 'Etapa de repertório: {{progress}} de {{target}} linhas de abertura treinadas.',
+      coached: 'Etapa de partidas comentadas: {{progress}} de {{target}} jogadas.',
+      analysis: 'Etapa de análise: {{progress}} de {{target}} partidas analisadas (uma sua e uma famosa).',
+      reassessment: 'Ciclo concluído: hora de uma nova avaliação para medir a sua evolução.'
+    },
+    next: {
+      assessment: 'Fazer a avaliação',
+      reassessment: 'Fazer a reavaliação',
+      repertoire: 'Treinar {{opening}} ({{color}})',
+      repertoireCatalog: 'Escolher uma abertura para treinar',
+      coached: 'Jogar uma partida comentada',
+      reviewOwn: 'Analisar sua última partida',
+      reviewFamous: 'Estudar {{name}}',
+      play: 'Jogar uma partida livre'
+    },
+    reason: {
+      focus: 'sua escolha',
+      assessment: 'você saiu da teoria dela na avaliação',
+      curated: 'indicada para o seu nível'
+    },
+    theme: {
+      tactics: 'tática',
+      development: 'desenvolvimento',
+      king_attack: 'ataque ao rei',
+      sacrifice: 'sacrifício',
+      positional: 'jogo posicional'
+    },
+    platform: {
+      fide: 'FIDE',
+      lichess: 'Lichess',
+      chesscom_rapid: 'Chess.com (rápidas)',
+      chesscom_blitz: 'Chess.com (blitz)'
+    },
+    reported: {
+      platform: 'Plataforma',
+      rating: 'Rating',
+      save: 'Salvar rating',
+      saved: 'Rating salvo.',
+      hint: 'Antes da primeira avaliação, ele serve de estimativa inicial; depois, as avaliações decidem.'
+    },
+    invite: {
+      eyebrow: 'PLANO DE TREINO',
+      title: 'Vamos medir seu nível?',
+      description: 'Uma partida de avaliação contra o Stockfish estima o seu rating e monta o seu plano de treino: aberturas, partidas comentadas e análises no seu nível.',
+      start: 'Fazer o teste agora',
+      haveRating: 'Já tem rating no Lichess, no Chess.com ou na FIDE?'
+    },
+    plan: {
+      levelEyebrow: 'SEU NÍVEL',
+      level_one: '{{category}} · {{count}} avaliação',
+      level_other: '{{category}} · {{count}} avaliações',
+      noLevel: 'Ainda sem rating: faça a avaliação ou informe o seu rating em outra plataforma.',
+      cycleEyebrow: 'CICLO {{cycle}}',
+      title: 'Seu plano de treino',
+      stageProgress: '{{progress}} de {{target}}',
+      done: 'Concluída',
+      skipped: 'Pulada',
+      skip: 'Pular por agora',
+      reassessNow: 'Fazer uma reavaliação agora',
+      recommendationsEyebrow: 'RECOMENDAÇÕES',
+      recommendationsTitle: 'Para treinar agora',
+      openings: 'Aberturas',
+      noOpenings: 'Você já treinou todas as linhas das aberturas recomendadas. Escolha outra no repertório.',
+      linesDone: '{{completed}} de {{total}} linhas',
+      ownGame: 'Uma partida sua',
+      noOwnGame: 'Você ainda não tem partidas para analisar: jogue uma e ela aparece aqui.',
+      famousGame: 'Uma partida famosa',
+      noFamousGame: 'Você já estudou todas as partidas famosas da coleção.',
+      study: 'Estudar',
+      historyEyebrow: 'EVOLUÇÃO',
+      historyTitle: 'Histórico de avaliações',
+      noHistory: 'Nenhuma avaliação ainda.',
+      historyRating: 'Rating {{rating}}',
+      historyDetails: 'desempenho {{performance}} · precisão {{accuracy}}%',
+      settingsEyebrow: 'PERSONALIZAR',
+      settingsTitle: 'Do seu jeito',
+      focusOpenings: 'Aberturas de foco',
+      focusHint: 'Escolha as aberturas que quer treinar no lugar das recomendadas.',
+      focusPlaceholder: 'Nome da abertura',
+      add: 'Adicionar',
+      remove: 'Remover'
+    }
   },
   report: {
     eyebrow: 'RELATÓRIO DA PARTIDA',

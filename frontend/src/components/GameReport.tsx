@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react'
-import type { GameStats, OpeningInfo } from '../api/report'
+import type { GameStats, KeyMoment, OpeningInfo } from '../api/report'
+import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
+import { CLASSIFICATIONS } from '../chess/classifications'
 import { phaseLabel, tagLabel } from '../i18n/labels'
 
-// In a studied game, the players the stats call user (the side analysed) and opponent.
-interface ReportPlayers {
+// A studied game (one the user did not play): its report is on the game, not on one player. `stats` are those of
+// `userColor`'s player (`user`), `opponentStats` the other's (null when none of their moves was analysed).
+export interface StudyReport {
+  userColor: Color
   user: string
   opponent: string
+  opponentStats: GameStats | null
 }
 
-function OpeningCard({ opening, players }: { opening: OpeningInfo; players?: ReportPlayers }) {
+function OpeningCard({ opening, study }: { opening: OpeningInfo; study?: StudyReport }) {
   const { t } = useTranslation()
   const { deviation } = opening
   let theoryNote = t('report.neverLeftTheory')
@@ -18,8 +23,8 @@ function OpeningCard({ opening, players }: { opening: OpeningInfo; players?: Rep
     const move = `${deviation.move_number} ${deviation.san}`
     theoryNote = deviation.kind === 'end_of_theory'
       ? t('report.theoryEnds', { move })
-      : players
-        ? t('report.playerLeft', { name: players[deviation.by], move, theory: deviation.theory_moves.join(', ') })
+      : study
+        ? t('report.playerLeft', { name: study[deviation.by], move, theory: deviation.theory_moves.join(', ') })
         : t(deviation.by === 'user' ? 'report.userLeft' : 'report.opponentLeft', { move, theory: deviation.theory_moves.join(', ') })
   }
 
@@ -32,10 +37,64 @@ function OpeningCard({ opening, players }: { opening: OpeningInfo; players?: Rep
   )
 }
 
+// The key moments, each with the player who made it when the report is on both (a studied game).
+function KeyMoments({ moments, onSelectMoment }: { moments: (KeyMoment & { player?: string })[]; onSelectMoment: (fen: string, ply: number) => void }) {
+  const { t } = useTranslation()
+  if (moments.length === 0) return null
+  return (
+    <div className="report-moments">
+      <span className="eyebrow small">{t('report.keyMoments')}</span>
+      {moments.map(km => (
+        <button key={km.ply} onClick={() => onSelectMoment(km.fen, km.ply)} title={t('report.keyMomentTitle')}>
+          <b>{km.move_number} {km.san}{km.player && <small className="report-moment-player"> · {km.player}</small>}</b>
+          <span>{t('report.keyMomentLoss', { loss: km.win_percent_loss, best: km.best_move })}</span>
+          {km.tags.length > 0 && (
+            <small>{km.tags.map(tag => tagLabel(t, tag)).join(' · ')}</small>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// A studied game's numbers, side by side (White first), without grading either player.
+function StudyComparison({ stats, study }: { stats: GameStats; study: StudyReport }) {
+  const { t } = useTranslation()
+  const sides = [
+    { name: study.user, stats },
+    { name: study.opponent, stats: study.opponentStats }
+  ]
+  if (study.userColor === 'black') sides.reverse()
+  const cell = (value: number | null | undefined, suffix = '') => (value === null || value === undefined ? '—' : `${value}${suffix}`)
+  return (
+    <table className="report-phases report-comparison">
+      <thead>
+        <tr><th /><th>{sides[0].name}</th><th>{sides[1].name}</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{t('report.accuracy')}</td>
+          {sides.map(side => <td key={side.name}><b>{cell(side.stats?.accuracy, '%')}</b></td>)}
+        </tr>
+        {CLASSIFICATIONS.map(classification => (
+          <tr key={classification.code}>
+            <td>
+              <span className={`tag ${classification.countClass}`} aria-hidden="true" /> {t(`classification.${classification.id}`)}
+            </td>
+            {sides.map(side => (
+              <td key={side.name}>{side.stats ? side.stats.classification_counts[classification.code] ?? 0 : '—'}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 interface GameReportProps {
   result: string
-  // A studied game's players: the stats are then named after the side they are about.
-  players?: ReportPlayers | false
+  // A studied game: a neutral report on both players instead of one on the user's play.
+  study?: StudyReport | false
   stats: GameStats | null
   statsLoading: boolean
   // The coach's narrative (a CoachTextView), shown under the stats once they are in.
@@ -46,7 +105,7 @@ interface GameReportProps {
 
 export default function GameReport({
   result,
-  players,
+  study,
   stats,
   statsLoading,
   coach,
@@ -54,6 +113,13 @@ export default function GameReport({
   onSelectMoment
 }: GameReportProps) {
   const { t } = useTranslation()
+  // Both players' key moments, in the order they were played.
+  const studyMoments = study && stats
+    ? [
+        ...stats.key_moments.map(km => ({ ...km, player: study.user })),
+        ...(study.opponentStats?.key_moments ?? []).map(km => ({ ...km, player: study.opponent }))
+      ].sort((a, b) => a.ply - b.ply)
+    : null
   return (
     <div className="game-report">
       <span className="eyebrow small">{t('report.eyebrow')}</span>
@@ -67,10 +133,19 @@ export default function GameReport({
         </p>
       )}
 
-      {stats && (
+      {stats && study && studyMoments && (
+        <>
+          {stats.opening && <OpeningCard opening={stats.opening} study={study} />}
+          <StudyComparison stats={stats} study={study} />
+          <KeyMoments moments={studyMoments} onSelectMoment={onSelectMoment} />
+          {coach}
+        </>
+      )}
+
+      {stats && !study && (
         <>
           <AccuracyCard
-            label={players ? t('report.accuracyOf', { name: players.user }) : t('report.accuracy')}
+            label={t('report.accuracy')}
             accuracy={stats.accuracy}
             note={
               stats.analysed_moves < stats.total_user_moves
@@ -79,7 +154,7 @@ export default function GameReport({
             }
           />
 
-          {stats.opening && <OpeningCard opening={stats.opening} players={players || undefined} />}
+          {stats.opening && <OpeningCard opening={stats.opening} />}
 
           <ClassificationCounts counts={stats.classification_counts} />
 
@@ -101,20 +176,7 @@ export default function GameReport({
             </table>
           )}
 
-          {stats.key_moments.length > 0 && (
-            <div className="report-moments">
-              <span className="eyebrow small">{t('report.keyMoments')}</span>
-              {stats.key_moments.map(km => (
-                <button key={km.ply} onClick={() => onSelectMoment(km.fen, km.ply)} title={t('report.keyMomentTitle')}>
-                  <b>{km.move_number} {km.san}</b>
-                  <span>{t('report.keyMomentLoss', { loss: km.win_percent_loss, best: km.best_move })}</span>
-                  {km.tags.length > 0 && (
-                    <small>{km.tags.map(tag => tagLabel(t, tag)).join(' · ')}</small>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+          <KeyMoments moments={stats.key_moments} onSelectMoment={onSelectMoment} />
 
           {coach}
         </>

@@ -170,6 +170,10 @@ button {
 .report-counts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:14px;font-size:11px;color:#aeb3a9}
 .report-counts>div{display:flex;align-items:center;gap:8px}
 .report-counts .tag{font-size:10px;min-width:20px;text-align:center}
+.report-comparison th:not(:first-child),.report-comparison td:not(:first-child){text-align:right}
+.report-comparison th{color:#c1c5bd}
+.report-comparison .tag{display:inline-block;width:8px;height:8px;padding:0;border-radius:2px;vertical-align:middle;margin-right:4px}
+.report-moment-player{font-weight:400;color:#8b9487}
 .report-phases{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;color:#c1c5bd}
 .report-phases th{text-align:left;font-weight:500;color:#767e74;font-size:10px;padding:4px 4px 6px;border-bottom:1px solid #2a2e2a}
 .report-phases td{padding:6px 4px;border-bottom:1px solid #222621}

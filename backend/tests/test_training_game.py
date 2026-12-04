@@ -356,24 +356,30 @@ def test_semantic_prompts_ask_for_pgn_notation():
 BEFORE_E5 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 
-def test_studied_game_report_speaks_of_the_players():
-    stats = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "black", total_user_moves=4)
+def test_studied_game_report_is_neutral_and_covers_both_players():
+    white = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "white", total_user_moves=4)
+    black = {**compute_game_stats([GOOD_MOVE], "black", total_user_moves=4), "key_moments": []}
     study = {"white": "Anderssen", "black": "Kieseritzky"}
-    prompt = generate_report_prompt(stats, "1-0", "imported game", imported=True, language="en", study=study)
+    # The side given first does not matter: White's data come first.
+    prompt = generate_report_prompt(black, "1-0", "imported game", imported=True, language="en", study=study, opponent_stats=white)
 
     assert "a game between Anderssen (White) and Kieseritzky (Black); the user did not play it" in prompt
-    assert '"user" means Kieseritzky (Black) and "opponent" means Anderssen (White)' in prompt
-    assert "Side analysed: Kieseritzky (Black)" in prompt
-    for section in ("Kieseritzky (Black)'s strengths", "Kieseritzky (Black)'s errors", "Lessons for the user"):
+    assert "do not grade the players, estimate their level or judge their performance" in prompt
+    for section in ("The game in brief", "The plans of each side", "The turning points", "Lessons for the user"):
         assert section in prompt
-    # Not the assessment of the user's own game.
-    assert "the user's level" not in prompt and "User played" not in prompt and "Training guidance" not in prompt
-    # The data are the same.
-    assert "missed a forced mate" in prompt
+    # Each player's data, in their own block.
+    white_block = prompt.index("=== THE MOVES OF ANDERSSEN (WHITE)")
+    black_block = prompt.index("=== THE MOVES OF KIESERITZKY (BLACK)")
+    assert white_block < prompt.index("missed a forced mate") < black_block
+    assert "None: Kieseritzky (Black) made no inaccuracies, mistakes or blunders." in prompt[black_block:]
+    # Not a report on one player's performance, nor on the user's game.
+    for assessment in ("the user's level", "User played", "Training guidance", "strengths", "What to improve"):
+        assert assessment not in prompt
 
-    # A player the PGN does not name is named by their colour.
-    anonymous = generate_report_prompt(stats, "1-0", "imported game", imported=True, language="en", study={"white": None})
-    assert "a game between the White player and the Black player" in anonymous
+    # One side without stats: the report says so instead of making claims about it.
+    alone = generate_report_prompt(white, "1-0", "imported game", imported=True, language="en", study={"white": None})
+    assert "a game between the White player and the Black player" in alone
+    assert "The moves of the Black player were not analysed" in alone
 
 
 def test_studied_game_endpoints():
@@ -383,11 +389,21 @@ def test_studied_game_endpoints():
     client = TestClient(app)
     stats = client.post("/api/report/stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}).json()["stats"]
     study = {"white": "  Morphy ", "black": "Duke Karl / Count Isouard"}
+    black_stats = client.post("/api/report/stats", json={"user_color": "black", "moves": [GOOD_MOVE]}).json()["stats"]
     report = client.post(
         "/api/coach/report",
-        json={"stats": stats, "result": "1-0", "termination": "checkmate", "imported": True, "study": study, "provider": "prompt"},
+        json={"stats": stats, "opponent_stats": black_stats, "result": "1-0", "termination": "checkmate", "imported": True,
+              "study": study, "provider": "prompt"},
     ).json()["text"]
-    assert "Morphy (White)'s strengths" in report and "Lessons for the user" in report
+    assert "=== THE MOVES OF MORPHY (WHITE)" in report and "=== THE MOVES OF DUKE KARL / COUNT ISOUARD (BLACK)" in report
+    assert "Lessons for the user" in report
+
+    # Without a study, the other side's stats are ignored: the report is on the user's own game.
+    own = client.post(
+        "/api/coach/report",
+        json={"stats": stats, "opponent_stats": black_stats, "result": "1-0", "termination": "checkmate", "provider": "prompt"},
+    ).json()["text"]
+    assert "Training guidance" in own and "THE MOVES OF" not in own
 
     # A move is named from the position: here Black's, whatever `mover` says.
     move = {

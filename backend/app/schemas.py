@@ -235,8 +235,11 @@ class CoachReportRequest(LLMRequest):
     lenient_plies: list[int] = []
     # True for games imported from a PGN rather than played against the engine
     imported: bool = False
-    # Set for a game the user studies rather than played; the stats are then about the side of their user_color.
+    # Set for a game the user studies rather than played: the report is then a neutral one on the game.
     study: Optional[StudiedGame] = None
+    # In a studied game, the other side's stats (/api/report/stats with the other user_color), so the report covers
+    # both players; ignored otherwise.
+    opponent_stats: Optional[dict[str, Any]] = None
 
 
 class CoachOpeningIntroRequest(LLMRequest):

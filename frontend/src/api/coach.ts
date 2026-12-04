@@ -48,8 +48,10 @@ export interface ReportContext {
   pgn: string
   lenient_plies: number[]
   imported: boolean
-  // A game the user studies: the stats are about the side of stats.user_color.
+  // A game the user studies: the report is a neutral one on the game, from both sides' stats (the other side's in
+  // opponent_stats).
   study?: StudiedGame
+  opponent_stats?: GameStats
 }
 
 export const fetchCoachReport = (context: ReportContext, llm: CoachLLM) => coachText('report', context, llm)

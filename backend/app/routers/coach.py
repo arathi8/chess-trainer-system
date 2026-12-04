@@ -100,7 +100,8 @@ def move(payload: CoachMoveRequest, user: OptionalUser, language: RequestLanguag
 
 @router.post("/report", response_model=CoachResponse)
 def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLanguage):
-    """The post-game report, written from the stats of /api/report/stats."""
+    """The post-game report, written from the stats of /api/report/stats: on the user's own game or, with `study`,
+    a neutral one on a game the user studies (both sides' stats)."""
     try:
         return answer(payload, user, lambda **llm: generate_game_report(
             payload.stats,
@@ -110,6 +111,7 @@ def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLan
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
             study=studied(payload),
+            opponent_stats=payload.opponent_stats if payload.study else None,
             language=language,
             level=player_level(payload, user),
             **llm,

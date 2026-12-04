@@ -174,6 +174,7 @@ def generate_game_report(
     language: str = DEFAULT_LANGUAGE,
     level: Optional[str] = None,
     study: Optional[Dict[str, Any]] = None,
+    opponent_stats: Optional[Dict[str, Any]] = None,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
@@ -195,6 +196,7 @@ def generate_game_report(
         language=language,
         level=level,
         study=study,
+        opponent_stats=opponent_stats,
     )
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
 

@@ -137,6 +137,8 @@ export default function GameBoard({
   // Opponent moves still unclassified after the game (imported games, or failed analyses in training).
   const [opponentAnalysing, setOpponentAnalysing] = useState(false)
   const [stats, setStats] = useState<GameStats | null>(null)
+  // A studied game's other side's stats: its report covers both players.
+  const [opponentStats, setOpponentStats] = useState<GameStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(false)
   // Whether the user picked or navigated to a move after the game ended: the coach does not open on
   // the move selected by default.
@@ -245,12 +247,12 @@ export default function GameBoard({
   }
 
   // Deterministic part of the report: fast, shown as soon as the game's analyses are in.
-  const requestGameStats = async (finalGame: Chess, moves: AnalysedMove[]): Promise<GameStats | null> => {
-    const userColorCode = userColor === 'white' ? 'w' : 'b'
-    const totalUserMoves = finalGame.history({ verbose: true }).filter(m => m.color === userColorCode).length
+  const requestGameStats = async (finalGame: Chess, moves: AnalysedMove[], color: Color = userColor): Promise<GameStats | null> => {
+    const colorCode = color === 'white' ? 'w' : 'b'
+    const totalMoves = finalGame.history({ verbose: true }).filter(m => m.color === colorCode).length
 
     try {
-      return await fetchGameStats({ user_color: userColor, pgn: finalGame.pgn(), moves, total_user_moves: totalUserMoves })
+      return await fetchGameStats({ user_color: color, pgn: finalGame.pgn(), moves, total_user_moves: totalMoves })
     } catch (err) {
       console.error('Game stats error:', err)
       setReportMessage(failureText(err, t('game.statsFailed')))
@@ -265,11 +267,15 @@ export default function GameBoard({
     coachTexts.request('report', llm => fetchCoachReport(context, llm))
   }
 
-  const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean): Promise<GameStats | null> => {
-    const moves: AnalysedMove[] = gameMoves()
-      .filter(node => isUserPly(node.ply))
+  // The analysed moves of one side of the game.
+  const sideMoves = (color: Color): AnalysedMove[] =>
+    gameMoves()
+      .filter(node => isPlyOf(node.ply, color))
       .filter(isAnalysed)
       .map(node => ({ ply: node.ply, san: node.san, ...node.analysis }))
+
+  const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean): Promise<GameStats | null> => {
+    const moves = sideMoves(userColor)
 
     if (moves.length < MIN_MOVES_FOR_REPORT) {
       setStatsLoading(false)
@@ -280,10 +286,16 @@ export default function GameBoard({
     }
 
     setStatsLoading(true)
-    const gameStats = await requestGameStats(finalGame, moves)
+    // A studied game's report is on the game, not on one player: both sides' stats.
+    const otherMoves = studied ? sideMoves(opponentColor) : []
+    const [gameStats, otherStats] = await Promise.all([
+      requestGameStats(finalGame, moves),
+      otherMoves.length > 0 ? requestGameStats(finalGame, otherMoves, opponentColor) : null
+    ])
     setStatsLoading(false)
     if (!gameStats) return null
 
+    setOpponentStats(otherStats)
     setStats(gameStats)
     reportContextRef.current = {
       stats: gameStats,
@@ -292,7 +304,8 @@ export default function GameBoard({
       pgn: finalGame.pgn(),
       lenient_plies: engineGame.lenientPlies.current,
       imported,
-      study: studied
+      study: studied,
+      opponent_stats: otherStats ?? undefined
     }
     requestCoachReport()
     return gameStats
@@ -313,9 +326,9 @@ export default function GameBoard({
 
   // Classifies every move of one side of the game that has no analysis yet, a few at a time.
   // Imported games are analysed this way; training games only use it to retry failed analyses.
-  const analyseMoves = async (side: 'user' | 'opponent', onProgress?: (done: number, total: number) => void) => {
+  const analyseMoves = async (side: 'user' | 'opponent' | 'both', onProgress?: (done: number, total: number) => void) => {
     const queue = gameMoves()
-      .filter(node => isUserPly(node.ply) === (side === 'user') && !node.analysis)
+      .filter(node => (side === 'both' || isUserPly(node.ply) === (side === 'user')) && !node.analysis)
       .map(node => node.id)
 
     const total = queue.length
@@ -369,10 +382,11 @@ export default function GameBoard({
     setReportMessage(null)
 
     // The user's moves first: the report needs them. The opponent's follow, while the report is generated.
-    await analyseMoves('user', (done, total) => setImportProgress({ done, total }))
+    // A studied game's report covers both players: all its moves first.
+    await analyseMoves(studied ? 'both' : 'user', (done, total) => setImportProgress({ done, total }))
     setImportProgress(null)
 
-    analyseOpponentMoves()
+    if (!studied) analyseOpponentMoves()
     const termination = importedGame.isGameOver() ? detectTermination(importedGame) : 'imported game'
     await recordForPath(await submitReport(importedGame, importedGame.getHeaders().Result ?? '*', termination, true))
   }
@@ -654,7 +668,7 @@ export default function GameBoard({
 
             {studied && (
               <p className="message system">
-                {t('game.studyNotice', { white: playerLabel('white'), black: playerLabel('black'), side: playerLabel(userColor) })}
+                {t('game.studyNotice', { white: playerLabel('white'), black: playerLabel('black') })}
               </p>
             )}
 
@@ -663,7 +677,7 @@ export default function GameBoard({
             {importProgress && (
               <p className="message system" style={{ color: '#d0af68' }}>
                 {studied
-                  ? t('game.analysingStudy', { name: playerLabel(userColor), done: importProgress.done, total: importProgress.total })
+                  ? t('game.analysingStudy', { done: importProgress.done, total: importProgress.total })
                   : t('game.analysingImport', { done: importProgress.done, total: importProgress.total })}
               </p>
             )}
@@ -674,7 +688,12 @@ export default function GameBoard({
               <div ref={reportSlideRef}>
                 <GameReport
                   result={resultLabel}
-                  players={studied && { user: playerLabel(userColor), opponent: playerLabel(opponentColor) }}
+                  study={studied && {
+                    userColor,
+                    user: playerLabel(userColor),
+                    opponent: playerLabel(opponentColor),
+                    opponentStats
+                  }}
                   stats={stats}
                   statsLoading={statsLoading}
                   coach={stats && (

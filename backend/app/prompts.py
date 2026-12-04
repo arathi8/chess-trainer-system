@@ -1,0 +1,344 @@
+"""Everything sent to the LLM: the prompts of the coach, written once, in English.
+
+Each prompt is a function that takes data already computed (Stockfish's analysis, the game's statistics,
+the theory context) and returns the text; it picks and formats what goes in. Every prompt tells the model
+which language to answer in (`answer_language`): the request's, from its Accept-Language header. The
+services compute the data (report_service, repertoire_service) and call the LLM (llm_service).
+"""
+
+from typing import Any, Dict, List, Optional
+
+from app.services.report_service import format_san_line, pgn_move, played_move
+
+# --- shared by every prompt ---
+
+SYSTEM_PROMPT = "You are a chess expert assistant. Respond using Markdown formatting."
+
+# Language code → its name in the instruction.
+LANGUAGES = {"pt": "Brazilian Portuguese", "en": "English"}
+DEFAULT_LANGUAGE = "pt"
+
+
+def answer_language(language: str = DEFAULT_LANGUAGE) -> str:
+    """The instruction on the language of the answer, for `language` (the default one when it is not offered)."""
+    name = LANGUAGES.get(language, LANGUAGES[DEFAULT_LANGUAGE])
+    return (
+        f"Language: write your whole answer in {name}. Keep every move exactly as the data writes it, in "
+        "PGN notation with English piece letters, whatever the language of the answer."
+    )
+
+
+PGN_NOTATION_RULE = (
+    "Move notation: whenever you mention a move or a sequence of moves, write it in PGN notation (SAN with move "
+    'numbers), copied from the data, e.g. "14. Nxe5", "14... Nf6" or "14. Nxe5 dxe5 15. Qh5". Always put the move '
+    'number before the first move of a sequence, with "..." when it starts with a Black move. Keep a sequence '
+    "together, without comments in the middle, and do not put moves in backticks or code blocks."
+)
+
+
+# The error themes of report_service.error_tags, as the prompts describe them.
+TAG_DESCRIPTIONS = {
+    "hung_piece": "left a piece attacked and undefended",
+    "missed_capture": "the best move was a capture that was missed",
+    "missed_check": "the best move was a check that was missed",
+    "missed_mate": "missed a forced mate",
+    "allowed_mate": "allowed the opponent a forced mate",
+    "walked_into_tactic": "allowed an opponent capture/check that wins material",
+}
+
+
+# --- a move of a game (/api/coach/move) ---
+
+def format_analysis_block(analysis: Dict[str, Any]) -> str:
+    """Formats the analysis summary dictionary into a standardized text block for the LLM."""
+    label = analysis.get("label", "POSITION EVALUATION")
+    best_move = pgn_move(analysis["fen"], analysis["best_move"]) or analysis["best_move"]
+    return (
+        f"\n📊 --- {label} ---\n"
+        f"[] FEN: {analysis['fen']}\n"
+        f"👉 Suggested best move: {best_move}\n"
+        f"📈 Position evaluation for White: {analysis['evaluation']}\n"
+        f"🔬 Depth reached: {analysis['depth']} plies\n"
+        f"♟️ Line: {analysis['line']}\n"
+        f"---------------------------\n"
+    )
+
+
+def generate_prompt(move_analysis: Dict[str, Any], mover: str = "user", language: str = DEFAULT_LANGUAGE) -> str:
+    """Builds the complete semantic prompt anchoring the LLM to the engine's mathematical evaluation.
+
+    `mover` is "user" when the user played the move, "opponent" when their opponent did.
+    """
+    by_opponent = mover == "opponent"
+    who = "OPPONENT" if by_opponent else "USER"
+    before = {**move_analysis["before_move_analysis"], "label": f"BEFORE {who} MOVE"}
+    after = {**move_analysis["after_move_analysis"], "label": f"AFTER {who} MOVE"}
+    classification = move_analysis.get("move_classification")
+    move_delta = move_analysis.get("move_delta", 0.0)
+
+    if by_opponent:
+        prompt = (
+            "The user wants to understand a move played by their OPPONENT, not by the user. "
+            "Explain it like a chess coach talking to the user: what the opponent's idea was and how good the move was "
+            "compared with the engine's suggested best move. Then tell the user what it means for them: if it was a "
+            "mistake, how the user could exploit or punish it; if it was strong, which threat or plan it creates and "
+            "how the user should respond. Always refer to it as the opponent's move. Focus on a short answer."
+        )
+    else:
+        prompt = (
+            "The user wants to understand the engine evaluation of this position. "
+            "Explain it like a chess coach, comparing the suggested best move with the played move. "
+            "Focus on a short answer."
+        )
+
+    prompt += " " + PGN_NOTATION_RULE + " " + answer_language(language)
+
+    played = played_move(before["fen"], after["fen"])
+    if played:
+        prompt += f"\n\n♟️ Move played by the {'opponent' if by_opponent else 'user'}: {played}\n"
+
+    prompt += "\n" + format_analysis_block(before)
+    prompt += "\n" + format_analysis_block(after)
+
+    if classification:
+        classification_label = (
+            "System Classification of the opponent's move" if by_opponent else "System Classification"
+        )
+        prompt += (
+            f"\n🎯 {classification_label}: {classification}\n"
+            f"📉 Delta move: {move_delta}\n"
+        )
+
+    return prompt
+
+
+# --- the post-game report (/api/coach/report) ---
+
+def opening_lines(opening: Optional[Dict[str, Any]]) -> List[str]:
+    if not opening:
+        return [
+            "Not identified by the database (non-standard start or unusual first moves). Name the opening from the "
+            "PGN only if you are confident; otherwise describe it as an irregular opening. Do not claim that "
+            "or where the game left theory, since that could not be determined."
+        ]
+
+    lines = [
+        f"Opening: {opening['eco']} {opening['name']}",
+        f"Reference line for this name: {opening['reference_line']}",
+        f"Moves played within theory: {format_san_line(opening['book_moves']) or '(none)'}",
+    ]
+    deviation = opening.get("deviation")
+    if deviation is None:
+        lines.append("The game never left the database's theory.")
+    elif deviation["kind"] == "end_of_theory":
+        lines.append(
+            f"The known theory ran out at move {deviation['move_number']} {deviation['san']} "
+            f"(played by the {deviation['by']}); from there on the game was out of book."
+        )
+    else:
+        lines.append(
+            f"Left theory at move {deviation['move_number']} {deviation['san']}, played by the {deviation['by']}. "
+            f"Theoretical moves at that point: {', '.join(deviation['theory_moves'])}."
+        )
+    return lines
+
+
+def generate_report_prompt(
+    stats: Dict[str, Any],
+    result: str,
+    termination: str,
+    pgn: str = "",
+    lenient_plies: Optional[List[int]] = None,
+    imported: bool = False,
+    language: str = DEFAULT_LANGUAGE,
+) -> str:
+    intro = (
+        "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
+        if imported
+        else "You are reviewing a training game the user just played against Stockfish. "
+        "The game was a test to gauge the user's skill. "
+    )
+    lines = [
+        intro + "Write a post-game report, using Markdown, with exactly these sections:",
+        "1. **Overall assessment**: a rough skill band (beginner / intermediate / advanced) justified by the numbers below. Do not claim an Elo rating.",
+        "2. **Opening & theory**: comment on the opening and the theoretical line played: whether the user followed theory, "
+        "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
+        "and the main ideas and typical plans of this opening for the user's side. End with 2 to 3 concrete study "
+        "recommendations for this opening (e.g. the theoretical move to learn at the point where the user left theory, "
+        "the main line or variation to study next, typical pawn structures and plans).",
+        "3. **Strengths**: what the user did well, based on the data.",
+        "4. **Areas for improvement**: ranked by importance; each one must cite move numbers from the data.",
+        "5. **Specific guidance**: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
+        "6. **Key moments**: one short explanation per key moment, comparing the played move with the best move.",
+        "Base every claim on the data below. Only mention moves that appear in it. For opening theory, do not invent "
+        "move sequences beyond the reference line and theoretical moves given, and name variations only when confident. "
+        "Be encouraging but honest and concise.",
+        PGN_NOTATION_RULE,
+        answer_language(language),
+        "",
+        "--- GAME ---",
+        f"User played: {stats['user_color']}",
+        f"Result: {result} ({termination})",
+        f"Moves analysed: {stats['analysed_moves']} of {stats['total_user_moves']} user moves",
+        "",
+        "--- OVERALL STATS ---",
+        f"Average accuracy: {stats['accuracy']}%",
+        "Move classifications: " + ", ".join(f"{name}: {count}" for name, count in stats["classification_counts"].items()),
+        "",
+        "--- BY GAME PHASE ---",
+    ]
+    for phase, data in stats["phases"].items():
+        lines.append(
+            f"{phase}: {data['moves']} moves, accuracy {data['accuracy']}%, "
+            f"inaccuracies {data['inaccuracies']}, mistakes {data['mistakes']}, blunders {data['blunders']}"
+        )
+
+    lines += ["", "--- OPENING (from the Lichess opening database) ---", *opening_lines(stats.get("opening"))]
+
+    lines += ["", "--- RECURRING ERROR THEMES (mistakes and blunders) ---"]
+    if stats["error_tags"]:
+        for tag, count in stats["error_tags"].items():
+            lines.append(f"{TAG_DESCRIPTIONS.get(tag, tag)}: {count}x")
+    else:
+        lines.append("No mistakes or blunders.")
+
+    lines += ["", "--- KEY MOMENTS (largest win% losses) ---"]
+    if not stats["key_moments"]:
+        lines.append("None: the user made no inaccuracies, mistakes or blunders.")
+    for i, km in enumerate(stats["key_moments"], 1):
+        themes = ", ".join(TAG_DESCRIPTIONS.get(t, t) for t in km["tags"]) or "positional"
+        lines += [
+            f"[{i}] Move {km['move_number']} {km['san']} ({km['classification']}, -{km['win_percent_loss']}% win chance, {km['phase']})",
+            f"    FEN before: {km['fen']}",
+            f"    Best move: {pgn_move(km['fen'], km['best_move']) or km['best_move']} | eval before: {km['eval_before']} | best line: {km['best_line']}",
+            f"    Eval after played move: {km['eval_after']} | opponent's best continuation: {km['refutation_line']}",
+            f"    Themes: {themes}",
+        ]
+
+    if lenient_plies:
+        labels = ", ".join(str(p // 2 + 1) for p in sorted(lenient_plies))
+        lines += [
+            "",
+            f"Note: on move{'s' if len(lenient_plies) > 1 else ''} {labels} the engine deliberately did not punish the user's error (training leniency). "
+            "Treat those errors as real; the user should not conclude they were safe.",
+        ]
+
+    if pgn:
+        lines += ["", "--- PGN ---", pgn]
+
+    return "\n".join(lines)
+
+
+# --- the repertoire (/api/coach/opening-intro, /api/coach/theory-move) ---
+
+COLORS = {"white": "White", "black": "Black"}
+
+# The coach's persona and rules, which open the repertoire prompts.
+REPERTOIRE_COACH = (
+    "You are a chess coach teaching a student an opening repertoire. Answer in Markdown, in a clear and "
+    "didactic way. Rely only on the data below: do not invent moves or sequences outside the given lines, and "
+    "name variations only if they appear in the data. Stockfish's evaluation is from White's point of view "
+    "(positive values favour White). "
+    + PGN_NOTATION_RULE
+)
+
+ENGINE_UNAVAILABLE = "Stockfish evaluation unavailable: do not quote numeric evaluations."
+
+
+def generate_opening_intro_prompt(
+    overview: Dict[str, Any],
+    color: str,
+    position_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
+) -> str:
+    """Prompt to present an opening before the drill, from repertoire_service.opening_overview."""
+    side = COLORS.get(color, color)
+    lines = [
+        REPERTOIRE_COACH,
+        answer_language(language),
+        "",
+        f"The student will train the opening below playing {side}. Present it before the training, in up to "
+        "300 words, with exactly these sections:",
+        "1. **Main idea**: what the opening aims for and why it is played.",
+        f"2. **Typical plans for {side}**: what the student should aim for after the reference line.",
+        "3. **Pawn structure and key squares**.",
+        "4. **Pitfalls and common mistakes** for the student's side.",
+        "5. **How to train**: what to pay attention to when repeating the lines.",
+        "",
+        "--- OPENING (Lichess opening database) ---",
+        f"Name: {overview['eco']} {overview['name']}",
+        f"Reference line: {overview['reference_line']}",
+        f"Theoretical lines in the training: {overview['lines']}",
+    ]
+    if overview["variations"]:
+        lines.append("Main variations (most theoretical lines first):")
+        lines += [
+            f"- {v['name']} ({v['lines']} {'line' if v['lines'] == 1 else 'lines'}): {v['line']}"
+            for v in overview["variations"]
+        ]
+
+    if position_analysis:
+        lines.append(format_analysis_block({**position_analysis, "label": "POSITION AT THE END OF THE REFERENCE LINE"}))
+    else:
+        lines += ["", ENGINE_UNAVAILABLE]
+    return "\n".join(lines)
+
+
+def generate_theory_move_prompt(
+    opening_name: str,
+    color: str,
+    context: Dict[str, Any],
+    move_analysis: Optional[Dict[str, Any]] = None,
+    language: str = DEFAULT_LANGUAGE,
+) -> str:
+    """Prompt to explain why theory plays a move, from repertoire_service.theory_move_context."""
+    side = COLORS.get(color, color)
+    by_user = context["mover"] == color
+    move_label = f"{format_san_line([context['move_san']], context['ply'])}"
+    lines = [
+        REPERTOIRE_COACH,
+        answer_language(language),
+        "",
+        f"The student is training {opening_name} with {side} and wants to understand the move {move_label}, "
+        + ("played by the student (a theory move of their repertoire)." if by_user
+           else "played by the opponent (a theoretical reply)."),
+        "Explain in up to 150 words: the idea of the move, what it prepares or prevents, and why theory prefers "
+        "it in this position. "
+        + ("If there are theoretical alternatives, compare them briefly."
+           if by_user else "Then say how the student should reply, using the theoretical moves given."),
+        "",
+        "--- THEORY CONTEXT ---",
+        f"Line up to the move: {format_san_line(context['line_sans'])}",
+        f"Variation at this point: {context['opening']['name'] if context['opening'] else opening_name}",
+        # Numbered, so the model cites them the way the interface links them.
+        "Other theoretical moves in this position: "
+        + (", ".join(format_san_line([san], context["ply"]) for san in context["alternatives"]) or "none"),
+        "Theoretical replies after the move: "
+        + (", ".join(format_san_line([san], context["ply"] + 1) for san in context["next_theory"])
+           or "the database's theory ends here"),
+    ]
+    if move_analysis:
+        lines.append(format_analysis_block({**move_analysis["before_move_analysis"], "label": "BEFORE THE MOVE"}))
+        lines.append(format_analysis_block({**move_analysis["after_move_analysis"], "label": "AFTER THE MOVE"}))
+        lines.append(
+            f"System classification of the move: {move_analysis['move_classification']} "
+            f"(loss of {move_analysis['move_delta']}% winning chance)"
+        )
+    else:
+        lines += ["", ENGINE_UNAVAILABLE]
+    return "\n".join(lines)
+
+
+# --- translating a coach text (/api/coach/translate) ---
+
+def generate_translation_prompt(text: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """Asks for a text the coach already wrote in `language`: the same content, so the user does not get a
+    different answer when switching languages."""
+    target = LANGUAGES.get(language, LANGUAGES[DEFAULT_LANGUAGE])
+    return (
+        f"Translate the chess coach's text below into {target}. Keep its meaning, tone and Markdown formatting. "
+        'Keep every move and sequence of moves exactly as written, in PGN notation (e.g. "14. Nxe5", "14... Nf6"), '
+        "and keep the names of openings and variations as they are. Do not add, remove or correct anything: "
+        "answer only with the translation."
+        "\n\n---\n\n" + text.strip()
+    )

@@ -4,6 +4,7 @@ import chess
 import chess.engine
 import pytest
 
+from app.prompts import generate_report_prompt
 from app.services.engine_service import (
     choose_lenient_move,
     choose_varied_move,
@@ -15,7 +16,6 @@ from app.services.report_service import (
     compute_game_stats,
     error_tags,
     game_phase,
-    generate_report_prompt,
     move_accuracy,
     pgn_move,
     played_move,
@@ -295,7 +295,7 @@ def test_report_prompt_includes_opening_section():
 # --- per-move coach ---
 
 def test_semantic_prompt_for_opponent_move():
-    from app.services.llm_service import generate_prompt
+    from app.prompts import generate_prompt
 
     move_analysis = HUNG_BISHOP  # a Blunder losing 30% win chance
 
@@ -330,7 +330,7 @@ def test_played_move_from_the_two_positions():
 
 
 def test_semantic_prompts_ask_for_pgn_notation():
-    from app.services.llm_service import generate_prompt
+    from app.prompts import generate_prompt
 
     move_prompt = generate_prompt(HUNG_BISHOP, language="en")
     assert "PGN notation" in move_prompt

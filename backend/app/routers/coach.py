@@ -28,7 +28,7 @@ from app.services.llm_service import (
     get_provider_options,
 )
 from app.services.llm_settings_service import resolve_llm_settings
-from app.services.language import DEFAULT_LANGUAGE, LANGUAGES
+from app.prompts import DEFAULT_LANGUAGE, LANGUAGES
 from app.services.repertoire_service import (
     NotInTheoryError,
     UnknownOpeningError,

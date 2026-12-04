@@ -1,4 +1,4 @@
-"""Post-game report for training games: deterministic stats plus an LLM prompt grounded on them."""
+"""Post-game report for training games: the deterministic statistics (the report's prompt is in app/prompts.py)."""
 
 import math
 import re
@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Optional
 
 import chess
 
-from app.services.language import DEFAULT_LANGUAGE, answer_language
 
 ERROR_CLASSIFICATIONS = ("Inaccuracy", "Mistake", "Blunder")
 SERIOUS_CLASSIFICATIONS = ("Mistake", "Blunder")
@@ -18,15 +17,6 @@ ENDGAME_MAX_MATERIAL = 26  # total non-pawn material on the board, both sides
 PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
 KEY_MOMENTS = 3
-
-TAG_DESCRIPTIONS = {
-    "hung_piece": "left a piece attacked and undefended",
-    "missed_capture": "the best move was a capture that was missed",
-    "missed_check": "the best move was a check that was missed",
-    "missed_mate": "missed a forced mate",
-    "allowed_mate": "allowed the opponent a forced mate",
-    "walked_into_tactic": "allowed an opponent capture/check that wins material",
-}
 
 
 # --- per-move metrics ---
@@ -134,14 +124,6 @@ def move_number_label(fen: str) -> str:
 
 # The interface turns moves written like this into links that play them on the board, so the coach
 # must cite moves with their numbers, exactly as the data gives them.
-PGN_NOTATION_RULE = (
-    "Move notation: whenever you mention a move or a sequence of moves, write it in PGN notation (SAN with move "
-    'numbers), copied from the data, e.g. "14. Nxe5", "14... Nf6" or "14. Nxe5 dxe5 15. Qh5". Always put the move '
-    'number before the first move of a sequence, with "..." when it starts with a Black move. Keep a sequence '
-    "together, without comments in the middle, and do not put moves in backticks or code blocks."
-)
-
-
 def numbered_san(board: chess.Board, move: chess.Move) -> str:
     """The move on the board in PGN notation with its number: '14. Nxe5' or '14... Nf6'."""
     return f"{board.fullmove_number}{'.' if board.turn == chess.WHITE else '...'} {board.san(move)}"
@@ -267,118 +249,3 @@ def format_san_line(sans: List[str], first_ply: int = 0) -> str:
         else:
             parts.append(san)
     return " ".join(parts)
-
-
-def opening_lines(opening: Optional[Dict[str, Any]]) -> List[str]:
-    if not opening:
-        return [
-            "Not identified by the database (non-standard start or unusual first moves). Name the opening from the "
-            "PGN only if you are confident; otherwise describe it as an irregular opening. Do not claim that "
-            "or where the game left theory, since that could not be determined."
-        ]
-
-    lines = [
-        f"Opening: {opening['eco']} {opening['name']}",
-        f"Reference line for this name: {opening['reference_line']}",
-        f"Moves played within theory: {format_san_line(opening['book_moves']) or '(none)'}",
-    ]
-    deviation = opening.get("deviation")
-    if deviation is None:
-        lines.append("The game never left the database's theory.")
-    elif deviation["kind"] == "end_of_theory":
-        lines.append(
-            f"The known theory ran out at move {deviation['move_number']} {deviation['san']} "
-            f"(played by the {deviation['by']}); from there on the game was out of book."
-        )
-    else:
-        lines.append(
-            f"Left theory at move {deviation['move_number']} {deviation['san']}, played by the {deviation['by']}. "
-            f"Theoretical moves at that point: {', '.join(deviation['theory_moves'])}."
-        )
-    return lines
-
-
-def generate_report_prompt(
-    stats: Dict[str, Any],
-    result: str,
-    termination: str,
-    pgn: str = "",
-    lenient_plies: Optional[List[int]] = None,
-    imported: bool = False,
-    language: str = DEFAULT_LANGUAGE,
-) -> str:
-    intro = (
-        "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
-        if imported
-        else "You are reviewing a training game the user just played against Stockfish. "
-        "The game was a test to gauge the user's skill. "
-    )
-    lines = [
-        intro + "Write a post-game report, using Markdown, with exactly these sections:",
-        "1. **Overall assessment**: a rough skill band (beginner / intermediate / advanced) justified by the numbers below. Do not claim an Elo rating.",
-        "2. **Opening & theory**: comment on the opening and the theoretical line played: whether the user followed theory, "
-        "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
-        "and the main ideas and typical plans of this opening for the user's side. End with 2 to 3 concrete study "
-        "recommendations for this opening (e.g. the theoretical move to learn at the point where the user left theory, "
-        "the main line or variation to study next, typical pawn structures and plans).",
-        "3. **Strengths**: what the user did well, based on the data.",
-        "4. **Areas for improvement**: ranked by importance; each one must cite move numbers from the data.",
-        "5. **Specific guidance**: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
-        "6. **Key moments**: one short explanation per key moment, comparing the played move with the best move.",
-        "Base every claim on the data below. Only mention moves that appear in it. For opening theory, do not invent "
-        "move sequences beyond the reference line and theoretical moves given, and name variations only when confident. "
-        "Be encouraging but honest and concise.",
-        PGN_NOTATION_RULE,
-        answer_language(language),
-        "",
-        "--- GAME ---",
-        f"User played: {stats['user_color']}",
-        f"Result: {result} ({termination})",
-        f"Moves analysed: {stats['analysed_moves']} of {stats['total_user_moves']} user moves",
-        "",
-        "--- OVERALL STATS ---",
-        f"Average accuracy: {stats['accuracy']}%",
-        "Move classifications: " + ", ".join(f"{name}: {count}" for name, count in stats["classification_counts"].items()),
-        "",
-        "--- BY GAME PHASE ---",
-    ]
-    for phase, data in stats["phases"].items():
-        lines.append(
-            f"{phase}: {data['moves']} moves, accuracy {data['accuracy']}%, "
-            f"inaccuracies {data['inaccuracies']}, mistakes {data['mistakes']}, blunders {data['blunders']}"
-        )
-
-    lines += ["", "--- OPENING (from the Lichess opening database) ---", *opening_lines(stats.get("opening"))]
-
-    lines += ["", "--- RECURRING ERROR THEMES (mistakes and blunders) ---"]
-    if stats["error_tags"]:
-        for tag, count in stats["error_tags"].items():
-            lines.append(f"{TAG_DESCRIPTIONS.get(tag, tag)}: {count}x")
-    else:
-        lines.append("No mistakes or blunders.")
-
-    lines += ["", "--- KEY MOMENTS (largest win% losses) ---"]
-    if not stats["key_moments"]:
-        lines.append("None: the user made no inaccuracies, mistakes or blunders.")
-    for i, km in enumerate(stats["key_moments"], 1):
-        themes = ", ".join(TAG_DESCRIPTIONS.get(t, t) for t in km["tags"]) or "positional"
-        lines += [
-            f"[{i}] Move {km['move_number']} {km['san']} ({km['classification']}, -{km['win_percent_loss']}% win chance, {km['phase']})",
-            f"    FEN before: {km['fen']}",
-            f"    Best move: {pgn_move(km['fen'], km['best_move']) or km['best_move']} | eval before: {km['eval_before']} | best line: {km['best_line']}",
-            f"    Eval after played move: {km['eval_after']} | opponent's best continuation: {km['refutation_line']}",
-            f"    Themes: {themes}",
-        ]
-
-    if lenient_plies:
-        labels = ", ".join(str(p // 2 + 1) for p in sorted(lenient_plies))
-        lines += [
-            "",
-            f"Note: on move{'s' if len(lenient_plies) > 1 else ''} {labels} the engine deliberately did not punish the user's error (training leniency). "
-            "Treat those errors as real; the user should not conclude they were safe.",
-        ]
-
-    if pgn:
-        lines += ["", "--- PGN ---", pgn]
-
-    return "\n".join(lines)

@@ -9,7 +9,7 @@ RealName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 Age = Annotated[int, Field(ge=5, le=120)]
 # The upper bound keeps the password hashing cost bounded.
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
-# The interface languages; the same as the coach's prompts (services.language.LANGUAGES).
+# The interface languages; the same as the coach's prompts (app.prompts.LANGUAGES).
 Language = Literal["pt", "en"]
 
 

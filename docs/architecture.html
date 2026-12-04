@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Technical documentation</span>
   <h1>Chess Trainer System — Architecture</h1>
-  <p class="lead">A visual view of the project's current state (branch <code>integration-layout</code>, synced with commit <code>b568288</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
+  <p class="lead">A visual view of the project's current state (branch <code>feat/coached-game</code>, synced with commit <code>452f731</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
   <nav>
     <a href="#principle">Principle</a>
     <a href="#context">Context</a>
@@ -160,6 +160,7 @@
       <tr><td><code>POST /api/coach/report</code></td><td>stats, result, termination, pgn, lenient_plies, imported, LLM</td><td>text (Markdown); errors 400/502</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/opening-intro</code></td><td>name, colour, position_analysis, LLM</td><td>text: the opening's presentation</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/theory-move</code></td><td>name, colour, moves (UCI), move_analysis, LLM</td><td>text: why theory plays the move</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/position</code></td><td>fen, colour, the opponent's last move, position_analysis, LLM</td><td>text: the position's concepts, never a move (checked)</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/translate</code></td><td>text (a coach text), LLM</td><td>text in the <code>Accept-Language</code> language</td><td>1 LLM call</td></tr>
       <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>families → variations, ECO, reference line, suggested colour</td><td>built once, then from memory</td></tr>
       <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>the opening's name</td><td>theory tree (recursive nodes); 404 if it does not exist</td><td>built once per opening, then from memory</td></tr>
@@ -192,6 +193,10 @@
 
   <h3>The repertoire coach: the engine first, the LLM after</h3>
   <figure><div class="diagram" data-src="d-repertoire-coach"></div></figure>
+
+  <h3>Coached game: a comment after the opponent's move</h3>
+  <p>The coach gets the position's facts and Stockfish's evaluation only; its answer is checked against the player's legal moves.</p>
+  <figure><div class="diagram" data-src="d-coached"></div></figure>
 
   <h3>Which LLM settings the coach uses</h3>
   <figure><div class="diagram" data-src="d-llm-config"></div></figure>
@@ -620,6 +625,40 @@ sequenceDiagram
         LLM-->>API: text in EN
         API-->>T: {text}
         T-->>V: keeps it in EN and shows it
+    end
+</script>
+
+<script type="text/plain" id="d-coached">
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (coached)
+    participant API as FastAPI
+    participant PS as position_service
+    participant LS as llm_service
+    participant LLM as LLM provider
+
+    U->>GB: plays a move
+    GB->>API: POST /engine/move
+    API-->>GB: the engine's move (onEngineMove)
+    alt comment every move
+        GB->>API: POST /engine/position {fen}
+        API-->>GB: PositionAnalysis
+        GB->>API: POST /coach/position {fen, color, last_move, position_analysis}
+        API->>PS: strategic_features(fen, color)
+        API->>LS: generate_position_comment (facts + evaluation only, no best move)
+        LS->>LLM: chat.completions
+        LLM-->>LS: comment
+        LS->>PS: move_mentions(comment, fen)
+        alt names a move of the user
+            LS->>LLM: asked again, without moves
+            LS->>PS: still? the sentences that name moves are removed
+        end
+        API-->>GB: {text}
+        GB-->>U: comment in the panel (kept for that move)
+    else when the player asks
+        U->>GB: "Comment on this position"
+        GB->>API: same requests
     end
 </script>
 

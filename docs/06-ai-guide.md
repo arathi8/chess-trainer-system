@@ -18,10 +18,11 @@ Condensed context for a new session (Claude or another generative AI) to start w
 2. **Anchored prompts.** The prompts forbid citing moves or lines that are not in the data. When changing prompts (`app/prompts.py`), keep that restriction.
 3. **BYOK.** The LLM key comes from the request (`provider`, `api_key`, `model`, `base_url`; in the browser it lives in `sessionStorage`) or, if the request brings none and the user is signed in, from the settings saved in the profile, encrypted. The request's always win (`resolve_llm_settings`). The server never reads a key from an environment variable and never sends the saved key back (only `has_api_key`).
 4. **Self-contained requests.** The server keeps nothing in memory between requests: any data needed comes in the request (e.g. `/coach/report` receives back the `stats` produced by `/report/stats`). What persists is in the database and found through the token. The only memory kept is cached static data (the openings index, the repertoire catalog and trees), which gives every request the same answer — never per-user or per-game state.
-5. **Feedback hidden during training.** Moves are analysed while playing, but badges and explanations only show when the game ends.
-6. **Statistics before the narrative.** `/report/stats` (fast, no LLM) and `/coach/report` (LLM) are separate so the statistics show without waiting for the LLM and "Generate again" redoes only the narrative.
-7. **Lenient mode never throws the game.** The engine only eases off within `[GRACE_WIN_FLOOR, GRACE_WIN_CAP]` = [50%, 70%] win chance, in the first 12 moves, and the report treats those mistakes as real (`lenient_plies`).
-8. **Validation on both sides.** `chess.js` validates in the client; `python-chess` validates again on the server.
+5. **The coached game never suggests a move.** The comment gets the position's facts and Stockfish's evaluation, never its best move or line, and its answer is checked against the user's legal moves (`move_mentions`). Keep both when changing it.
+6. **Feedback hidden during training.** Moves are analysed while playing, but badges and explanations only show when the game ends.
+7. **Statistics before the narrative.** `/report/stats` (fast, no LLM) and `/coach/report` (LLM) are separate so the statistics show without waiting for the LLM and "Generate again" redoes only the narrative.
+8. **Lenient mode never throws the game.** The engine only eases off within `[GRACE_WIN_FLOOR, GRACE_WIN_CAP]` = [50%, 70%] win chance, in the first 12 moves, and the report treats those mistakes as real (`lenient_plies`).
+9. **Validation on both sides.** `chess.js` validates in the client; `python-chess` validates again on the server.
 
 ## 6.3 Map: where to change things to…
 
@@ -43,6 +44,7 @@ Condensed context for a new session (Claude or another generative AI) to start w
 | The repertoire mode's catalog and tree | [repertoire_service.py](../backend/app/services/repertoire_service.py) | `list_repertoire_catalog`, `build_repertoire_tree` (both cached: do not change what they return), `belongs_to`, `side_of_last_move` |
 | A new endpoint | `backend/app/routers/<group>.py` + [schemas.py](../backend/app/schemas.py) + `frontend/src/api/<group>.ts` | a Pydantic contract + a route in the right group's router (engine in `engine`, LLM in `coach`); logic in a service, not in the route; a typed function in the matching `api/` module |
 | The frontend's HTTP calls | [api/client.ts](../frontend/src/api/client.ts) | `apiFetch`, `apiRequest`, `apiGet`, `apiPost`, `ApiError`; never call `fetch` outside it |
+| The coached game (facts, comment, guard) | [position_service.py](../backend/app/services/position_service.py), [prompts.py](../backend/app/prompts.py), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | `strategic_features`, `move_mentions`; `generate_position_comment_prompt`, `POSITION_COMMENT_RULE`; `generate_position_comment` (`llm_service`); `commentPosition`, `CommentMode` |
 | The game against Stockfish (training and the repertoire's play-out) | [useEngineGame.ts](../frontend/src/useEngineGame.ts) | `start`, `playUserMove`, `requestEngineMove`, `analyse`, `waitForAnalyses`, `stop`, `runToken` |
 | The game flow, end of game, report | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | `onDrop`, `playAnalysisMove`, `finishGame`, `analyseMoves`, `analyseImportedGame`, `submitReport`, `requestGameStats`, `requestCoachReport`, `explainMove` |
 | The board (the three modes) | [ChessBoardView.tsx](../frontend/src/components/ChessBoardView.tsx), [useFitSquare.ts](../frontend/src/useFitSquare.ts) | `movable`, `onMove`, `lastMove`, `above`/`below`; click to move (`pick`) |

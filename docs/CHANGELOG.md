@@ -2,6 +2,14 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-04 — synced up to `452f731` (branch `feat/coached-game`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `85d5068` | `position_service`: a position's strategic facts and the moves a text names | 01 (F19), 02, 04, 06 |
+| `896b5fe` | `POST /api/coach/position`: the comment without suggesting moves, with a deterministic guard | 01 (F19), 02 (API), 03 (3.7b), 04, 06, `CLAUDE.md`; HTML |
+| `452f731` | The coached game mode in `GameBoard` (every move / on demand), its home entry and history Event | 01 (F19), 02, 03, README |
+
 ## 2026-12-03 — synced up to `b568288` (branch `integration-layout`)
 
 | Commit(s) | Change in the code | Documents updated |

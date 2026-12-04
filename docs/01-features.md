@@ -35,6 +35,9 @@ mindmap
       Opponent move explanation
       Cited moves become links
       Prompt-only mode
+    Coached game
+      Comment after the opponent's move
+      Strategic concepts, never a move
     Learn repertoire
       Lichess catalog
       Theory tree
@@ -273,3 +276,13 @@ Since the i18n phase (`bbe934a` … `f4a4098`):
 - **Errors:** the backend answers with a stable code (`ApiError`), and the frontend shows the message in the interface's language; validation errors say which fields are wrong.
 - **Switching mid-use:** the game's result and the messages that become text are kept as codes and translated when shown, so they change with the language.
 - **Coach texts already generated** (`2cc6e01`, `402e676`): when the language changes, the ones on screen are translated by the LLM (`POST /api/coach/translate`), once each, keeping the Markdown and the PGN moves (the links still work). Each text is kept in both languages, so going back to the previous one makes no new request. While translating, the old text shows with "Translating..."; if it fails, it stays, with "Try again".
+
+## F19. Coached game
+
+A game against Stockfish in which the coach comments on the position after each opponent move (`85d5068`, `896b5fe`, `452f731`). It is the training game (`GameBoard`, `mode: 'coached'`, same engine, classifications hidden, report at the end) plus a comment panel.
+
+- **What the coach gets**: the position's strategic facts, computed with `python-chess` by [position_service.py](../backend/app/services/position_service.py) (`strategic_features`: material and bishop pair, pawn structure, open files, king safety, development, centre, mobility, space) and Stockfish's **evaluation only**: never its best move nor its line, so it has no move to give away.
+- **It never suggests a move**: the prompt forbids naming or hinting at any move the user could play (the opponent's last move may be named). The answer is still checked: `move_mentions` looks for the user's legal moves in it; if one is named, the coach is asked once more, and if it insists, those sentences are removed. Plain pawn pushes (`e4`) are also square names, so they only count with a move number.
+- **When it comments**: the player chooses, in the panel, between "every move" and "when I ask" (a button), kept in the browser. Each comment belongs to its move: navigating back shows the comment of that moment, and it is translated when the language changes (`useCoachTexts`, key `position:<id>`).
+- Signed in, the game goes to the history with `Event "Chess Trainer: coached"`.
+

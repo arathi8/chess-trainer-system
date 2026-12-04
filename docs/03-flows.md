@@ -294,6 +294,42 @@ sequenceDiagram
 
 The opening's presentation takes the same path: `POST /engine/position` on the final position of the reference line, then `POST /coach/opening-intro`.
 
+## 3.7b Coached game: a comment after the opponent's move
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (coached)
+    participant API as FastAPI
+    participant PS as position_service
+    participant LS as llm_service
+    participant LLM as LLM provider
+
+    U->>GB: plays a move
+    GB->>API: POST /engine/move
+    API-->>GB: the engine's move (onEngineMove)
+    alt comment every move
+        GB->>API: POST /engine/position {fen}
+        API-->>GB: PositionAnalysis
+        GB->>API: POST /coach/position {fen, color, last_move, position_analysis}
+        API->>PS: strategic_features(fen, color)
+        API->>LS: generate_position_comment (facts + evaluation only, no best move)
+        LS->>LLM: chat.completions
+        LLM-->>LS: comment
+        LS->>PS: move_mentions(comment, fen)
+        alt names a move of the user
+            LS->>LLM: asked again, without moves
+            LS->>PS: still? the sentences that name moves are removed
+        end
+        API-->>GB: {text}
+        GB-->>U: comment in the panel (kept for that move)
+    else when the player asks
+        U->>GB: "Comment on this position"
+        GB->>API: same requests
+    end
+```
+
 ## 3.8 Choosing the engine's move
 
 ```mermaid

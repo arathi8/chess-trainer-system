@@ -16,6 +16,7 @@ A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), 
 - **Feedback hidden during a training game**; everything shows at the end. Statistics (`/api/report/stats`) show before the narrative (`/api/coach/report`).
 - Changes to data formats that cross frontend ↔ backend (`PositionAnalysis`, `stats`, classification and theme codes) must be made on both sides: contracts in `backend/app/schemas.py`, client in `frontend/src/api/` (the only place that calls `fetch`).
 - `frontend/src/components/GameBoard.tsx` serves the `training` and `review` (imported PGN) modes: test both flows. The repertoire mode has its own screen (`RepertoireTrainer.tsx`); do not mix it into `GameBoard`. What they have in common lives in shared components and hooks (`ChessBoardView`, `MoveList`, `BoardControls`, `MoveCoachPanel`/`CoachTextView`, `StatsSummary`, `useMoveNavigation`, `useEngineGame`, `useCoachTexts`) and helpers (`chess/utils.ts`, `i18n/labels.ts`): change them there and test the three modes, instead of copying code.
+- In the coached game, **the coach never suggests a move**: it gets the position's facts and Stockfish's evaluation (never its best move), and its answer is checked against the player's legal moves (`position_service.move_mentions`).
 - In the repertoire mode, **theory defines the right move** (the `repertoire_service` tree); a move outside it always asks for confirmation before leaving theory.
 
 ## Conventions

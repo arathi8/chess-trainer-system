@@ -4,13 +4,13 @@ Technical documentation of the project's current state, taken directly from read
 
 | Sync | |
 |---|---|
-| Branch | `integration-layout` (all the integration phases on top of `develop`) |
-| Last commit covered | `b568288` — *refactor: keep every prompt in app/prompts.py* |
+| Branch | `feat/coached-game` (on top of `develop`) |
+| Last commit covered | `452f731` — *feat: add the coached game mode* |
 | Date | 2026-12-03 |
 | Uncommitted changes considered | none |
 | Status | The three modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
 
-To see what changed in the code since this documentation: `git log --oneline b568288..HEAD` and `git diff b568288 HEAD --stat`.
+To see what changed in the code since this documentation: `git log --oneline 452f731..HEAD` and `git diff 452f731 HEAD --stat`.
 
 ## Core principle
 
@@ -59,6 +59,7 @@ The diagrams are in [Mermaid](https://mermaid.js.org/): they render on GitHub, i
 Entry points:
 
 - **New game** → training game against Stockfish, every move analysed during the game but with feedback hidden until the end → immediate statistics + the coach's narrative.
+- **Coached game** → a game against Stockfish in which the coach comments on the position after each opponent move (concepts, never a move), every move or on demand.
 - **Load PGN** → game import → automatic analysis of every move → report.
 - **Learn repertoire** → pick an opening/defence from the Lichess catalog → presentation by the coach (LLM) → drill of the theory lines (with confirmation before leaving theory and "why this move?") → game against Stockfish from the position → session summary.
 - **Language** → PT | EN switcher on every screen; the coach answers in the chosen language, which is saved in the profile.

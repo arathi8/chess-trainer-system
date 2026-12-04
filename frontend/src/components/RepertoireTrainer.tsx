@@ -38,12 +38,12 @@ import {
   pathKey,
   pickOpponentMove
 } from '../repertoire/drill'
-import { cloneGame, formatMoves, moveNumberLabel } from '../chess/utils'
+import { cloneGame, formatMoves, gameFromPgn, isPlyOf, moveNumberLabel, percent } from '../chess/utils'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
 import { detectTermination, outcomeOf, pgnResult } from '../chess/outcome'
 import type { FinishedGame } from '../gameHistory'
 import type { Outcome } from '../chess/outcome'
-import { classificationLabel, evaluationLabel } from '../i18n/labels'
+import { classificationLabel, colorLabel, evaluationLabel } from '../i18n/labels'
 import { Trans, useTranslation } from 'react-i18next'
 import { errorText } from '../api/client'
 import type { RepertoireSelection } from './RepertoirePicker'
@@ -107,17 +107,6 @@ interface Playout {
 const emptyStats = (): SessionStats => ({ userMoves: 0, firstTry: 0, linesCompleted: 0, errors: {} })
 
 const ucisOf = (path: RepertoireNode[]) => path.slice(1).map(node => node.uci as string)
-
-// A PGN line (the opening's reference line) played out, shown during the presentation.
-function gameFromPgn(pgn: string): Chess {
-  const game = new Chess()
-  try {
-    game.loadPgn(pgn)
-  } catch {
-    // Dataset lines are validated by the backend; keep the starting position otherwise.
-  }
-  return game
-}
 
 // The board's moves outside the play-out (the reference line during the presentation, then the line
 // being drilled), with the lines the user opened from them, and the latest move of the line.
@@ -266,16 +255,8 @@ export default function RepertoireTrainer({
   const allLines = useMemo(() => (tree ? listLines(tree.tree) : []), [tree])
   const totalLines = allLines.length
   // SAN moves of the reference line: each line is labelled by the moves where it departs from it.
-  const referenceSans = useMemo(() => {
-    if (!tree) return []
-    const reference = new Chess()
-    try {
-      reference.loadPgn(tree.reference_line)
-    } catch {
-      // Dataset lines are validated by the backend; label lines from the start otherwise.
-    }
-    return reference.history()
-  }, [tree])
+  // The tree's reference line is the selection's (both come from the same dataset lines).
+  const referenceSans = useMemo(() => referenceGame.history(), [referenceGame])
   // The per-line details stay hidden until the user expands them; the summary line is always visible.
   const [progressOpen, setProgressOpen] = useState(false)
   // Where the user was when opening the session summary, so they can go back there.
@@ -381,7 +362,7 @@ export default function RepertoireTrainer({
 
     // Only the user's moves after theory are analysed, so the accuracy covers exactly those.
     const moves: AnalysedMove[] = lineTo(playoutGame.treeRef.current, playoutGame.tipRef.current)
-      .filter(node => node.ply >= (playoutRef.current?.theoryPlies ?? 0) && (node.ply % 2 === 0) === (color === 'white'))
+      .filter(node => node.ply >= (playoutRef.current?.theoryPlies ?? 0) && isPlyOf(node.ply, color))
       .flatMap(node => (node.analysis ? [{ ply: node.ply, san: node.san, ...node.analysis }] : []))
     if (moves.length === 0) {
       setPlayout(prev => prev && { ...prev, statsLoading: false, statsMessage: 'noMoves' })
@@ -569,7 +550,6 @@ export default function RepertoireTrainer({
   )
 
   const linesSeen = allLines.filter(line => completed.has(line.key)).length
-  const percent = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
   // "Sicilian Defense: Najdorf Variation, English Attack" under the Najdorf -> "English Attack".
   const shortName = (name: string) => {
@@ -660,7 +640,7 @@ export default function RepertoireTrainer({
             i18nKey="repertoire.why.selected"
             values={{
               move: `${moveNumberLabel(explained.ply)} ${explained.san}`,
-              who: t((explained.ply % 2 === 0) === (color === 'white') ? 'game.byUser' : 'game.byOpponent')
+              who: t(isPlyOf(explained.ply, color) ? 'game.byUser' : 'game.byOpponent')
             }}
             components={{ b: <b /> }}
           />
@@ -683,7 +663,7 @@ export default function RepertoireTrainer({
   )
 
   const errorsList = Object.values(stats.errors).sort((a, b) => b.count - a.count).slice(0, MAX_LISTED_ERRORS)
-  const firstTryRate = stats.userMoves > 0 ? Math.round((stats.firstTry / stats.userMoves) * 100) : null
+  const firstTryRate = stats.userMoves > 0 ? percent(stats.firstTry, stats.userMoves) : null
 
   const stageTitle = {
     intro: t('repertoire.stage.intro'),
@@ -836,7 +816,7 @@ export default function RepertoireTrainer({
               <b>{t('repertoire.coachName')}</b>
               <span>
                 {t('repertoire.coachSubtitle', {
-                  side: t(color === 'white' ? 'common.white' : 'common.black').toLocaleLowerCase(),
+                  side: colorLabel(t, color).toLocaleLowerCase(),
                   seen: linesSeen,
                   total: totalLines,
                   percent: percent(linesSeen, totalLines)

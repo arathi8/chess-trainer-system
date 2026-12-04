@@ -3,7 +3,7 @@ import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import { fetchEngineMove, fetchMoveAnalysis } from './api/engine'
 import type { Color, MoveAnalysis } from './api/types'
-import { cloneGame } from './chess/utils'
+import { cloneGame, isPlyOf } from './chess/utils'
 import { ROOT, addMove, lineEnd, plyFromFen, setAnalysis, treeFromGame } from './moveTree'
 import type { MoveTree } from './moveTree'
 
@@ -54,7 +54,7 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
     setGame(next)
   }
 
-  const isUserPly = (ply: number) => (ply % 2 === 0) === (userColor === 'white')
+  const isUserPly = (ply: number) => isPlyOf(ply, userColor)
 
   // Classifies one move; the returned promise is also tracked, so the end of the game can wait for it.
   const analyse = useCallback(

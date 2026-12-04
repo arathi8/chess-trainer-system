@@ -6,6 +6,8 @@ import type { RepertoireFamily, RepertoireOpening } from '../api/repertoire'
 import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Close } from './icons'
+import { gameFromPgn } from '../chess/utils'
+import { colorLabel } from '../i18n/labels'
 import LanguageSwitcher from './LanguageSwitcher'
 
 export interface RepertoireSelection {
@@ -24,16 +26,6 @@ const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, ''
 const matches = (opening: RepertoireOpening, query: string) =>
   normalize(opening.name).includes(query) || opening.eco.toLowerCase().startsWith(query)
 
-// Position after the reference line, for the preview board.
-function finalFen(pgn: string): string {
-  const game = new Chess()
-  try {
-    game.loadPgn(pgn)
-  } catch {
-    // Dataset lines are validated by the backend; keep the starting position if one is not.
-  }
-  return game.fen()
-}
 
 export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerProps) {
   const { t } = useTranslation()
@@ -78,7 +70,7 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
     setColor(opening.default_color)
   }
 
-  const previewFen = useMemo(() => (selected ? finalFen(selected.reference_line) : new Chess().fen()), [selected])
+  const previewFen = useMemo(() => (selected ? gameFromPgn(selected.reference_line).fen() : new Chess().fen()), [selected])
 
   return (
     <main className="loader-page repertoire-page">
@@ -189,7 +181,7 @@ export default function RepertoirePicker({ onStart, onBack }: RepertoirePickerPr
                     className={color === c ? 'active' : undefined}
                     onClick={() => setColor(c)}
                   >
-                    {c === 'white' ? '♙' : '♟'} {t(c === 'white' ? 'common.white' : 'common.black')}
+                    {c === 'white' ? '♙' : '♟'} {colorLabel(t, c)}
                     {selected.default_color === c && <small>{t('picker.suggested')}</small>}
                   </button>
                 ))}

@@ -1,9 +1,14 @@
 import type { TFunction } from 'i18next'
 import { classificationOf } from '../chess/classifications'
+import type { Color } from '../api/types'
 import { pt } from './locales/pt'
 
-// Translations of the codes the backend sends (classifications, phases, error themes, evaluations). A code
+// Translations of the codes the backend sends (colours, classifications, phases, error themes, evaluations). A code
 // the interface does not know is shown as it came.
+
+export function colorLabel(t: TFunction, color: Color): string {
+  return t(color === 'white' ? 'common.white' : 'common.black')
+}
 
 export function classificationLabel(t: TFunction, code: string): string {
   const classification = classificationOf(code)

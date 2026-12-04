@@ -10,6 +10,8 @@ import LLMProfileSettings from './LLMProfileSettings'
 import { errorText } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from './icons'
+import { percent } from '../chess/utils'
+import { colorLabel } from '../i18n/labels'
 import LanguageSwitcher from './LanguageSwitcher'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
@@ -92,7 +94,6 @@ export default function ProfilePage({
       })
   }, [])
 
-  const percent = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault()
@@ -376,7 +377,7 @@ export default function ProfilePage({
                     {item.opening.eco} {item.opening.name}
                     <small>
                       {t('profile.repertoireProgress', {
-                        side: t(item.color === 'white' ? 'common.white' : 'common.black').toLocaleLowerCase(),
+                        side: colorLabel(t, item.color).toLocaleLowerCase(),
                         completed: item.completed,
                         total: item.total,
                         percent: percent(item.completed, item.total),

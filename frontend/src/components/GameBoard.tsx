@@ -23,6 +23,7 @@ import { ApiError } from '../api/client'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
 import { detectTermination, importedOutcome, outcomeOf, pgnResult } from '../chess/outcome'
 import type { Outcome, Termination } from '../chess/outcome'
+import { isPlyOf } from '../chess/utils'
 import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
@@ -140,7 +141,7 @@ export default function GameBoard({
   const reportSlideRef = useSlideOnShift<HTMLDivElement>()
 
   // Plies are 0-based half-moves: even = White's moves.
-  const isUserPly = (ply: number) => (ply % 2 === 0) === (userColor === 'white')
+  const isUserPly = (ply: number) => isPlyOf(ply, userColor)
 
   useEffect(() => {
     // Guard: StrictMode runs effects twice in dev, which would request two opening engine moves.

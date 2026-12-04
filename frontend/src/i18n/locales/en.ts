@@ -183,7 +183,6 @@ export const en: Messages = {
     loadingTheory: 'Loading the theory...',
     coachName: 'Repertoire coach',
     coachSubtitle: 'You play {{side}} · {{seen}} of {{total}} lines ({{percent}}%)',
-    tryAgain: 'Try again',
     stage: {
       intro: 'Presenting the opening',
       yourTurn: 'Your move: play the theory move',

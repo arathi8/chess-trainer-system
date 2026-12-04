@@ -82,7 +82,7 @@ button {
 
 .gold { color:var(--gold-light); }
 .beta { border:1px solid #605135; color:var(--gold-light); font-size:10px; letter-spacing:1.5px; padding:5px 8px; }
-.header-links,.top-actions { display:flex; align-items:center; gap:30px; color:#a5a79e; font-size:13px; }
+.top-actions { display:flex; align-items:center; gap:30px; color:#a5a79e; font-size:13px; }
 .top-actions { gap:12px; }
 .avatar { width:33px;height:33px;border-radius:50%; display:grid;place-items:center;background:#c5a16b;color:#161813;font-size:10px;font-weight:800; }
 
@@ -112,15 +112,12 @@ button {
 .panel-title,.chat-head{padding:26px 22px 20px;display:flex;justify-content:space-between;align-items:flex-start}
 .panel-title h2{font-size:15px;margin:9px 0 0;font-weight:600}
 .opening{margin:0 17px 18px;background:#202520;border:1px solid #30372e;border-radius:5px;padding:11px 12px;font-size:11px;display:flex;justify-content:space-between}
-.opening-tag{font-size:9px;color:#888e82}
 .moves{padding:0 11px;max-height:calc(100vh - 400px);overflow-y:auto}
 .start-move{border:0;background:none;color:#70786e;font-size:9px;letter-spacing:1.3px;padding:9px 8px;width:100%;text-align:left}
 .move-row{display:grid;grid-template-columns:28px 1fr 1fr;gap:2px;align-items:center;border-radius:5px;margin:2px 0}
-.active-row{background:#242a23}
 .move-number{font-size:11px;color:#697267;text-align:center}
 .move-row button{background:none;border:0;text-align:left;color:#aeb3a9;padding:8px 5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .move-row b{font-size:12px;font-weight:500}
-.move-row .active-move{color:var(--gold-light)}
 .markdown-body pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:text}
 .tag{font-size:8px;padding:2px 4px;border-radius:3px;white-space:nowrap}
 .tag.best{background:#5c8bb0;color:#fff}
@@ -149,7 +146,6 @@ button {
 .file-labels{position:absolute;bottom:1px;left:26px;right:7px;display:flex;justify-content:space-around;color:#8b7044;font-size:10px}
 .board-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin:24px 0;position:relative}
 .board-controls button{background:#202520;border:1px solid #30372f;color:#9ca59a;border-radius:5px;padding:7px 9px;display:grid;place-items:center}
-.turn-label{position:absolute;right:0;color:#6e776d;font-size:9px;letter-spacing:1px}
 .players.bottom{margin:11px 0 0}
 
 .chat-head{align-items:center;padding-bottom:17px;border-bottom:1px solid #2a2e2a}
@@ -209,9 +205,6 @@ button {
 .loader-card>p{color:#929990;font-size:13px;line-height:1.6;margin:0 auto 27px;max-width:390px}
 .loader-card textarea{width:100%;height:180px;background:#1a1e1a;border:1px solid #394139;border-radius:7px;color:#d7d7cc;padding:16px;resize:vertical;outline:0;font-size:12px;line-height:1.55}
 .loader-card textarea:focus{border-color:#ae8b4e}
-.dropzone{border:1px dashed #4a5145;border-radius:6px;margin:12px 0 19px;padding:17px;display:flex;align-items:center;justify-content:center;gap:8px;color:#7e877b;font-size:11px}
-.dropzone svg{color:var(--gold)}
-.dropzone b{color:#bda56e}
 .full{width:100%;padding:15px}
 .back-link{margin-top:20px;background:none;border:0;color:#8b9487;font-size:11px;display:inline-flex;align-items:center;gap:6px}
 

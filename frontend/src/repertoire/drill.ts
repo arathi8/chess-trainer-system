@@ -31,8 +31,6 @@ export function leafKeys(node: RepertoireNode, key: string): string[] {
   return node.children.flatMap(child => leafKeys(child, childKey(key, child)))
 }
 
-export const countLines = (root: RepertoireNode): number => leafKeys(root, '').length
-
 // Whether every line through this node has already been completed in the session.
 export const isExhausted = (node: RepertoireNode, key: string, completed: ReadonlySet<string>): boolean =>
   leafKeys(node, key).every(leaf => completed.has(leaf))

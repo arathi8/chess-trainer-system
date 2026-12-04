@@ -273,7 +273,6 @@ def get_move_analysis(
     fen: str,
     move: str,
     min_depth: int = 20,
-    time_limit: Optional[float] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Analyze a chess position before and after the user's move,
@@ -291,10 +290,7 @@ def get_move_analysis(
 
     try:
         with chess.engine.SimpleEngine.popen_uci(stockfish_path) as engine:
-            limit_kwargs = {"depth": min_depth}
-            if time_limit is not None:
-                limit_kwargs["time"] = time_limit
-            search_limit = chess.engine.Limit(**limit_kwargs)
+            search_limit = chess.engine.Limit(depth=min_depth)
 
             analysis_before_move = engine.analyse(board, search_limit)
             formated_before_move_analysis = stringfy_engine_analysis(board, analysis_before_move)

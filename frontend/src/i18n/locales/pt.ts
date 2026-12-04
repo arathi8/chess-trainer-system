@@ -182,7 +182,6 @@ export const pt = {
     loadingTheory: 'Carregando a teoria...',
     coachName: 'Treinador de repertório',
     coachSubtitle: 'Você joga com as {{side}} · {{seen}} de {{total}} linhas ({{percent}}%)',
-    tryAgain: 'Tentar de novo',
     stage: {
       intro: 'Apresentação da abertura',
       yourTurn: 'Sua vez: jogue o lance da teoria',

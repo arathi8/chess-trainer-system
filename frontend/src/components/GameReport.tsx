@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
 import { phaseLabel, tagLabel } from '../i18n/labels'
 
-function OpeningCard({ opening }: { opening: OpeningInfo }) {
+// In a studied game, the players the stats call user (the side analysed) and opponent.
+interface ReportPlayers {
+  user: string
+  opponent: string
+}
+
+function OpeningCard({ opening, players }: { opening: OpeningInfo; players?: ReportPlayers }) {
   const { t } = useTranslation()
   const { deviation } = opening
   let theoryNote = t('report.neverLeftTheory')
@@ -12,7 +18,9 @@ function OpeningCard({ opening }: { opening: OpeningInfo }) {
     const move = `${deviation.move_number} ${deviation.san}`
     theoryNote = deviation.kind === 'end_of_theory'
       ? t('report.theoryEnds', { move })
-      : t(deviation.by === 'user' ? 'report.userLeft' : 'report.opponentLeft', { move, theory: deviation.theory_moves.join(', ') })
+      : players
+        ? t('report.playerLeft', { name: players[deviation.by], move, theory: deviation.theory_moves.join(', ') })
+        : t(deviation.by === 'user' ? 'report.userLeft' : 'report.opponentLeft', { move, theory: deviation.theory_moves.join(', ') })
   }
 
   return (
@@ -26,6 +34,8 @@ function OpeningCard({ opening }: { opening: OpeningInfo }) {
 
 interface GameReportProps {
   result: string
+  // A studied game's players: the stats are then named after the side they are about.
+  players?: ReportPlayers | false
   stats: GameStats | null
   statsLoading: boolean
   // The coach's narrative (a CoachTextView), shown under the stats once they are in.
@@ -36,6 +46,7 @@ interface GameReportProps {
 
 export default function GameReport({
   result,
+  players,
   stats,
   statsLoading,
   coach,
@@ -59,7 +70,7 @@ export default function GameReport({
       {stats && (
         <>
           <AccuracyCard
-            label={t('report.accuracy')}
+            label={players ? t('report.accuracyOf', { name: players.user }) : t('report.accuracy')}
             accuracy={stats.accuracy}
             note={
               stats.analysed_moves < stats.total_user_moves
@@ -68,7 +79,7 @@ export default function GameReport({
             }
           />
 
-          {stats.opening && <OpeningCard opening={stats.opening} />}
+          {stats.opening && <OpeningCard opening={stats.opening} players={players || undefined} />}
 
           <ClassificationCounts counts={stats.classification_counts} />
 

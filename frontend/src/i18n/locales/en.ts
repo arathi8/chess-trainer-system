@@ -21,14 +21,13 @@ export const en: Messages = {
   },
   pgnLoader: {
     eyebrow: 'ANALYSE A GAME',
-    title: 'Load your PGN',
-    description: 'Paste your game below or upload a file to have your moves analysed.',
+    title: 'Load a PGN',
+    description: 'Paste a game below or upload a file: one of yours, to have your moves analysed, or one by other players, to study it.',
     placeholder: '[Event "My game"]\n[White "You"]\n[Black "Opponent"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
     submit: 'Load and analyse',
     readError: 'Could not read the file.',
     empty: 'Please enter a valid PGN.',
-    invalid: 'Invalid PGN. Check the format and try again.',
-    invalidStartingNew: 'Invalid PGN. Starting a new game.'
+    invalid: 'Invalid PGN. Check the format and try again.'
   },
   colorSelector: {
     newGameEyebrow: 'NEW GAME',
@@ -36,7 +35,9 @@ export const en: Messages = {
     newGameDescription: 'Choose the colour you want to play in this game.',
     importedEyebrow: 'IMPORTED GAME',
     importedTitle: 'Which pieces did you play?',
-    importedDescription: 'Choose your side in the game: only your moves will be analysed.',
+    importedDescription: 'Choose your side in the game: your moves go into the stats. If it is not your game, study it as a game by other players.',
+    notMine: 'I did not play this game',
+    notMineHint: 'Study a game by other players: the coach talks about them, not about you',
     playWhite: 'Play White',
     playBlack: 'Play Black'
   },
@@ -105,6 +106,8 @@ export const en: Messages = {
     finishedEyebrow: 'GAME OVER',
     trainingEyebrow: 'FREE GAME',
     coachedEyebrow: 'COACHED GAME',
+    studyEyebrow: 'GAME STUDY',
+    studyNotice: 'You are studying the game between {{white}} and {{black}}: the coach comments on both players\' moves, and the stats are those of {{side}}.',
     reviewing: 'Reviewing a position',
     yourTurn: 'Your move',
     opponent: 'Opponent',
@@ -128,6 +131,7 @@ export const en: Messages = {
     hiddenFeedback: 'Feedback hidden until the game ends',
     trainingNotice: 'Free game in progress. Play as usual: the moves, the accuracy and the recommendations appear when the game ends (or when you click "End game").',
     analysingImport: '🔍 Analysing your moves: {{done}} of {{total}}...',
+    analysingStudy: '🔍 Analysing {{name}}\'s moves: {{done}} of {{total}}...',
     moveCoachEyebrow: 'MOVE ANALYSIS',
     analysedMove: 'Move analysed',
     selectedMove: 'Move selected',
@@ -271,6 +275,7 @@ export const en: Messages = {
     eyebrow: 'GAME REPORT',
     calculating: '🤔 Computing the game statistics...',
     accuracy: 'Accuracy',
+    accuracyOf: '{{name}}\'s accuracy',
     analysed: '{{analysed}} of {{total}} moves analysed',
     phase: 'Phase',
     moves: 'Moves',
@@ -282,7 +287,8 @@ export const en: Messages = {
     neverLeftTheory: 'The game never left known theory.',
     theoryEnds: 'Known theory ends at {{move}}.',
     userLeft: 'You left theory at {{move}} (theory: {{theory}}).',
-    opponentLeft: 'The opponent left theory at {{move}} (theory: {{theory}}).'
+    opponentLeft: 'The opponent left theory at {{move}} (theory: {{theory}}).',
+    playerLeft: '{{name}} left theory at {{move}} (theory: {{theory}}).'
   },
   picker: {
     eyebrow: 'LEARN A REPERTOIRE',

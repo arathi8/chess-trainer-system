@@ -205,10 +205,25 @@ class LLMRequest(BaseModel):
     level: Optional[Category] = None
 
 
+PlayerName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+
+
+class StudiedGame(BaseModel):
+    """The players of a game the user studies without having played it (a famous game, another player's game):
+    the coach speaks of them by name or colour, never as if the user were one of them. A name is None when the
+    PGN does not give it."""
+
+    white: Optional[PlayerName] = None
+    black: Optional[PlayerName] = None
+
+
 class CoachMoveRequest(LLMRequest):
     move_analysis: MoveAnalysis
-    # Who played the evaluated move: the user or their opponent
+    # Who played the evaluated move: the user or their opponent. In a studied game the prompt names the
+    # player from the position instead.
     mover: Literal["user", "opponent"] = "user"
+    # Set for a game the user studies rather than played.
+    study: Optional[StudiedGame] = None
 
 
 class CoachReportRequest(LLMRequest):
@@ -220,6 +235,8 @@ class CoachReportRequest(LLMRequest):
     lenient_plies: list[int] = []
     # True for games imported from a PGN rather than played against the engine
     imported: bool = False
+    # Set for a game the user studies rather than played; the stats are then about the side of their user_color.
+    study: Optional[StudiedGame] = None
 
 
 class CoachOpeningIntroRequest(LLMRequest):

@@ -28,6 +28,3 @@ export function nextAction(path: LearningPath): PathAction {
       return { kind: next.kind }
   }
 }
-
-// The side to study a famous game from: the winner's (White on a draw).
-export const famousGameSide = (game: FamousGame): Color => (game.result === '0-1' ? 'black' : 'white')

@@ -35,6 +35,7 @@ import type { MoveNode, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
+import { importedPlayers } from '../gameHistory'
 import { loadCommentMode, saveCommentMode } from '../commentMode'
 import type { CommentMode } from '../commentMode'
 
@@ -62,6 +63,10 @@ interface GameBoardProps {
   purpose?: 'assessment'
   // An imported game analysed for the learning path (the user's own or a famous one), recorded once its stats are in.
   review?: ReviewRef
+  // An imported game the user studies rather than played (a famous game, another players' game): the same
+  // analysis, with the coach speaking of its players by name instead of to the user as one of them. userColor is
+  // then the side the stats are about.
+  study?: boolean
   // The learning path's next step, under the report once the game is recorded; refreshKey changes when it is.
   nextStep?: (refreshKey: number) => ReactNode
   onNewGame: () => void
@@ -86,12 +91,6 @@ const PlayerPiece = ({ color }: { color: Color }) => (
   <span className="player-piece" aria-hidden="true">{color === 'white' ? '♟' : '♙'}</span>
 )
 
-// Player name from the PGN headers, ignoring the "?" placeholder.
-function importedName(game: Chess, header: 'White' | 'Black', fallback: string): string {
-  const name = game.getHeaders()[header]
-  return name && name !== '?' ? name : fallback
-}
-
 export default function GameBoard({
   initialGame,
   userColor,
@@ -102,6 +101,7 @@ export default function GameBoard({
   onGameFinished,
   purpose,
   review,
+  study = false,
   nextStep,
   onNewGame,
   planButton,
@@ -114,6 +114,12 @@ export default function GameBoard({
   const isReview = mode === 'review'
   const isCoached = mode === 'coached'
   const isAssessment = mode === 'training' && purpose === 'assessment'
+  // An imported game's players, from its headers; sent to the coach when the game is studied.
+  const [players] = useState(() => (isReview && initialGame ? importedPlayers(initialGame) : { white: null, black: null }))
+  const studied = isReview && study ? players : undefined
+  const opponentColor: Color = userColor === 'white' ? 'black' : 'white'
+  // A studied game's player, by name or, without one, by colour.
+  const playerLabel = (color: Color) => players[color] ?? t(`common.${color}`)
   const [commentMode, setCommentMode] = useState<CommentMode>(loadCommentMode)
   const changeCommentMode = (next: CommentMode) => {
     setCommentMode(next)
@@ -160,7 +166,8 @@ export default function GameBoard({
   const { game, gameRef, tree, treeRef, updateTree, analyse } = engineGame
   const isEngineThinking = engineGame.engineThinking
   // The move on the board: it follows the game as it is played, until the user navigates elsewhere.
-  const navigation = useMoveNavigation(tree)
+  // A loaded game opens on its starting position, to be followed from the first move.
+  const navigation = useMoveNavigation(tree, undefined, isReview ? ROOT : undefined)
   const { cursorId, goTo } = navigation
 
   // The coach's texts: each move's explanation (move:<id>) and the report, kept per language.
@@ -233,7 +240,7 @@ export default function GameBoard({
   const explainMove = (node: MoveNode) => {
     if (!isAnalysed(node)) return
     coachTexts.request(`move:${node.id}`, llm =>
-      fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llm)
+      fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llm, studied)
     )
   }
 
@@ -284,7 +291,8 @@ export default function GameBoard({
       termination,
       pgn: finalGame.pgn(),
       lenient_plies: engineGame.lenientPlies.current,
-      imported
+      imported,
+      study: studied
     }
     requestCoachReport()
     return gameStats
@@ -467,7 +475,9 @@ export default function GameBoard({
       target={
         <>
           {t(heldNode ? 'game.analysedMove' : 'game.selectedMove')}: <b>{moveNumberLabel(coachNode.ply)} {coachNode.san}</b>
-          {' '}({t(isUserPly(coachNode.ply) ? 'game.byUser' : 'game.byOpponent')})
+          {' '}({studied
+            ? playerLabel(isUserPly(coachNode.ply) ? userColor : opponentColor)
+            : t(isUserPly(coachNode.ply) ? 'game.byUser' : 'game.byOpponent')})
         </>
       }
       askLabel={t('game.explainMove')}
@@ -567,7 +577,7 @@ export default function GameBoard({
           <div className="stage-head">
             <div>
               <span className="eyebrow small">
-                {t(viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : isCoached ? 'game.coachedEyebrow' : isAssessment ? 'game.assessmentEyebrow' : 'game.trainingEyebrow')}
+                {t(studied ? 'game.studyEyebrow' : viewingPast ? 'game.reviewEyebrow' : gameFinished ? 'game.finishedEyebrow' : isCoached ? 'game.coachedEyebrow' : isAssessment ? 'game.assessmentEyebrow' : 'game.trainingEyebrow')}
               </span>
 
               <h1>
@@ -591,9 +601,11 @@ export default function GameBoard({
                 <div>
                   <PlayerPiece color={userColor === 'white' ? 'black' : 'white'} />
                   <div>
-                    <b>{isReview ? importedName(game, userColor === 'white' ? 'Black' : 'White', t('game.opponent')) : 'Stockfish'}</b>
+                    <b>{studied ? playerLabel(opponentColor) : isReview ? players[opponentColor] ?? t('game.opponent') : 'Stockfish'}</b>
                     <small className={isEngineThinking && !viewingPast ? 'thinking' : undefined}>
-                      {t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
+                      {studied
+                        ? t(`common.${opponentColor}`)
+                        : t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
                     </small>
                   </div>
                 </div>
@@ -605,8 +617,8 @@ export default function GameBoard({
                   <div>
                     <PlayerPiece color={userColor} />
                     <div>
-                      <b>{isReview ? importedName(game, userColor === 'white' ? 'White' : 'Black', t('game.you')) : t('game.you')}</b>
-                      <small>{t('game.player')}</small>
+                      <b>{studied ? playerLabel(userColor) : isReview ? players[userColor] ?? t('game.you') : t('game.you')}</b>
+                      <small>{studied ? t(`common.${userColor}`) : t('game.player')}</small>
                     </div>
                   </div>
                 </div>
@@ -640,11 +652,19 @@ export default function GameBoard({
               <p className="message system">{t(isCoached ? 'game.coachedNotice' : isAssessment ? 'game.assessmentNotice' : 'game.trainingNotice')}</p>
             )}
 
+            {studied && (
+              <p className="message system">
+                {t('game.studyNotice', { white: playerLabel('white'), black: playerLabel('black'), side: playerLabel(userColor) })}
+              </p>
+            )}
+
             {positionComment}
 
             {importProgress && (
               <p className="message system" style={{ color: '#d0af68' }}>
-                {t('game.analysingImport', { done: importProgress.done, total: importProgress.total })}
+                {studied
+                  ? t('game.analysingStudy', { name: playerLabel(userColor), done: importProgress.done, total: importProgress.total })
+                  : t('game.analysingImport', { done: importProgress.done, total: importProgress.total })}
               </p>
             )}
 
@@ -654,6 +674,7 @@ export default function GameBoard({
               <div ref={reportSlideRef}>
                 <GameReport
                   result={resultLabel}
+                  players={studied && { user: playerLabel(userColor), opponent: playerLabel(opponentColor) }}
                   stats={stats}
                   statsLoading={statsLoading}
                   coach={stats && (

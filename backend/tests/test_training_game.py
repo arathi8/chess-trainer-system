@@ -349,3 +349,58 @@ def test_semantic_prompts_ask_for_pgn_notation():
 
     # Whatever the answer's language, the moves stay in PGN with English letters, so they become links.
     assert "PGN notation with English piece letters" in generate_prompt(HUNG_BISHOP, language="pt")
+
+
+# --- a game the user studies rather than played ---
+
+BEFORE_E5 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+
+def test_studied_game_report_speaks_of_the_players():
+    stats = compute_game_stats([GOOD_MOVE, HUNG_BISHOP, MISSED_MATE], "black", total_user_moves=4)
+    study = {"white": "Anderssen", "black": "Kieseritzky"}
+    prompt = generate_report_prompt(stats, "1-0", "imported game", imported=True, language="en", study=study)
+
+    assert "a game between Anderssen (White) and Kieseritzky (Black); the user did not play it" in prompt
+    assert '"user" means Kieseritzky (Black) and "opponent" means Anderssen (White)' in prompt
+    assert "Side analysed: Kieseritzky (Black)" in prompt
+    for section in ("Kieseritzky (Black)'s strengths", "Kieseritzky (Black)'s errors", "Lessons for the user"):
+        assert section in prompt
+    # Not the assessment of the user's own game.
+    assert "the user's level" not in prompt and "User played" not in prompt and "Training guidance" not in prompt
+    # The data are the same.
+    assert "missed a forced mate" in prompt
+
+    # A player the PGN does not name is named by their colour.
+    anonymous = generate_report_prompt(stats, "1-0", "imported game", imported=True, language="en", study={"white": None})
+    assert "a game between the White player and the Black player" in anonymous
+
+
+def test_studied_game_endpoints():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    stats = client.post("/api/report/stats", json={"user_color": "white", "moves": [GOOD_MOVE, HUNG_BISHOP]}).json()["stats"]
+    study = {"white": "  Morphy ", "black": "Duke Karl / Count Isouard"}
+    report = client.post(
+        "/api/coach/report",
+        json={"stats": stats, "result": "1-0", "termination": "checkmate", "imported": True, "study": study, "provider": "prompt"},
+    ).json()["text"]
+    assert "Morphy (White)'s strengths" in report and "Lessons for the user" in report
+
+    # A move is named from the position: here Black's, whatever `mover` says.
+    move = {
+        "before_move_analysis": {"fen": BEFORE_E5, "best_move": "e7e5 (e5)", "evaluation": "+0.3", "depth": 20, "line": "1... e5"},
+        "after_move_analysis": {"fen": AFTER_E5, "best_move": "g1f3 (Nf3)", "evaluation": "+0.3", "depth": 20, "line": "2. Nf3"},
+        "move_classification": "Best Move",
+        "move_delta": 0.0,
+    }
+    text = client.post("/api/coach/move", json={"move_analysis": move, "study": study, "provider": "prompt"}).json()["text"]
+    assert "Explain the move Duke Karl / Count Isouard (Black) played" in text
+    assert "Move played by Duke Karl / Count Isouard (Black): 1... e5" in text
+    assert "the user did not play it" in text and "OPPONENT" not in text
+
+    # Names are short.
+    too_long = client.post("/api/coach/move", json={"move_analysis": move, "study": {"white": "x" * 101}, "provider": "prompt"})
+    assert too_long.status_code == 422

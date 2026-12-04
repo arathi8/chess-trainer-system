@@ -21,14 +21,14 @@ import type { LLMConfig } from './llmConfig'
 import { fetchGame, fetchPhoto, logout, restoreSession, saveGame } from './api/account'
 import { fetchLearningPath } from './api/learningPath'
 import type { ReviewRef } from './api/learningPath'
-import { historyPgn } from './gameHistory'
+import { historyPgn, importedPlayers, recognisedSide } from './gameHistory'
 import type { FinishedGame } from './gameHistory'
 import type { SavedGame, UserProfile } from './api/account'
 import { errorText } from './api/client'
-import { famousGameSide } from './learningPath'
 import type { PathAction } from './learningPath'
 import { fromPathCommentMode, saveCommentMode } from './commentMode'
 import type { Color } from './api/types'
+import { winnerSide } from './chess/outcome'
 import { useFriends, usePresence } from './useFriends'
 import { useCoachSettings } from './useCoachSettings'
 import i18n from './i18n'
@@ -51,7 +51,8 @@ function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [userColor, setUserColor] = useState<Color>('white')
   const [game, setGame] = useState<Chess>(new Chess())
-  const [pendingPgn, setPendingPgn] = useState<string | null>(null)
+  // A loaded PGN whose side the user is asked for (its headers did not tell it).
+  const [pendingImport, setPendingImport] = useState<Chess | null>(null)
   const [gameMode, setGameMode] = useState<GameMode>('training')
   // The game against Stockfish the colour selection leads to (without a PGN to analyse).
   const [pendingMode, setPendingMode] = useState<GameMode>('training')
@@ -60,6 +61,8 @@ function App() {
   const [pendingAssessment, setPendingAssessment] = useState(false)
   const [assessing, setAssessing] = useState(false)
   const [review, setReview] = useState<ReviewRef | undefined>(undefined)
+  // Whether the imported game on the board is studied as another players' game rather than the user's own.
+  const [studying, setStudying] = useState(false)
   // Bumped by each game opened, so a game opened from another game's report starts afresh.
   const [gameKey, setGameKey] = useState(0)
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -170,7 +173,7 @@ function App() {
     setPendingMode(mode)
     setPendingAssessment(assessment)
     setScreen('color-selection')
-    setPendingPgn(null)
+    setPendingImport(null)
   }
 
   const startFreeGame = () => chooseColorFor('training')
@@ -183,33 +186,47 @@ function App() {
   }
 
   // Opens the board on a game: a new one against Stockfish, or an imported one to analyse.
-  const openGame = (next: Chess, color: Color, mode: GameMode, options: { assessment?: boolean; review?: ReviewRef } = {}) => {
+  const openGame = (
+    next: Chess,
+    color: Color,
+    mode: GameMode,
+    options: { assessment?: boolean; review?: ReviewRef; study?: boolean } = {}
+  ) => {
     setGame(next)
     setUserColor(color)
     setGameMode(mode)
     setAssessing(Boolean(options.assessment))
     setReview(options.review)
+    setStudying(Boolean(options.study))
     setGameKey(key => key + 1)
     setScreen('game')
   }
 
-  // A game to analyse that the learning path counts: one of the user's own (the side they played is known
-  // from the headers) or a famous one (from the winner's side).
-  const reviewPgn = (pgn: string, color: Color, ref: ReviewRef) => {
+  const parsePgn = (pgn: string): Chess | null => {
     const loaded = new Chess()
     try {
       loaded.loadPgn(pgn)
+      return loaded
     } catch (err) {
       console.error('Invalid PGN:', err)
-      alert(i18n.t('pgnLoader.invalidStartingNew'))
-      return
+      alert(i18n.t('pgnLoader.invalid'))
+      return null
     }
-    openGame(loaded, color, 'review', { review: ref })
   }
 
+  // A game to analyse, opened on its starting position: the user's own, from the side they played, or one they
+  // study ('study': another players' game, from the winner's side, the coach speaking of its players). `ref`: a
+  // game the learning path counts once analysed.
+  const analyseGame = (loaded: Chess, side: Color | 'study', ref?: ReviewRef) =>
+    side === 'study'
+      ? openGame(loaded, winnerSide(loaded.getHeaders().Result), 'review', { review: ref, study: true })
+      : openGame(loaded, side, 'review', { review: ref })
+
+  // A game of the user's history: its headers tell the side they played.
   const reviewOwnGame = (saved: SavedGame) => {
-    const color: Color = user && saved.black === user.username && saved.white !== user.username ? 'black' : 'white'
-    reviewPgn(saved.pgn, color, { source: 'own', ref: String(saved.id) })
+    const loaded = parsePgn(saved.pgn)
+    if (!loaded) return
+    analyseGame(loaded, recognisedSide(loaded.getHeaders(), user?.username) ?? 'white', { source: 'own', ref: String(saved.id) })
   }
 
   // What the learning path's buttons open; the screen then leads back to the plan.
@@ -230,8 +247,12 @@ function App() {
           .then(reviewOwnGame)
           .catch(err => alert(errorText(err)))
         return
-      case 'review_famous':
-        return reviewPgn(action.game.pgn, famousGameSide(action.game), { source: 'famous', ref: action.game.id })
+      case 'review_famous': {
+        // A reference game of the platform: studied, never the user's own.
+        const loaded = parsePgn(action.game.pgn)
+        if (loaded) analyseGame(loaded, 'study', { source: 'famous', ref: action.game.id })
+        return
+      }
     }
   }
 
@@ -265,23 +286,27 @@ function App() {
     setScreen('pgn-loader')
   }
 
+  // A loaded PGN goes straight to analysis when its headers tell the user's side (their name, or a game of this
+  // platform); otherwise the user says which side they played, or that they did not play it.
   const handlePGNLoaded = (pgn: string) => {
-    setPendingPgn(pgn)
+    const loaded = parsePgn(pgn)
+    if (!loaded) return
+    const side = recognisedSide(loaded.getHeaders(), user?.username)
+    if (side) return analyseGame(loaded, side)
+    setPendingImport(loaded)
     setScreen('color-selection')
   }
 
+  const studyPendingImport = () => {
+    if (!pendingImport) return
+    analyseGame(pendingImport, 'study')
+    setPendingImport(null)
+  }
+
   const handleColorSelected = (color: Color) => {
-    if (pendingPgn) {
-      const newGame = new Chess()
-      try {
-        newGame.loadPgn(pendingPgn)
-        openGame(newGame, color, 'review')
-      } catch (err) {
-        console.error('Invalid PGN:', err)
-        alert(i18n.t('pgnLoader.invalidStartingNew'))
-        openGame(new Chess(), color, 'training')
-      }
-      setPendingPgn(null)
+    if (pendingImport) {
+      analyseGame(pendingImport, color)
+      setPendingImport(null)
     } else {
       openGame(new Chess(), color, pendingMode, { assessment: pendingAssessment })
     }
@@ -302,7 +327,7 @@ function App() {
   }
 
   const handleCancelColorSelection = () => {
-    setPendingPgn(null)
+    setPendingImport(null)
     goBack()
   }
 
@@ -403,8 +428,10 @@ function App() {
       
       {screen === 'color-selection' && (
         <ColorSelector 
-          importing={pendingPgn !== null}
+          importing={pendingImport !== null}
+          players={pendingImport ? importedPlayers(pendingImport) : undefined}
           onSelectColor={handleColorSelected}
+          onStudy={studyPendingImport}
           onCancel={handleCancelColorSelection}
         />
       )}
@@ -417,6 +444,7 @@ function App() {
           mode={gameMode}
           purpose={assessing ? 'assessment' : undefined}
           review={review}
+          study={studying}
           llmConfig={llmConfig}
           coach={coach}
           onLLMConfigChange={handleLLMConfigChange}

@@ -63,6 +63,11 @@ def player_level(payload: LLMRequest, user: OptionalUser) -> Optional[str]:
     return rating_service.category(user.rating.rating) if user is not None and user.rating is not None else None
 
 
+def studied(payload: CoachMoveRequest | CoachReportRequest) -> Optional[dict]:
+    """The players of a game the user studies rather than played; None for the user's own game."""
+    return payload.study.model_dump() if payload.study else None
+
+
 def answer(payload: LLMRequest, user: OptionalUser, write: Callable[..., str]) -> CoachResponse:
     """Runs `write` with the request's LLM settings (or the user's saved ones) and maps LLM failures to
     the same HTTP errors for every coach endpoint."""
@@ -85,10 +90,11 @@ def providers():
 
 @router.post("/move", response_model=CoachResponse)
 def move(payload: CoachMoveRequest, user: OptionalUser, language: RequestLanguage):
-    """Explains a move of a game from its analysis (/api/engine/analysis)."""
+    """Explains a move of a game from its analysis (/api/engine/analysis): the user's own game or, with `study`,
+    one the user studies."""
     return answer(payload, user, lambda **llm: generate_move_evaluation(
         payload.move_analysis.model_dump(), mover=payload.mover, language=language,
-        level=player_level(payload, user), **llm,
+        level=player_level(payload, user), study=studied(payload), **llm,
     ))
 
 
@@ -103,6 +109,7 @@ def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLan
             pgn=payload.pgn,
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
+            study=studied(payload),
             language=language,
             level=player_level(payload, user),
             **llm,

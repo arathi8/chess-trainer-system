@@ -20,14 +20,13 @@ export const pt = {
   },
   pgnLoader: {
     eyebrow: 'ANALISAR PARTIDA',
-    title: 'Carregue seu PGN',
-    description: 'Cole a notação da sua partida abaixo ou faça upload de um arquivo para analisar seus lances.',
+    title: 'Carregue um PGN',
+    description: 'Cole a notação de uma partida abaixo ou faça upload de um arquivo: uma partida sua, para analisar seus lances, ou de outros jogadores, para estudá-la.',
     placeholder: '[Event "Minha partida"]\n[White "Você"]\n[Black "Oponente"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
     submit: 'Carregar e analisar',
     readError: 'Erro ao ler o arquivo.',
     empty: 'Por favor, insira um PGN válido.',
-    invalid: 'PGN inválido. Verifique o formato e tente novamente.',
-    invalidStartingNew: 'PGN inválido. Iniciando um jogo novo.'
+    invalid: 'PGN inválido. Verifique o formato e tente novamente.'
   },
   colorSelector: {
     newGameEyebrow: 'NOVO JOGO',
@@ -35,7 +34,9 @@ export const pt = {
     newGameDescription: 'Selecione com qual cor você deseja jogar nesta partida.',
     importedEyebrow: 'PARTIDA IMPORTADA',
     importedTitle: 'Com quais peças você jogou?',
-    importedDescription: 'Selecione o seu lado na partida: apenas os seus lances serão analisados.',
+    importedDescription: 'Selecione o seu lado na partida: os seus lances entram nas estatísticas. Se a partida não é sua, estude-a como uma partida de outros jogadores.',
+    notMine: 'Não joguei esta partida',
+    notMineHint: 'Estudar a partida de outros jogadores: o treinador fala deles, não de você',
     playWhite: 'Jogar com Brancas',
     playBlack: 'Jogar com Pretas'
   },
@@ -104,6 +105,8 @@ export const pt = {
     finishedEyebrow: 'PARTIDA ENCERRADA',
     trainingEyebrow: 'PARTIDA LIVRE',
     coachedEyebrow: 'PARTIDA COMENTADA',
+    studyEyebrow: 'ESTUDO DE PARTIDA',
+    studyNotice: 'Você está estudando a partida entre {{white}} e {{black}}: o treinador comenta os lances dos dois jogadores, e as estatísticas são as de {{side}}.',
     reviewing: 'Revendo posição',
     yourTurn: 'Sua vez',
     opponent: 'Oponente',
@@ -127,6 +130,7 @@ export const pt = {
     hiddenFeedback: 'Feedback oculto até o fim da partida',
     trainingNotice: 'Partida livre em andamento. Jogue normalmente: os lances, a precisão e as recomendações aparecerão ao final da partida (ou ao clicar em "Encerrar partida").',
     analysingImport: '🔍 Analisando seus lances: {{done}} de {{total}}...',
+    analysingStudy: '🔍 Analisando os lances de {{name}}: {{done}} de {{total}}...',
     moveCoachEyebrow: 'ANÁLISE POR LANCE',
     analysedMove: 'Lance analisado',
     selectedMove: 'Lance selecionado',
@@ -270,6 +274,7 @@ export const pt = {
     eyebrow: 'RELATÓRIO DA PARTIDA',
     calculating: '🤔 Calculando as estatísticas da partida...',
     accuracy: 'Precisão',
+    accuracyOf: 'Precisão de {{name}}',
     analysed: '{{analysed}} de {{total}} lances analisados',
     phase: 'Fase',
     moves: 'Lances',
@@ -281,7 +286,8 @@ export const pt = {
     neverLeftTheory: 'A partida não saiu da teoria conhecida.',
     theoryEnds: 'A teoria conhecida termina em {{move}}.',
     userLeft: 'Você saiu da teoria em {{move}} (teoria: {{theory}}).',
-    opponentLeft: 'O oponente saiu da teoria em {{move}} (teoria: {{theory}}).'
+    opponentLeft: 'O oponente saiu da teoria em {{move}} (teoria: {{theory}}).',
+    playerLeft: '{{name}} saiu da teoria em {{move}} (teoria: {{theory}}).'
   },
   picker: {
     eyebrow: 'APRENDER REPERTÓRIO',

@@ -29,9 +29,16 @@ type CoachLLM = LLMConfig | null
 const coachText = (path: string, body: object, llm: CoachLLM): Promise<string> =>
   apiPost<{ text: string }>(`/coach/${path}`, { ...body, ...llm }).then(data => data.text)
 
-// A move of a game, from its analysis; `mover` says whose move it is.
-export const fetchCoachMove = (move_analysis: MoveAnalysis, mover: 'user' | 'opponent', llm: CoachLLM) =>
-  coachText('move', { move_analysis, mover }, llm)
+// The players of a game the user studies without having played it (a famous game, another player's game): the
+// coach speaks of them by name (or colour, when the PGN has no name) instead of to the user as one of them.
+export interface StudiedGame {
+  white: string | null
+  black: string | null
+}
+
+// A move of a game, from its analysis; `mover` says whose move it is (`study`: a game the user did not play).
+export const fetchCoachMove = (move_analysis: MoveAnalysis, mover: 'user' | 'opponent', llm: CoachLLM, study?: StudiedGame) =>
+  coachText('move', { move_analysis, mover, study }, llm)
 
 // What /api/coach/report needs besides the LLM settings: the stats of /api/report/stats and the result.
 export interface ReportContext {
@@ -41,6 +48,8 @@ export interface ReportContext {
   pgn: string
   lenient_plies: number[]
   imported: boolean
+  // A game the user studies: the stats are about the side of stats.user_color.
+  study?: StudiedGame
 }
 
 export const fetchCoachReport = (context: ReportContext, llm: CoachLLM) => coachText('report', context, llm)

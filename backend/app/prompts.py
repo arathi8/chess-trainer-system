@@ -75,6 +75,26 @@ def closing_lines(language: str = DEFAULT_LANGUAGE, level: Optional[str] = None)
     return (guidance + "\n" if guidance else "") + answer_language(language)
 
 
+# A game the user studies rather than played (a famous game, another player's game): the prompts of the move and
+# the report keep their data and swap their framing, speaking of the players instead of to the user as one of them.
+STUDY_SIDES = {"white": "White", "black": "Black"}
+
+
+def player_name(study: Dict[str, Any], color: str) -> str:
+    """A player of a studied game as the prompt names them: 'Kasparov (White)', or 'the White player'."""
+    name = " ".join((study.get(color) or "").split())
+    return f"{name} ({STUDY_SIDES[color]})" if name else f"the {STUDY_SIDES[color]} player"
+
+
+def studied_game_line(study: Dict[str, Any]) -> str:
+    """What opens the prompts of a studied game: whose game it is, and how to speak of it."""
+    return (
+        f"The user is studying a game between {player_name(study, 'white')} and {player_name(study, 'black')}; "
+        "the user did not play it. Talk to the user as a student learning from this game: refer to the players by "
+        'name or colour, never as if the user had played either side (no "you played", "your move").'
+    )
+
+
 # How each section of a structured answer starts: a title the model writes itself, so it is in the answer's
 # language (a title given ready-made, in English, gets copied as it is).
 SECTION_TITLES = (
@@ -120,20 +140,41 @@ def format_analysis_block(analysis: Dict[str, Any]) -> str:
 
 
 def generate_prompt(
-    move_analysis: Dict[str, Any], mover: str = "user", language: str = DEFAULT_LANGUAGE, level: Optional[str] = None
+    move_analysis: Dict[str, Any],
+    mover: str = "user",
+    language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Builds the complete semantic prompt anchoring the LLM to the engine's mathematical evaluation.
 
-    `mover` is "user" when the user played the move, "opponent" when their opponent did.
+    `mover` is "user" when the user played the move, "opponent" when their opponent did. In a studied game
+    (`study`: the players' names) the player who moved is named from the position instead.
     """
     by_opponent = mover == "opponent"
     who = "OPPONENT" if by_opponent else "USER"
+    mover_label = "opponent" if by_opponent else "user"
+    classification_label = "System Classification of the opponent's move" if by_opponent else "System Classification"
+    if study:
+        color = "white" if move_analysis["before_move_analysis"]["fen"].split()[1] == "w" else "black"
+        player = player_name(study, color)
+        other = player_name(study, "black" if color == "white" else "white")
+        who = STUDY_SIDES[color].upper()
+        mover_label = player
+        classification_label = f"System Classification of {player}'s move"
     before = {**move_analysis["before_move_analysis"], "label": f"BEFORE {who} MOVE"}
     after = {**move_analysis["after_move_analysis"], "label": f"AFTER {who} MOVE"}
     classification = move_analysis.get("move_classification")
     move_delta = move_analysis.get("move_delta", 0.0)
 
-    if by_opponent:
+    if study:
+        prompt = (
+            studied_game_line(study) + f" Explain the move {player} played, like a chess coach: the idea behind it "
+            "and how good it was compared with the engine's suggested best move. Then what it meant for "
+            f"{other}: if it was a mistake, how {other} could exploit or punish it; if it was strong, which threat "
+            f"or plan it created and how {other} could respond. Focus on a short answer."
+        )
+    elif by_opponent:
         prompt = (
             "The user wants to understand a move played by their OPPONENT, not by the user. "
             "Explain it like a chess coach talking to the user: what the opponent's idea was and how good the move was "
@@ -152,15 +193,12 @@ def generate_prompt(
 
     played = played_move(before["fen"], after["fen"])
     if played:
-        prompt += f"\n\n♟️ Move played by the {'opponent' if by_opponent else 'user'}: {played}\n"
+        prompt += f"\n\n♟️ Move played by {'' if study else 'the '}{mover_label}: {played}\n"
 
     prompt += "\n" + format_analysis_block(before)
     prompt += "\n" + format_analysis_block(after)
 
     if classification:
-        classification_label = (
-            "System Classification of the opponent's move" if by_opponent else "System Classification"
-        )
         prompt += (
             f"\n🎯 {classification_label}: {classification}\n"
             f"📉 Delta move: {move_delta}\n"
@@ -209,33 +247,64 @@ def generate_report_prompt(
     imported: bool = False,
     language: str = DEFAULT_LANGUAGE,
     level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
 ) -> str:
-    intro = (
-        "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
-        if imported
-        else "You are reviewing a training game the user just played against Stockfish. "
-        "The game was a test to gauge the user's skill. "
-    )
+    """The post-game report. In a studied game (`study`: the players' names) the stats are about the side of
+    `user_color`, and the report teaches the user from that player's game instead of assessing the user."""
+    if study:
+        focus = player_name(study, stats["user_color"])
+        other = player_name(study, "black" if stats["user_color"] == "white" else "white")
+        sections = [
+            studied_game_line(study) + f" You are reviewing it from its PGN. The data below are about the moves of "
+            f'{focus}: in it, "user" means {focus} and "opponent" means {other}. Write a report, using Markdown, '
+            "with the six sections below, in this order. " + SECTION_TITLES,
+            f"- An overall assessment of {focus}'s play in this game, justified by the numbers below. Do not claim "
+            "an Elo rating.",
+            "- The opening and its theory: comment on the opening and the theoretical line played: where the game left "
+            "theory, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
+            f"and the main ideas and typical plans of this opening for {focus}'s side. End with 2 to 3 concrete study "
+            "recommendations for the user who wants to learn this opening (e.g. the main line or variation to study, "
+            "typical pawn structures and plans).",
+            f"- {focus}'s strengths: what they did well, based on the data.",
+            f"- {focus}'s errors: ranked by importance; each point must cite move numbers from the data.",
+            "- Lessons for the user: 2 to 4 concrete lessons the user can take from this game to their own games, "
+            "tied to the plans and the error themes below.",
+            "- The key moments: one short explanation per key moment, comparing the played move with the best move.",
+        ]
+        tone = "Be didactic and concise."
+        side_line = f"Side analysed: {focus}"
+    else:
+        intro = (
+            "You are reviewing a game the user played and imported from a PGN, to gauge the user's skill. "
+            if imported
+            else "You are reviewing a training game the user just played against Stockfish. "
+            "The game was a test to gauge the user's skill. "
+        )
+        sections = [
+            intro + "Write a post-game report, using Markdown, with the six sections below, in this order. " + SECTION_TITLES,
+            "- An overall assessment of the user's level: a rough skill band (beginner / intermediate / advanced) justified "
+            "by the numbers below. Do not claim an Elo rating.",
+            "- The opening and its theory: comment on the opening and the theoretical line played: whether the user followed theory, "
+            "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
+            "and the main ideas and typical plans of this opening for the user's side. End with 2 to 3 concrete study "
+            "recommendations for this opening (e.g. the theoretical move to learn at the point where the user left theory, "
+            "the main line or variation to study next, typical pawn structures and plans).",
+            "- The user's strengths: what the user did well, based on the data.",
+            "- What to improve: ranked by importance; each point must cite move numbers from the data.",
+            "- Training guidance: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
+            "- The key moments: one short explanation per key moment, comparing the played move with the best move.",
+        ]
+        tone = "Be encouraging but honest and concise."
+        side_line = f"User played: {stats['user_color']}"
     lines = [
-        intro + "Write a post-game report, using Markdown, with the six sections below, in this order. " + SECTION_TITLES,
-        "- An overall assessment of the user's level: a rough skill band (beginner / intermediate / advanced) justified "
-        "by the numbers below. Do not claim an Elo rating.",
-        "- The opening and its theory: comment on the opening and the theoretical line played: whether the user followed theory, "
-        "where the game left it, who left it and whether that was a good decision (use the opening-phase stats and key moments), "
-        "and the main ideas and typical plans of this opening for the user's side. End with 2 to 3 concrete study "
-        "recommendations for this opening (e.g. the theoretical move to learn at the point where the user left theory, "
-        "the main line or variation to study next, typical pawn structures and plans).",
-        "- The user's strengths: what the user did well, based on the data.",
-        "- What to improve: ranked by importance; each point must cite move numbers from the data.",
-        "- Training guidance: 2 to 4 concrete, actionable training suggestions tied to the error themes below.",
-        "- The key moments: one short explanation per key moment, comparing the played move with the best move.",
+        *sections,
         "Base every claim on the data below. Only mention moves that appear in it. For opening theory, do not invent "
         "move sequences beyond the reference line and theoretical moves given, and name variations only when confident. "
-        "Be encouraging but honest and concise.",
+        + tone,
         PGN_NOTATION_RULE,
         "",
         "--- GAME ---",
-        f"User played: {stats['user_color']}",
+        side_line,
         f"Result: {result} ({termination})",
         f"Moves analysed: {stats['analysed_moves']} of {stats['total_user_moves']} user moves",
         "",

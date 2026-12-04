@@ -47,6 +47,9 @@ export function outcomeOf(game: Chess, termination: Termination | 'stopped' | 'e
   return termination
 }
 
+// The side a game is studied from when it is not the user's: the winner's (White on a draw or an unknown result).
+export const winnerSide = (result?: string): Color => (result === '0-1' ? 'black' : 'white')
+
 // The outcome of an imported game, from its PGN Result header.
 export function importedOutcome(result?: string): Outcome {
   if (result === '1-0') return 'imported_white'

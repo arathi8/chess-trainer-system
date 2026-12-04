@@ -148,18 +148,20 @@ def generate_move_evaluation(
     mover: str = "user",
     language: str = DEFAULT_LANGUAGE,
     level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
-    """Evaluates the user's move from its engine analysis, as returned by get_move_analysis.
+    """Evaluates a move from its engine analysis, as returned by get_move_analysis (`study`: the players of a game
+    the user studies rather than played).
 
     Instantiates the LLM service on demand using user-provided credentials or defaults.
     With the prompt-only provider, returns the generated prompt without calling any LLM.
     """
-    return complete_prompt(generate_prompt(move_analysis, mover, language, level), language, provider, api_key, model, base_url)
+    return complete_prompt(generate_prompt(move_analysis, mover, language, level, study), language, provider, api_key, model, base_url)
 
 
 def generate_game_report(
@@ -171,6 +173,7 @@ def generate_game_report(
     imported: bool = False,
     language: str = DEFAULT_LANGUAGE,
     level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
@@ -191,6 +194,7 @@ def generate_game_report(
         imported=imported,
         language=language,
         level=level,
+        study=study,
     )
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
 

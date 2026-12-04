@@ -351,6 +351,93 @@ def generate_theory_move_prompt(
     return "\n".join(lines)
 
 
+# --- a position of a coached game (/api/coach/position) ---
+
+POSITION_COMMENT_RULE = (
+    "Never tell the user which move to play and never name or hint at a move they could play now (not even "
+    'as "consider ..." or "a knight jump to ..."): the user must find their moves. You may name the move the '
+    "opponent has just played. Talk about ideas, not moves."
+)
+
+# Added when the first answer still named one of the user's moves.
+POSITION_COMMENT_RETRY = (
+    "Your previous answer named a move the user could play. Write it again without naming any move of the "
+    "user, only the strategic concepts."
+)
+
+
+def _listed(items: List[str]) -> str:
+    return ", ".join(items) if items else "none"
+
+
+def describe_position(features: Dict[str, Any]) -> List[str]:
+    """The strategic facts of position_service.strategic_features, as prompt lines."""
+    lines = [
+        f"Game phase: {features['phase']}",
+        f"Material balance for the user (in pawns): {features['material_balance_for_player']:+d}",
+        "Bishop pair: " + ", ".join(f"{side} {'yes' if has else 'no'}" for side, has in features["bishop_pair"].items()),
+    ]
+    for side, pawns in features["pawns"].items():
+        lines.append(
+            f"{side.capitalize()} pawns: isolated {_listed(pawns['isolated'])}; doubled on files "
+            f"{_listed(pawns['doubled_files'])}; passed {_listed(pawns['passed'])}; {pawns['islands']} pawn islands"
+        )
+    files = features["files"]
+    lines.append(f"Open files: {_listed(files['open'])}")
+    for side, half_open in files["half_open"].items():
+        lines.append(
+            f"Half-open files for {side}: {_listed(half_open)}; {side}'s rooks and queens on open or half-open "
+            f"files: {_listed(files['heavy_pieces_on_them'][side])}"
+        )
+    for side, king in features["kings"].items():
+        lines.append(
+            f"{side.capitalize()} king on {king['king_square']}: "
+            + ("castled" if king["castled"] else "can still castle" if king["can_still_castle"] else "has not castled")
+            + f", {king['pawn_shield']} shield pawns, files without own pawns near it: "
+            f"{_listed(king['files_without_own_pawns_near_king'])}, enemy pieces eyeing its zone: "
+            f"{king['enemy_pieces_eyeing_king_zone']}" + (", in check" if king["in_check"] else "")
+        )
+    for side, development in features["development"].items():
+        lines.append(f"{side.capitalize()} minor pieces still on their starting squares: {_listed(development['minor_pieces_at_home'])}")
+    for side, centre in features["centre"].items():
+        lines.append(
+            f"{side.capitalize()} centre: attacks on d4/e4/d5/e5 {centre['squares_attacked']}, "
+            f"pawns in the centre {_listed(centre['pawns_in_centre'])}"
+        )
+    lines.append("Mobility (moves available): " + ", ".join(f"{side} {n}" for side, n in features["mobility"].items()))
+    lines.append("Space (squares in the opponent's half held by pawns): " + ", ".join(f"{side} {n}" for side, n in features["space"].items()))
+    return lines
+
+
+def generate_position_comment_prompt(
+    features: Dict[str, Any],
+    last_move: Optional[str] = None,
+    evaluation: Optional[str] = None,
+    language: str = DEFAULT_LANGUAGE,
+) -> str:
+    """Prompt to comment a position of a coached game after the opponent's move, from its strategic facts.
+
+    It gets Stockfish's evaluation only, never its best move or line, so it has no move to give away."""
+    side = COLORS.get(features["player"], features["player"])
+    opponent = COLORS.get("black" if features["player"] == "white" else "white")
+    lines = [
+        f"You are a chess coach watching the user play a game as {side}. "
+        + (f"The opponent ({opponent}) has just played {last_move}. " if last_move else "")
+        + "Comment on the position for the user, in Markdown and in up to 120 words: what the opponent's move "
+        "changed and the strategic concepts that matter now (pawn structure, piece activity, king safety, the "
+        "centre, open files, and in general terms the plans each side may pursue). Base every claim on the facts "
+        "below and do not invent tactics.",
+        POSITION_COMMENT_RULE,
+        "",
+        "--- POSITION FACTS (computed from the position) ---",
+        *describe_position(features),
+        (f"Stockfish's evaluation for White: {evaluation}" if evaluation else ENGINE_UNAVAILABLE),
+        "",
+        answer_language(language),
+    ]
+    return "\n".join(lines)
+
+
 # --- translating a coach text (/api/coach/translate) ---
 
 def generate_translation_prompt(text: str, language: str = DEFAULT_LANGUAGE) -> str:

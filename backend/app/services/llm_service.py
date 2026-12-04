@@ -4,13 +4,16 @@ from openai import OpenAI, APIError as OpenAIAPIError
 
 from app.prompts import (
     DEFAULT_LANGUAGE,
+    POSITION_COMMENT_RETRY,
     generate_opening_intro_prompt,
+    generate_position_comment_prompt,
     generate_prompt,
     generate_report_prompt,
     generate_theory_move_prompt,
     generate_translation_prompt,
     system_prompt,
 )
+from app.services.position_service import move_mentions, without_move_mentions
 
 TIMEOUT = 60.0
 
@@ -233,3 +236,33 @@ def generate_translation(
     a different answer when switching languages. With the prompt-only provider, returns the prompt."""
     prompt = generate_translation_prompt(text, language)
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
+
+
+# --- the coached game ---
+
+def generate_position_comment(
+    fen: str,
+    features: Dict[str, Any],
+    last_move: Optional[str] = None,
+    evaluation: Optional[str] = None,
+    language: str = DEFAULT_LANGUAGE,
+    provider: str = DEFAULT_PROVIDER,
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    base_url: Optional[str] = None,
+) -> str:
+    """The coach's comment on a position of a coached game, which never names a move the user could play.
+
+    The prompt forbids it; the answer is still checked against the user's legal moves (move_mentions). If it
+    names one, the coach is asked once more, and if the second answer does too, the sentences that name
+    those moves are removed. With the prompt-only provider, returns the prompt."""
+    prompt = generate_position_comment_prompt(features, last_move, evaluation, language)
+    text = complete_prompt(prompt, language, provider, api_key, model, base_url)
+    if provider.lower() == PROMPT_ONLY_PROVIDER:
+        return text
+    allowed = {last_move} if last_move else set()
+    if move_mentions(text, fen, allowed):
+        text = complete_prompt(prompt + "\n\n" + POSITION_COMMENT_RETRY, language, provider, api_key, model, base_url)
+        if move_mentions(text, fen, allowed):
+            text = without_move_mentions(text, fen, allowed)
+    return text

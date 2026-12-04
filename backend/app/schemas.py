@@ -234,6 +234,18 @@ class CoachTheoryMoveRequest(LLMRequest):
     move_analysis: Optional[MoveAnalysis] = None
 
 
+class CoachPositionRequest(LLMRequest):
+    """A position of a coached game, right after the opponent's move: the user is to move."""
+
+    fen: str
+    # The side the user plays.
+    color: Color
+    # The opponent's move that led here, in SAN; the coach may name it.
+    last_move: Optional[Annotated[str, StringConstraints(max_length=10)]] = None
+    # /api/engine/position of the position; only its evaluation reaches the prompt. None when Stockfish failed.
+    position_analysis: Optional[PositionAnalysis] = None
+
+
 class CoachTranslateRequest(LLMRequest):
     # A text the coach wrote; it is translated into the language of the request (Accept-Language).
     text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]

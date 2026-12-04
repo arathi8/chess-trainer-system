@@ -9,6 +9,7 @@ from app.routers.errors import ApiError
 from app.schemas import (
     CoachMoveRequest,
     CoachOpeningIntroRequest,
+    CoachPositionRequest,
     CoachReportRequest,
     CoachResponse,
     CoachTheoryMoveRequest,
@@ -23,12 +24,14 @@ from app.services.llm_service import (
     generate_game_report,
     generate_move_evaluation,
     generate_opening_intro,
+    generate_position_comment,
     generate_theory_move_explanation,
     generate_translation,
     get_provider_options,
 )
 from app.services.llm_settings_service import resolve_llm_settings
 from app.prompts import DEFAULT_LANGUAGE, LANGUAGES
+from app.services.position_service import strategic_features
 from app.services.repertoire_service import (
     NotInTheoryError,
     UnknownOpeningError,
@@ -120,6 +123,19 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: R
     analysis = payload.move_analysis.model_dump() if payload.move_analysis else None
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
         payload.name, payload.color, context, analysis, language=language, **llm,
+    ))
+
+
+@router.post("/position", response_model=CoachResponse)
+def position(payload: CoachPositionRequest, user: OptionalUser, language: RequestLanguage):
+    """Comments a position of a coached game with its strategic concepts, never with a move to play."""
+    try:
+        features = strategic_features(payload.fen, payload.color)
+    except ValueError as e:
+        raise ApiError(400, "invalid_position", f"Invalid position: {e}")
+    evaluation = payload.position_analysis.evaluation if payload.position_analysis else None
+    return answer(payload, user, lambda **llm: generate_position_comment(
+        payload.fen, features, payload.last_move, evaluation, language=language, **llm,
     ))
 
 

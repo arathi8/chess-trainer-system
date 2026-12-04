@@ -4,6 +4,7 @@ import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import type { Arrow } from 'react-chessboard'
 import ChessBoardView from './ChessBoardView'
+import PlayerRow from './PlayerRow'
 import BoardControls from './BoardControls'
 import MoveList from './MoveList'
 import CoachTextView from './CoachTextView'
@@ -638,6 +639,7 @@ export default function RepertoireTrainer({
   // A move awaiting confirmation (off theory) is shown on the board, not yet in the tree.
   const boardFen = pending ? pending.game.fen() : fenAt(shownTree, cursorId)
   const lastMove = pending ? pending.move : cursorId !== ROOT ? shownTree.nodes[cursorId] : undefined
+  const opponentColor = color === 'white' ? 'black' : 'white'
 
   const whyPanel = tree && phase !== 'intro' && (
     !explained ? (
@@ -784,8 +786,18 @@ export default function RepertoireTrainer({
             lastMove={lastMove}
             squareStyles={squareStyles}
             arrows={arrows}
+            above={
+              <PlayerRow
+                color={opponentColor}
+                name={playout ? 'Stockfish' : t('game.opponent')}
+                detail={playout && playoutGame.engineThinking && atTip ? t('game.engineThinking') : t(`common.${opponentColor}`)}
+                thinking={Boolean(playout && playoutGame.engineThinking && atTip)}
+                fen={boardFen}
+              />
+            }
             below={
               <>
+                <PlayerRow color={color} name={t('game.you')} detail={t(`common.${color}`)} fen={boardFen} bottom />
                 <BoardControls
                   canGoBack={cursorId !== ROOT}
                   canGoForward={cursorId !== lineEnd(shownTree, cursorId)}

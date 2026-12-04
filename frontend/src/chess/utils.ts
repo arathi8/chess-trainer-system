@@ -46,3 +46,39 @@ export function formatMoves(sans: string[], firstPly = 0): string {
     })
     .join(' ')
 }
+
+// --- Material ---
+
+// The usual piece values (pawn = 1), as chess sites count material.
+const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 } as const
+export type MaterialPiece = keyof typeof PIECE_VALUES
+const MATERIAL_ORDER: MaterialPiece[] = ['p', 'n', 'b', 'r', 'q']
+
+// What one side has on the board beyond the other: the extra pieces (as the other side's captured pieces are
+// shown, lowest value first) and the points ahead (0 when not ahead).
+export interface MaterialSide {
+  pieces: MaterialPiece[]
+  advantage: number
+}
+
+// Each side's material edge in a position. Read from the board, not from the captures, so traded pieces cancel
+// out and a promoted pawn counts as the piece it became.
+export function materialBalance(fen: string): Record<Color, MaterialSide> {
+  const counts = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } }
+  for (const char of fen.split(' ')[0]) {
+    const piece = char.toLowerCase()
+    if (piece in PIECE_VALUES) counts[char === piece ? 'b' : 'w'][piece as MaterialPiece] += 1
+  }
+  const white: MaterialSide = { pieces: [], advantage: 0 }
+  const black: MaterialSide = { pieces: [], advantage: 0 }
+  let score = 0
+  for (const piece of MATERIAL_ORDER) {
+    const diff = counts.w[piece] - counts.b[piece]
+    score += diff * PIECE_VALUES[piece]
+    const ahead = diff > 0 ? white : black
+    for (let i = 0; i < Math.abs(diff); i++) ahead.pieces.push(piece)
+  }
+  white.advantage = Math.max(0, score)
+  black.advantage = Math.max(0, -score)
+  return { white, black }
+}

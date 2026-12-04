@@ -135,6 +135,10 @@ button {
 .players small.thinking{color:#d0af68}
 .players b{display:block;font-size:12px;font-weight:600}
 .players small{display:block;color:#767e74;font-size:10px;margin-top:3px}
+/* The material edge beside a player's name (PlayerRow): the opponent's pieces they have more of, and the points. */
+.players .material{display:flex;align-items:center;gap:5px;margin-left:4px;color:#9ca59a}
+.material-pieces{display:flex;font-size:15px;line-height:1;letter-spacing:-3px}
+.material-points{font-size:11px;font-weight:600;color:#c1c5bd}
 
 /* The opponent, the board, the player and the controls, centred in the room left; the board is
    the largest square that fits (--board-size, from useFitSquare), so the centre never scrolls. */

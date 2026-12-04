@@ -4,6 +4,7 @@ import type { Move } from 'chess.js'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import ChessBoardView from './ChessBoardView'
+import PlayerRow from './PlayerRow'
 import LLMSettings from './LLMSettings'
 import GameReport from './GameReport'
 import MoveList from './MoveList'
@@ -135,12 +136,6 @@ const failureText = (err: unknown, fallback: string) => (err instanceof ApiError
 
 
 const MIN_MOVES_FOR_REPORT = 3
-
-// A player's pawn. On the dark background the solid glyph (♟) reads as the light, white piece and
-// the hollow one (♙) as the black piece, the reverse of their Unicode names.
-const PlayerPiece = ({ color }: { color: Color }) => (
-  <span className="player-piece" aria-hidden="true">{color === 'white' ? '♟' : '♙'}</span>
-)
 
 export default function GameBoard({
   initialGame,
@@ -813,31 +808,27 @@ export default function GameBoard({
             onMove={onDrop}
             lastMove={selectedNode}
             above={
-              <div className="players">
-                <div>
-                  <PlayerPiece color={userColor === 'white' ? 'black' : 'white'} />
-                  <div>
-                    <b>{studied ? playerLabel(opponentColor) : isReview ? players[opponentColor] ?? t('game.opponent') : 'Stockfish'}</b>
-                    <small className={isEngineThinking && !viewingPast ? 'thinking' : undefined}>
-                      {studied
-                        ? t(`common.${opponentColor}`)
-                        : t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')}
-                    </small>
-                  </div>
-                </div>
-              </div>
+              <PlayerRow
+                color={opponentColor}
+                name={studied ? playerLabel(opponentColor) : isReview ? players[opponentColor] ?? t('game.opponent') : 'Stockfish'}
+                detail={
+                  studied
+                    ? t(`common.${opponentColor}`)
+                    : t(isReview ? 'game.opponent' : isEngineThinking && !viewingPast ? 'game.engineThinking' : 'game.engine')
+                }
+                thinking={isEngineThinking && !viewingPast}
+                fen={displayFen}
+              />
             }
             below={
               <>
-                <div className="players bottom">
-                  <div>
-                    <PlayerPiece color={userColor} />
-                    <div>
-                      <b>{studied ? playerLabel(userColor) : isReview ? players[userColor] ?? t('game.you') : t('game.you')}</b>
-                      <small>{studied ? t(`common.${userColor}`) : t('game.player')}</small>
-                    </div>
-                  </div>
-                </div>
+                <PlayerRow
+                  color={userColor}
+                  name={studied ? playerLabel(userColor) : isReview ? players[userColor] ?? t('game.you') : t('game.you')}
+                  detail={studied ? t(`common.${userColor}`) : t('game.player')}
+                  fen={displayFen}
+                  bottom
+                />
                 <BoardControls
                   canGoBack={cursorId !== ROOT}
                   canGoForward={cursorId !== lineEnd(tree, cursorId)}

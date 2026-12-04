@@ -545,6 +545,9 @@ export const en: Messages = {
   evaluation: {
     mate: 'Mate in {{moves}}'
   },
+  material: {
+    ahead: 'Material edge: +{{points}}'
+  },
   outcome: {
     checkmate_won: 'Checkmate: you won!',
     checkmate_lost: 'Checkmate: you lost',

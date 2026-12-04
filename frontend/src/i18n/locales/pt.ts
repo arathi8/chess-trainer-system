@@ -546,6 +546,10 @@ export const pt = {
   evaluation: {
     mate: 'Mate em {{moves}}'
   },
+  // The material edge beside each player's name (PlayerRow).
+  material: {
+    ahead: 'Vantagem material: +{{points}}'
+  },
   // How a game ended (chess/outcome.ts).
   outcome: {
     checkmate_won: 'Xeque-mate: você venceu!',

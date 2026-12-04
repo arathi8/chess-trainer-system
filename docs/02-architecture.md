@@ -79,9 +79,13 @@ flowchart LR
 
 | Component | Responsibility |
 |---|---|
-| [App.tsx](../frontend/src/App.tsx) | Screen machine (`home`, `pgn-loader`, `color-selection`, `game`, `profile`, `repertoire-picker`, `repertoire`); keeps the colour, the starting game, the mode (`training`/`review`), the repertoire selection, `llmConfig`, the signed-in user and the photo; saves finished games against Stockfish, from training and the repertoire, to the history (`saveFinishedGame`) |
+| [App.tsx](../frontend/src/App.tsx) | Screen machine (`home`, `training-plan`, `pgn-loader`, `color-selection`, `game`, `profile`, `repertoire-picker`, `repertoire`); keeps the colour, the starting game, the mode (`training`/`coached`/`review`), whether it is an assessment or a review the plan counts, the repertoire selection, `llmConfig`, the signed-in user and the photo; saves finished games against Stockfish to the history (`saveFinishedGame`); opens the tools from the plan's actions (`runPathAction`) and remembers it (`fromPath`) to lead back; shows the assessment invite after the login |
+| [learningPath.ts](../frontend/src/learningPath.ts), [commentMode.ts](../frontend/src/commentMode.ts) | What the plan's buttons open (`PathAction`, `nextAction`, `famousGameSide`); the coached game's comment mode in the browser, fed by the plan's setting |
+| [TrainingPlan.tsx](../frontend/src/components/TrainingPlan.tsx) | The "Training plan" screen: rating, category and reported rating ([ReportedRatingForm.tsx](../frontend/src/components/ReportedRatingForm.tsx)), the cycle's stages with the next action and skipping, recommendations, assessment history, focus openings and comment mode |
+| [NextStepCard.tsx](../frontend/src/components/NextStepCard.tsx) | The plan's "next step" (or "your path" on the home screen): fetches the plan when its `refreshKey` changes and offers one action; signed out, an invitation to sign in. Every tool's report renders it through a `nextStep(refreshKey)` prop |
+| [AssessmentInvite.tsx](../frontend/src/components/AssessmentInvite.tsx), [PlanButton.tsx](../frontend/src/components/PlanButton.tsx), [ToolsMenu.tsx](../frontend/src/components/ToolsMenu.tsx) | The invite to the assessment after the login; the headers' "Training plan" / "Back to the plan"; the home screen's tools |
 | [gameHistory.ts](../frontend/src/gameHistory.ts) | The PGN that goes to the history: `Event`, `Date`, players and `Result` headers and, for play-outs, `Opening` and `ECO` (`historyPgn`) |
-| [LandingPage.tsx](../frontend/src/components/LandingPage.tsx) | Home screen with the three modes and access to the account (Sign in, or the shortcut to the profile) |
+| [LandingPage.tsx](../frontend/src/components/LandingPage.tsx) | Home screen: the plan's card and the tools (both given by `App`), and access to the account (Sign in, or the plan and the profile) |
 | [LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx) | PGN input (text or file) and validation with `chess.js` |
 | [ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx) | Side choice, with text adapted to the flow |
 | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | **Game modes** (training, coached and imported PGN, ~650 lines; the coached game adds the position comments): builds the screen from the shared pieces; the PGN analysis queue, statistics and narrative, the per-move coach panel, variations in post-game analysis |
@@ -100,7 +104,7 @@ flowchart LR
 | [AuthModal.tsx](../frontend/src/components/AuthModal.tsx) | Sign up and log in |
 | [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx) | Profile: data and photo, friends and requests, repertoire (openings trained with their progress, and the button to train them), game history (opens in analysis mode) and saved LLM settings ([LLMProfileSettings.tsx](../frontend/src/components/LLMProfileSettings.tsx)) |
 | [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx), [Avatar.tsx](../frontend/src/components/Avatar.tsx) | Friends bar in the bottom left corner of every screen (signed in), with who is online and the pending requests |
-| [api/](../frontend/src/api) | **The single API client**, one module per backend group: `client.ts` (`apiFetch`/`apiRequest`, token, `Accept-Language`, `ApiError` with the message translated from the backend's code, `errorText` — the only place that calls `fetch`), `engine.ts`, `coach.ts` (asks the engine before the coach when needed), `report.ts`, `repertoire.ts`, `account.ts` (account, profile, friends, photo, games, saved LLM settings, repertoire progress) and `types.ts` (`Color`, `PositionAnalysis`, `MoveAnalysis`, `AnalysedMove`) |
+| [api/](../frontend/src/api) | **The single API client**, one module per backend group: `client.ts` (`apiFetch`/`apiRequest`, token, `Accept-Language`, `ApiError` with the message translated from the backend's code, `errorText` — the only place that calls `fetch`), `engine.ts`, `coach.ts` (asks the engine before the coach when needed), `report.ts`, `repertoire.ts` (catalog, trees, famous games), `account.ts` (account, profile, friends, photo, games, saved LLM settings, repertoire progress), `learningPath.ts` (rating, assessments, reviews, the plan and its settings) and `types.ts` (`Color`, `Category`, `PositionAnalysis`, `MoveAnalysis`, `AnalysedMove`) |
 | [useEngineGame.ts](../frontend/src/useEngineGame.ts) | The game against Stockfish of training and the play-out: position and tree, the user's move and the engine's reply, background classification (both sides or the user's only), waiting for the analyses at the end, the game's tip (`tipId`) and `grace_applied` |
 | [useMoveNavigation.ts](../frontend/src/useMoveNavigation.ts) | The move shown: it follows the game's tip until the user goes to another move (list, buttons, keyboard, link); going back to the tip follows it again |
 | [useCoachTexts.ts](../frontend/src/useCoachTexts.ts) | A screen's coach texts, per key and language: requests them, keeps them, shows their state and translates (`/coach/translate`) the ones on screen when the language changes |
@@ -124,7 +128,7 @@ Folders (since the final reorganisation, `33cf9c1` and `f74cf62`), in the layout
 ```
 backend/
   app/                 the application: main.py, paths.py, database.py, schemas.py, prompts.py, routers/, services/
-    resources/         the app's own files (versioned): openings.tsv
+    resources/         the app's own files (versioned): openings.tsv, famous_games.pgn
   data/                this machine's state (outside git): chess_trainer.db, encryption.key
   stockfish/           bundled Stockfish binary (optional, outside git)
   cli.py  inputs/      command-line client and its examples
@@ -140,14 +144,17 @@ backend/
 | [routers/coach.py](../backend/app/routers/coach.py) | `/api/coach/*`: **the only ones that call the LLM**. They receive the engine's results ready-made; `answer()` resolves the LLM settings (the request's or the profile's) and turns LLM errors into `ApiError` for all of them; `request_language` reads the language from `Accept-Language` |
 | [routers/errors.py](../backend/app/routers/errors.py) | `ApiError(status, code, detail, **params)` and the handlers that answer `{code, params, detail}`, validation errors included (`validation_error` with the fields) | `llm_service`, `llm_settings_service`, `repertoire_service` |
 | [routers/report.py](../backend/app/routers/report.py) | `/api/report/stats`: deterministic statistics | `report_service`, `openings_service` |
-| [routers/repertoire.py](../backend/app/routers/repertoire.py) | `/api/repertoire/*`: catalog and theory tree | `repertoire_service` |
-| [routers/auth.py](../backend/app/routers/auth.py), [routers/users.py](../backend/app/routers/users.py) | Account, login, profile, games, repertoire progress, friends, presence, photo and saved LLM settings | account services, `repertoire_service`, `database` |
+| [routers/repertoire.py](../backend/app/routers/repertoire.py) | `/api/repertoire/*`: catalog, theory tree and the famous games | `repertoire_service`, `famous_games_service` |
+| [routers/auth.py](../backend/app/routers/auth.py), [routers/users.py](../backend/app/routers/users.py) | Account, login, profile, games, repertoire progress, rating and assessments, reviews, the learning path and its settings, friends, presence, photo and saved LLM settings | account services, `rating_service`, `learning_path_service`, `repertoire_service`, `database` |
 | [schemas.py](../backend/app/schemas.py) | Pydantic contracts of every router (account and profile; engine; report; coach, with the `LLMRequest` base and the single `CoachResponse {text}` answer; repertoire) | — |
 | [database.py](../backend/app/database.py) | SQLAlchemy, everything about the database: the connection (chosen by `DATABASE_URL`, SQLite in `backend/data/` by default), the sessions and the tables, created at startup (no migrations). Not `models.py`: here "model" also means an LLM model | `sqlalchemy` |
 | [engine_service.py](../backend/app/services/engine_service.py) | Finding Stockfish, validating FEN/UCI, choosing the engine's move (normal, lenient, varied, from the same `scored_candidates`), analysing before/after (`get_move_analysis`) or a single position (`get_position_analysis`), converting cp → Win%, classifying | `python-chess`, Stockfish |
 | [prompts.py](../backend/app/prompts.py) | Everything sent to the LLM, written once in English: the system prompt and the closing line that ask for the answer's language (`system_prompt`, `answer_language`, `LANGUAGES`), the PGN notation rule, how section titles are written (`SECTION_TITLES`: the model writes them in the answer's language), and one function per prompt that picks and formats its data (`generate_prompt`, `generate_report_prompt`, `generate_opening_intro_prompt`, `generate_theory_move_prompt`, `generate_translation_prompt`) | `report_service` (move helpers) |
 | [llm_service.py](../backend/app/services/llm_service.py) | Provider catalog, OpenAI-compatible client, prompt-only mode, and the facades that take a prompt from `prompts.py` and send it: `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation`, `generate_translation` | `openai`, `prompts` |
 | [position_service.py](../backend/app/services/position_service.py) | The strategic facts of a position for the coached game (`strategic_features`), and the legal moves a text names (`move_mentions`, `without_move_mentions`), which keep the coach from hinting at the player's next move | `python-chess`, `report_service` |
+| [rating_service.py](../backend/app/services/rating_service.py) | The rating on a FIDE-like scale, pure: performance of an assessment (`performance_rating`), a reported rating converted (`reported_to_fide`), the Elo-like update (`updated_rating`), the category (`category`); the constants are approximations to calibrate | — |
+| [learning_path_service.py](../backend/app/services/learning_path_service.py) | The learning path, worked out on each request from the database (`learning_path`): stages and their targets, the current one, the deterministic recommendations (`CURATED_OPENINGS`, `opening_to_study`) and the next step | `rating_service`, `repertoire_service`, `famous_games_service`, `game_service`, `database` |
+| [famous_games_service.py](../backend/app/services/famous_games_service.py) | Reads, validates (legal moves, known level and theme, unique ids) and caches `famous_games.pgn` | `python-chess`, `rating_service` |
 | [report_service.py](../backend/app/services/report_service.py) | Pure functions: accuracy, phase, tactical themes, the game's statistics, key moments, and move helpers (`pgn_move`, `played_move`, `format_san_line`) | `python-chess` |
 | [openings_service.py](../backend/app/services/openings_service.py) | Indexes `openings.tsv` only once (`load_openings`: global cache + `threading.Lock`) into an `OpeningsIndex(named, book, lines)`; identifies the opening, where the game left theory and the theory moves | `python-chess`, TSV |
 | [repertoire_service.py](../backend/app/services/repertoire_service.py) | Catalog family → variation with the suggested colour, theory tree (both built once and cached), the presentation's data (`opening_overview`), the context of a theory move (`theory_move_context`), and the lines the progress counts (`line_keys`) | `openings_service`, `python-chess` |
@@ -194,8 +201,9 @@ Since `4694e18`, the routes follow one rule: **only `/engine` runs Stockfish and
 | `POST /coach/translate` | `text` (a text the coach already wrote, up to 20,000 characters), LLM | `text` in the `Accept-Language` language, with the Markdown and PGN moves intact | as `/coach/move` | 1 LLM call |
 | `GET /repertoire/catalog` | — | `families[]` (`name`, `eco`, `reference_line`, `lines`, `default_color`, `variations[]`) | — | built once, then from memory; ~220 KB |
 | `GET /repertoire/tree?name=` | a family or variation name, as in the catalog | `name`, `eco`, `reference_line`, `lines`, `tree` (recursive node) | 404 unknown name | 6–115 ms the first time per opening, then from memory |
+| `GET /repertoire/famous-games` | — | `games[]` (`id`, `name`, `white`, `black`, `event`, `year`, `result`, `level`, `theme`, `pgn`), beginner first | — | read once, then from memory |
 
-LLM = `provider`, `api_key`, `model`, `base_url` (optional). The answer's language comes from each request's `Accept-Language` header (`pt` or `en`; anything else or none → `pt`).
+LLM = `provider`, `api_key`, `model`, `base_url` (optional), and `level` (optional: `beginner` … `expert`; without it, a signed-in user's category applies, and with neither the prompt has no level guidance). The answer's language comes from each request's `Accept-Language` header (`pt` or `en`; anything else or none → `pt`).
 
 Errors: every error the user can see answers `{"code", "params", "detail"}`, with a stable code (e.g. `llm_not_configured`, `unknown_opening` with `params.name`, `username_taken`), the parameters and a `detail` in English. The frontend translates the code; the backend never picks a message's language. If the request brings no LLM settings and the user is signed in with saved ones, the saved ones apply; an empty model or URL uses the provider's default. Without `position_analysis`/`move_analysis` (Stockfish failed), the prompt tells the LLM not to quote evaluations.
 
@@ -213,6 +221,11 @@ Account and profile (every `/users/me` route needs `Authorization: Bearer <token
 | `GET /users/me/friends`, `DELETE /users/me/friends/{id}` | Friends (with `online`) and removal |
 | `GET`, `POST /users/me/friends/requests`; `POST …/{id}/accept`; `DELETE …/{id}` | Friend requests |
 | `POST /users/me/presence` | Presence heartbeat |
+| `GET`, `PUT /users/me/rating` | The estimated rating, its category and the number of assessments; `PUT {platform, rating}` records a rating from another platform, which becomes the estimate only before any assessment |
+| `GET`, `POST /users/me/assessments` | `POST {stats, color}`: an assessment game's stats (from `/report/stats`); the server computes the performance and the new rating (400 `invalid_game_stats`, `assessment_too_short`); `GET`: the history |
+| `POST /users/me/reviews {source, ref}` | A game analysed for the plan: `own` (the history's game id; 404 `game_not_found`) or `famous` (404 `unknown_famous_game`) |
+| `GET /users/me/learning-path` | The current cycle: `cycle`, `rating`, `category`, `current_stage`, `stages[]` (`progress`, `target`, `done`, `skipped`), `recommendations` (openings, own game, famous game), `next` (the action), `settings` |
+| `PUT /users/me/learning-path/settings`; `POST /users/me/learning-path/skip {stage}` | Focus openings and default comment mode (404 `unknown_opening`); skipping the repertoire, coached or analysis stage until the next assessment (409 `assessment_needed`). Both answer the updated path |
 
 Repertoire tree node (`RepertoireNode`): `san`, `uci` (both `null` at the root), `fen`, `ply`, `popularity`, `opening` (`{eco, name}` if a line ends there) and `children` (most popular first).
 
@@ -300,6 +313,11 @@ erDiagram
     users ||--o| user_presence : "last seen"
     users ||--o| user_preferences : "language"
     users ||--o{ repertoire_progress : "completed lines"
+    users ||--o| player_ratings : "rating"
+    users ||--o{ assessments : "rating history"
+    users ||--o{ game_reviews : "games analysed"
+    users ||--o| learning_path_settings : "plan settings"
+    users ||--o{ path_skips : "skipped stages"
     users ||--o{ friend_requests : "sends / receives"
     users ||--o{ friendships : "friendship (one row per direction)"
     users {
@@ -329,6 +347,26 @@ erDiagram
         string color
         text line_key "UCIs from the start"
         datetime completed_at
+    }
+    player_ratings {
+        int rating "FIDE-like, null before an estimate"
+        int assessments
+        string reported_platform
+        int reported_rating
+    }
+    assessments {
+        float accuracy
+        int performance
+        int rating_before
+        int rating_after
+        string color
+        string opening_to_study
+        datetime created_at
+    }
+    game_reviews {
+        string source "own or famous"
+        string ref
+        datetime created_at
     }
 ```
 

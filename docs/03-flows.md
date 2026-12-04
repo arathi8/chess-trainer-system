@@ -5,8 +5,13 @@
 ```mermaid
 stateDiagram-v2
     [*] --> home
-    home --> color_selection: New game
-    home --> pgn_loader: Load PGN
+    home --> training_plan: Training plan (signed in)
+    training_plan --> home: Home
+    training_plan --> color_selection: assessment / coached game / free game
+    training_plan --> repertoire: train a recommended opening
+    training_plan --> game_review: analyse an own or a famous game
+    home --> color_selection: Free game / Coached game
+    home --> pgn_loader: Analyse a game
     pgn_loader --> home: Back
     pgn_loader --> color_selection: valid PGN
     color_selection --> home: Cancel
@@ -16,7 +21,7 @@ stateDiagram-v2
     game_review --> color_selection: New game
     game_training --> home: logo
     game_review --> home: logo
-    home --> repertoire_picker: Learn repertoire
+    home --> repertoire_picker: Repertoire
     repertoire_picker --> home: close
     repertoire_picker --> repertoire: Start training (opening + colour)
     repertoire --> repertoire_picker: Change opening
@@ -30,7 +35,7 @@ stateDiagram-v2
     state "game (mode=review)" as game_review
 ```
 
-"Sign in" opens the `AuthModal` over the home screen; signed in, the friends bar shows on every screen.
+"Sign in" opens the `AuthModal` over the home screen; signed in, the friends bar shows on every screen, and so does the header's "Training plan". Every tool's report ends with the plan's next step, whose button opens the next tool (any arrow out of `training_plan` above, from any screen). A screen opened from the plan (`fromPath`) shows "Back to the plan" and its back action returns there instead of home. The game modes are `training` (free and assessment games), `coached` and `review`.
 
 ## 3.2 Life cycle of a training game
 
@@ -329,6 +334,40 @@ sequenceDiagram
         GB->>API: same requests
     end
 ```
+
+## 3.7c Training plan: from the assessment to the next step
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant App as App
+    participant GB as GameBoard (training, assessment)
+    participant NS as NextStepCard
+    participant API as FastAPI
+    participant LP as learning_path_service
+
+    U->>App: logs in
+    App->>API: GET /users/me/learning-path
+    API-->>App: assessments = 0
+    App-->>U: AssessmentInvite (optional rating from Lichess, Chess.com, FIDE → PUT /users/me/rating)
+    U->>App: "Take the test now" → colour
+    App->>GB: purpose = assessment
+    Note over GB: an ordinary training game, feedback hidden
+    GB->>API: POST /users/me/games (Event "Chess Trainer: assessment")
+    GB->>API: POST /report/stats
+    API-->>GB: stats
+    GB->>API: POST /users/me/assessments {stats, color}
+    API-->>GB: performance, rating before and after
+    GB->>NS: refreshKey (the game is recorded)
+    NS->>API: GET /users/me/learning-path
+    API->>LP: stages since the last assessment, recommendations, next
+    API-->>NS: e.g. repertoire 0/4, train the Caro-Kann (black)
+    U->>NS: clicks the next step
+    NS->>App: runPathAction → RepertoireTrainer with the opening and colour (fromPath)
+```
+
+The same card closes every tool: a line completed in the repertoire (saved, then the card refreshes), a coached game saved to the history, a review recorded with `POST /users/me/reviews` once its stats are in. Nothing about the path is stored but what happened (lines, games, assessments, reviews, skips): each `GET /learning-path` works the stages out again, so using a tool directly counts as much as following the plan.
 
 ## 3.8 Choosing the engine's move
 

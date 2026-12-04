@@ -7,7 +7,7 @@ Condensed context for a new session (Claude or another generative AI) to start w
 ## 6.1 What the project is (in 5 lines)
 
 - A web chess trainer for the MC857A course (UNICAMP, 2026/2). React + TypeScript frontend, FastAPI + Python backend, a local Stockfish over UCI, an LLM through an OpenAI-compatible API with the user's own key (BYOK).
-- Three entry points: **New game** (training game against Stockfish), **Load PGN** (analysis of an imported game) and **Learn repertoire** (drill of theory lines from the Lichess catalog + a game from the position + the LLM's explanations; details in [07-repertoire-mode.md](07-repertoire-mode.md)).
+- The **training plan** is the main path (signed in): an assessment game gives a FIDE-like rating and its category, and a cycle of repertoire lines, coached games and game analysis leads to the next assessment; every tool's report ends with the plan's next step. The tools it orbits stay directly at hand: **Free game** (against Stockfish), **Coached game** (the coach comments each position, never giving a move), **Analyse a game** (an imported PGN, an own or a famous game) and **Repertoire** (drill of theory lines from the Lichess catalog + a game from the position + the LLM's explanations; details in [07-repertoire-mode.md](07-repertoire-mode.md)).
 - At the end, the player gets deterministic statistics (accuracy, move classification, phases, tactical themes, opening, key moments) and a report written by the LLM; they can also ask for an explanation of any move, theirs or the opponent's.
 - An optional account (profile, game history, repertoire progress, friends, saved LLM settings), kept in a SQL database through SQLAlchemy (SQLite by default).
 - The app in Portuguese and English (PT | EN switcher; the language goes with every request as `Accept-Language` and is saved in the profile); code, comments, commit messages and documentation in English.
@@ -19,10 +19,11 @@ Condensed context for a new session (Claude or another generative AI) to start w
 3. **BYOK.** The LLM key comes from the request (`provider`, `api_key`, `model`, `base_url`; in the browser it lives in `sessionStorage`) or, if the request brings none and the user is signed in, from the settings saved in the profile, encrypted. The request's always win (`resolve_llm_settings`). The server never reads a key from an environment variable and never sends the saved key back (only `has_api_key`).
 4. **Self-contained requests.** The server keeps nothing in memory between requests: any data needed comes in the request (e.g. `/coach/report` receives back the `stats` produced by `/report/stats`). What persists is in the database and found through the token. The only memory kept is cached static data (the openings index, the repertoire catalog and trees), which gives every request the same answer — never per-user or per-game state.
 5. **The coached game never suggests a move.** The comment gets the position's facts and Stockfish's evaluation, never its best move or line, and its answer is checked against the user's legal moves (`move_mentions`). Keep both when changing it.
-6. **Feedback hidden during training.** Moves are analysed while playing, but badges and explanations only show when the game ends.
-7. **Statistics before the narrative.** `/report/stats` (fast, no LLM) and `/coach/report` (LLM) are separate so the statistics show without waiting for the LLM and "Generate again" redoes only the narrative.
-8. **Lenient mode never throws the game.** The engine only eases off within `[GRACE_WIN_FLOOR, GRACE_WIN_CAP]` = [50%, 70%] win chance, in the first 12 moves, and the report treats those mistakes as real (`lenient_plies`).
-9. **Validation on both sides.** `chess.js` validates in the client; `python-chess` validates again on the server.
+6. **The rating, the path and the recommendations are deterministic.** `rating_service` and `learning_path_service` compute them from the stats and the database; the LLM only receives the category, as a level guidance for its language. The path is derived, not stored: keep counting from what happened (lines, games, assessments, reviews, skips), so free use of the tools keeps counting.
+7. **Feedback hidden during training.** Moves are analysed while playing, but badges and explanations only show when the game ends.
+8. **Statistics before the narrative.** `/report/stats` (fast, no LLM) and `/coach/report` (LLM) are separate so the statistics show without waiting for the LLM and "Generate again" redoes only the narrative.
+9. **Lenient mode never throws the game.** The engine only eases off within `[GRACE_WIN_FLOOR, GRACE_WIN_CAP]` = [50%, 70%] win chance, in the first 12 moves, and the report treats those mistakes as real (`lenient_plies`).
+10. **Validation on both sides.** `chess.js` validates in the client; `python-chess` validates again on the server.
 
 ## 6.3 Map: where to change things to…
 
@@ -45,6 +46,11 @@ Condensed context for a new session (Claude or another generative AI) to start w
 | A new endpoint | `backend/app/routers/<group>.py` + [schemas.py](../backend/app/schemas.py) + `frontend/src/api/<group>.ts` | a Pydantic contract + a route in the right group's router (engine in `engine`, LLM in `coach`); logic in a service, not in the route; a typed function in the matching `api/` module |
 | The frontend's HTTP calls | [api/client.ts](../frontend/src/api/client.ts) | `apiFetch`, `apiRequest`, `apiGet`, `apiPost`, `ApiError`; never call `fetch` outside it |
 | The coached game (facts, comment, guard) | [position_service.py](../backend/app/services/position_service.py), [prompts.py](../backend/app/prompts.py), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | `strategic_features`, `move_mentions`; `generate_position_comment_prompt`, `POSITION_COMMENT_RULE`; `generate_position_comment` (`llm_service`); `commentPosition`, `CommentMode` |
+| The rating (tables, update, categories) | [rating_service.py](../backend/app/services/rating_service.py), [routers/users.py](../backend/app/routers/users.py) | `ACCURACY_TO_RATING`, `BLUNDER_PENALTY`, `PLATFORM_OFFSETS`, `FIRST_WEIGHT`/`LATER_WEIGHT`, `CATEGORIES`; `add_assessment`, `report_rating` |
+| The coach's language per level | [prompts.py](../backend/app/prompts.py), [routers/coach.py](../backend/app/routers/coach.py) | `LEVEL_GUIDANCE`, `closing_lines`; `player_level` |
+| The learning path (stages, targets, recommendations, next step) | [learning_path_service.py](../backend/app/services/learning_path_service.py) | `STAGES`, `REPERTOIRE_TARGETS`, `COACHED_TARGET`, `CURATED_OPENINGS`, `opening_to_study`, `_next_step`, `learning_path` |
+| The famous games | [famous_games.pgn](../backend/app/resources/famous_games.pgn), [famous_games_service.py](../backend/app/services/famous_games_service.py) | headers `Id`, `Name`, `Level`, `Theme`; `THEMES`; a test checks every game is legal |
+| The plan in the interface (invite, screen, next step) | [TrainingPlan.tsx](../frontend/src/components/TrainingPlan.tsx), [NextStepCard.tsx](../frontend/src/components/NextStepCard.tsx), [AssessmentInvite.tsx](../frontend/src/components/AssessmentInvite.tsx), [learningPath.ts](../frontend/src/learningPath.ts), [App.tsx](../frontend/src/App.tsx) | `nextAction`, `runPathAction`, `fromPath`; the tools' `nextStep(refreshKey)` prop; labels in `i18n/labels.ts` (`nextStepLabel`, `stageProgressLabel`) |
 | The game against Stockfish (training and the repertoire's play-out) | [useEngineGame.ts](../frontend/src/useEngineGame.ts) | `start`, `playUserMove`, `requestEngineMove`, `analyse`, `waitForAnalyses`, `stop`, `runToken` |
 | The game flow, end of game, report | [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) | `onDrop`, `playAnalysisMove`, `finishGame`, `analyseMoves`, `analyseImportedGame`, `submitReport`, `requestGameStats`, `requestCoachReport`, `explainMove` |
 | The board (the three modes) | [ChessBoardView.tsx](../frontend/src/components/ChessBoardView.tsx), [useFitSquare.ts](../frontend/src/useFitSquare.ts) | `movable`, `onMove`, `lastMove`, `above`/`below`; click to move (`pick`) |
@@ -58,7 +64,7 @@ Condensed context for a new session (Claude or another generative AI) to start w
 | Displaying the report | [GameReport.tsx](../frontend/src/components/GameReport.tsx), [api/report.ts](../frontend/src/api/report.ts), [StatsSummary.tsx](../frontend/src/components/StatsSummary.tsx) | the `GameStats` type (in `api/report.ts`), `OpeningCard`; labels from `i18n/labels.ts` |
 | Small shared rules (whose move, dataset line, percentage) | [chess/utils.ts](../frontend/src/chess/utils.ts) | `isPlyOf`, `gameFromPgn`, `percent`, `cloneGame`, `plyFromFen`, `formatMoves` |
 | File paths of the backend | [app/paths.py](../backend/app/paths.py) | `DATA_DIR`, `RESOURCES_DIR`, `OPENINGS_FILE`, `STOCKFISH_DIR` |
-| Navigation between screens | [App.tsx](../frontend/src/App.tsx) | the `screen` state, `handle*` handlers |
+| Navigation between screens | [App.tsx](../frontend/src/App.tsx) | the `screen` state; handlers named by action (`startFreeGame`, `startCoachedGame`, `startAssessment`, `trainOpening`, `openRepertoire`, `openPgnLoader`, `reviewOwnGame`, `goBack`, `goHome`) |
 | Theme/colours | `frontend/src/index.css`, [CUSTOMIZATION.md](../frontend/CUSTOMIZATION.md) | CSS variables in `:root` |
 
 **Contracts that cross the boundary (change both sides):**
@@ -70,6 +76,7 @@ Condensed context for a new session (Claude or another generative AI) to start w
 - Coach answers: always `{text}` (`CoachResponse`).
 - Classification codes (`"Best Move"`, …) ↔ [chess/classifications.ts](../frontend/src/chess/classifications.ts); themes (`"hung_piece"`, …), phases and terminations ↔ translation keys (`tag`, `phase`, `outcome`) and `TAG_DESCRIPTIONS`.
 - Error codes (`ApiError`) ↔ `errors.<code>` keys in both language files.
+- The learning path's shapes: `LearningPathOut`, `RatingOut`, `AssessmentOut` in `schemas.py` ↔ `api/learningPath.ts`; `Category` (`schemas.py` = `CATEGORY_NAMES` in `rating_service`, a test checks it) ↔ `Category` in `api/types.ts` and `path.category.*`; the history's `Event` of coached games (`GAME_EVENTS` in `gameHistory.ts` ↔ `COACHED_EVENT` in `learning_path_service`).
 - Languages offered: `Language` in `schemas.py` = `LANGUAGES` in `app/prompts.py` (there is a test) = `LANGUAGES` in `frontend/src/i18n`.
 
 ## 6.4 How to run and test
@@ -103,7 +110,7 @@ Stockfish: `STOCKFISH_PATH`, or a binary in `backend/stockfish/`, or on the `PAT
 
 ## 6.6 Known pitfalls
 
-- `GameBoard.tsx` (~600 lines) serves training and the imported PGN (`mode: 'training' | 'review'`): test both flows. What it shares with `RepertoireTrainer` (`ChessBoardView`, `MoveList`, `useMoveNavigation`, `MoveCoachPanel`, `useCoachTexts`, `useEngineGame`, `StatsSummary`, the helpers in `chess/utils.ts`) affects the three modes.
+- `GameBoard.tsx` (~700 lines) serves the free, assessment and coached games and the imported PGN (`mode: 'training' | 'coached' | 'review'`, `purpose: 'assessment'`): test those flows. What it shares with `RepertoireTrainer` (`ChessBoardView`, `MoveList`, `useMoveNavigation`, `MoveCoachPanel`, `useCoachTexts`, `useEngineGame`, `StatsSummary`, the helpers in `chess/utils.ts`) affects the three modes.
 - With the game in progress, a line opened from the latest move (a coach link in the repertoire) temporarily becomes the tree's main line. That is why the game's moves use `addMove(…, main = true)` and the tip comes from `tipId`/`tipRef` (`useEngineGame`), not from `lineEnd(tree, ROOT)`. In the drill, such a line is dropped (`keepLine`) when the user is back at the current position, so it does not show the answer.
 - The repertoire catalog and trees are cached (`lru_cache`) and shared by every request: never change the dicts `list_repertoire_catalog`/`build_repertoire_tree` return; copy them if a caller needs to.
 - React `StrictMode` runs effects twice in development: start-up effects use guard *refs* (`gameStartedRef`, `autoAnalysisStartedRef`).

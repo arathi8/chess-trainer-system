@@ -4,13 +4,13 @@ Technical documentation of the project's current state, taken directly from read
 
 | Sync | |
 |---|---|
-| Branch | `feat/coached-game` (on top of `develop`) |
-| Last commit covered | `452f731` — *feat: add the coached game mode* |
-| Date | 2026-12-03 |
+| Branch | `feat/learning-path` (on top of `feat/coached-game`, on top of `develop`) |
+| Last commit covered | `dee785b` — *refactor: center the interface on the learning path* |
+| Date | 2026-12-04 |
 | Uncommitted changes considered | none |
-| Status | The three modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
+| Status | The training plan is the main path: an assessment game gives a FIDE-like rating and category, which set the coach's language, and a cycle of repertoire lines, coached games and game analysis (own and famous games) leads to the next assessment; every tool's report ends with the plan's next step, and the tools stay directly at hand. The modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
 
-To see what changed in the code since this documentation: `git log --oneline 452f731..HEAD` and `git diff 452f731 HEAD --stat`.
+To see what changed in the code since this documentation: `git log --oneline dee785b..HEAD` and `git diff dee785b HEAD --stat`.
 
 ## Core principle
 

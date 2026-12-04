@@ -2,6 +2,17 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-04 — synced up to `dee785b` (branch `feat/learning-path`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `a210f78` | `rating_service`: a FIDE-like rating from assessment games, seeded by a reported rating; `player_ratings` and `assessments` tables; `/users/me/rating` and `/users/me/assessments` | 01 (F20), 02 (modules, API, data model), 05 (D6), 06 |
+| `9a178ea` | The coach's language follows the player's category (`LEVEL_GUIDANCE`, `closing_lines`, `level` in `LLMRequest`) | 01 (F20), 02 (API), 04, 06 |
+| `777e4a2` | Ten famous games bundled in `app/resources/famous_games.pgn`; `GET /repertoire/famous-games` | 01 (F20), 02, 06 |
+| `c6e4066` | `learning_path_service`: the cycle derived on each request, deterministic recommendations, reviews, skips and settings (`game_reviews`, `path_skips`, `learning_path_settings`) | 01 (F20), 02, 03 (3.7c), 04, 05 (C11), 06, `CLAUDE.md`; HTML |
+| `d333dcb` | The interface: the assessment invite, the "Training plan" screen and the next-step card in every tool's report | 01 (F20), 02 (components), 03 (3.1, 3.7c), 04, 06; HTML |
+| `dee785b` | The home screen centred on the plan, with the tools beside it and renamed; "Back to the plan"; handlers named by action | 01 (F1), 02, 03 (3.1), 04, 06, `CLAUDE.md`, README; HTML |
+
 ## 2026-12-04 — synced up to `452f731` (branch `feat/coached-game`)
 
 | Commit(s) | Change in the code | Documents updated |

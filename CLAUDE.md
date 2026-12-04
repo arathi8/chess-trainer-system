@@ -1,6 +1,6 @@
 # Chess Trainer System
 
-A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), FastAPI + Python (`backend/`), a local Stockfish over UCI, and an LLM with the user's own key (BYOK). Three modes: **New game** (training against Stockfish), **Load PGN** (game analysis) and **Learn repertoire** (opening drills from the Lichess catalog).
+A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), FastAPI + Python (`backend/`), a local Stockfish over UCI, and an LLM with the user's own key (BYOK). The main path is the **training plan** (learning path): an assessment game gives a FIDE-like rating and a category, then a cycle of repertoire lines, coached games and game analysis leads to the next assessment. The tools it orbits stay directly at hand: **Free game** (against Stockfish), **Coached game**, **Analyse a game** (PGN, own or famous games) and **Repertoire** (opening drills from the Lichess catalog).
 
 ## Before you start
 
@@ -17,6 +17,7 @@ A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), 
 - Changes to data formats that cross frontend ↔ backend (`PositionAnalysis`, `stats`, classification and theme codes) must be made on both sides: contracts in `backend/app/schemas.py`, client in `frontend/src/api/` (the only place that calls `fetch`).
 - `frontend/src/components/GameBoard.tsx` serves the `training` and `review` (imported PGN) modes: test both flows. The repertoire mode has its own screen (`RepertoireTrainer.tsx`); do not mix it into `GameBoard`. What they have in common lives in shared components and hooks (`ChessBoardView`, `MoveList`, `BoardControls`, `MoveCoachPanel`/`CoachTextView`, `StatsSummary`, `useMoveNavigation`, `useEngineGame`, `useCoachTexts`) and helpers (`chess/utils.ts`, `i18n/labels.ts`): change them there and test the three modes, instead of copying code.
 - In the coached game, **the coach never suggests a move**: it gets the position's facts and Stockfish's evaluation (never its best move), and its answer is checked against the player's legal moves (`position_service.move_mentions`).
+- **The rating, the learning path and its recommendations are deterministic** (`rating_service`, `learning_path_service`): the LLM only gets the category, as guidance for its language (`LEVEL_GUIDANCE`). The path is derived on each request from what the user did (lines, games, assessments, reviews, skips), never stored as a stage, so free use of the tools counts. The tools know nothing about the plan: they receive the next-step card as a prop (`nextStep(refreshKey)`) and say when their activity is recorded.
 - In the repertoire mode, **theory defines the right move** (the `repertoire_service` tree); a move outside it always asks for confirmation before leaving theory.
 
 ## Conventions

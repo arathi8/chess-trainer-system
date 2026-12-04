@@ -7,7 +7,14 @@ Features found by reading the code. Each item says where it is implemented and w
 ```mermaid
 mindmap
   root((Chess Trainer))
-    New game
+    Training plan
+      Assessment game and FIDE-like rating
+      Rating reported from Lichess, Chess.com, FIDE
+      Cycle: repertoire, coached games, analysis, reassessment
+      Deterministic recommendations
+      Next step in every report
+      Coach language matched to the level
+    Free game
       Colour choice
       Training game vs Stockfish
         Lenient opening
@@ -15,7 +22,7 @@ mindmap
       Both sides analysed during the game
       Feedback hidden until the end
       End game
-    Load PGN
+    Analyse a game
       Paste text or upload
       Side played
       Batch analysis
@@ -38,7 +45,7 @@ mindmap
     Coached game
       Comment after the opponent's move
       Strategic concepts, never a move
-    Learn repertoire
+    Repertoire
       Lichess catalog
       Theory tree
       Drill and game from the position
@@ -66,13 +73,13 @@ mindmap
 
 ## F1. Home screen
 
-- Three paths: **New game**, **Load PGN** and **Learn repertoire** ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx)), plus **Sign in** (or the shortcut to the profile, when signed in).
+- The **training plan** first (F20: the user's rating and the next step, or, signed out, the invitation to sign in to get one), and beside it the **tools** for direct use ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx), [ToolsMenu.tsx](../frontend/src/components/ToolsMenu.tsx)): **Free game** (it was "New game"), **Coached game**, **Repertoire** ("Learn repertoire") and **Analyse a game** ("Load PGN"); plus **Sign in** (or the "Training plan" button and the shortcut to the profile, when signed in). The plan recommends, the tools are always at hand.
 - Screen navigation is driven by a `screen` state in [App.tsx](../frontend/src/App.tsx) (see [03-flows.md](03-flows.md), 3.1).
 
 ## F2. Colour choice
 
 - A modal reused by both flows ([ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx)).
-- In **New game**: "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report.
+- In a **free game** (and the coached and assessment games): "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report.
 - The board is oriented according to the chosen colour.
 
 ## F3. Training game against Stockfish
@@ -285,4 +292,20 @@ A game against Stockfish in which the coach comments on the position after each 
 - **It never suggests a move**: the prompt forbids naming or hinting at any move the user could play (the opponent's last move may be named). The answer is still checked: `move_mentions` looks for the user's legal moves in it; if one is named, the coach is asked once more, and if it insists, those sentences are removed. Plain pawn pushes (`e4`) are also square names, so they only count with a move number.
 - **When it comments**: the player chooses, in the panel, between "every move" and "when I ask" (a button), kept in the browser. Each comment belongs to its move: navigating back shows the comment of that moment, and it is translated when the language changes (`useCoachTexts`, key `position:<id>`).
 - Signed in, the game goes to the history with `Event "Chess Trainer: coached"`.
+
+## F20. Training plan (learning path) and rating
+
+The training plan is the main path through the app (`a210f78` … this sync): the tools (free game, coached game, repertoire, analysis) orbit it. It never blocks them: using a tool directly counts as much as following the plan.
+
+- **Rating on a FIDE-like scale** ([rating_service.py](../backend/app/services/rating_service.py)), deterministic. An **assessment game** (a training game marked as such) gives a performance rating from its accuracy, with a penalty per blunder per move (at least 10 analysed moves). Each assessment moves the rating like an Elo update, with a weight that falls from 0.5 to 0.2 over the first five (as FIDE's K-factor). A rating the user has on **Lichess, Chess.com (rapid or blitz) or FIDE** can seed it, converted by approximate offsets. The rating falls in a **category**: beginner (< 1200), intermediate (< 1600), advanced (< 2000), expert. Every constant is an approximation to calibrate, in one place (see [05](05-technical-notes.md), D6).
+- **The coach's language follows the level** (`9a178ea`): every coach prompt ends with a level guidance line (`LEVEL_GUIDANCE` in [prompts.py](../backend/app/prompts.py)): few concepts and no jargon for beginners, structures and long-term plans for experts. The level comes from the request or, signed in, from the profile's category.
+- **The cycle** ([learning_path_service.py](../backend/app/services/learning_path_service.py)): assessment → **repertoire** (3/4/5/6 opening lines by category) → **coached games** (2) → **analysis** (one of the user's own games and one famous game) → **reassessment**, which starts the next cycle. It is not stored: it is worked out on each request from what the user did since the last assessment (lines completed, games in the history with the coached `Event`, reviews recorded). The repertoire, coached and analysis stages can be skipped.
+- **Recommendations**, deterministic: the opening family the user left early in the assessment (`stats.opening.deviation`), then a curated list per category and colour (checked against the catalog by a test), or the user's own **focus openings**; the latest own game not yet analysed; the famous game closest to the user's category not yet analysed.
+- **Famous games** (`777e4a2`): ten public-domain classics in [famous_games.pgn](../backend/app/resources/famous_games.pgn), each with an `Id`, the `Level` it suits and its `Theme`; `GET /api/repertoire/famous-games`. Studied from the winner's side.
+- **Three touchpoints** in the interface:
+  1. After the login, a user with no assessment is **invited to take it** ([AssessmentInvite.tsx](../frontend/src/components/AssessmentInvite.tsx)), optionally entering a rating from another platform; put off, it waits for the next session.
+  2. The **"Training plan" screen** ([TrainingPlan.tsx](../frontend/src/components/TrainingPlan.tsx)), from every screen's header and the home: rating and category, the cycle's stages with the next action and "skip for now", the recommendations as buttons, the assessment history, and the customisation (focus openings, the coached game's default comment mode).
+  3. **"Next step" in every tool's report** ([NextStepCard.tsx](../frontend/src/components/NextStepCard.tsx)): free, coached and assessment games, the analysis of a game, the repertoire's line end, summary and play-out. It fetches the plan once the activity is recorded and offers one button to go on. Signed out, it invites the user to sign in.
+- A screen opened from the plan shows **"Back to the plan"** in its header and returns there.
+- Signed in, assessment games go to the history with `Event "Chess Trainer: assessment"`.
 

@@ -1,207 +1,208 @@
-# 07 — Modo "Aprender repertório"
+# 07 — "Learn repertoire" mode
 
-Plano aprovado, status e decisões de implementação da feature, desenvolvida na branch `feat/learn-repertoire` e integrada à `develop` no PR #6 (`e2eb309`). As mudanças posteriores estão em "Depois do merge". Falta o **teste manual completo no navegador** (roteiro em "Verificação ao final").
+The approved plan, status and implementation decisions of the feature, developed on the `feat/learn-repertoire` branch and merged into `develop` in PR #6 (`e2eb309`). Later changes are under "After the merge". The browser flows were checked with automated end-to-end runs during the integration; a full manual pass by the team is still worth doing (script in "Final verification").
 
-> Os hashes de commit das fases abaixo são os da branch original, antes do rebase sobre a `develop`; na `develop`, os mesmos commits têm outros hashes (ex.: o `3d79911` virou `372a97c`).
+> The commit hashes of the phases below are those of the original branch, before the rebase onto `develop`; on `develop`, the same commits have other hashes (e.g. `3d79911` became `372a97c`).
 
 ## Status
 
-| Fase | Escopo | Status | Commit |
+| Phase | Scope | Status | Commit |
 |---|---|---|---|
-| 1 | Backend: catálogo e árvore de teoria | ✅ concluída | `a719b4c` |
-| 2 | Frontend: botão na tela inicial, escolha do repertório, cliente de API tipado | ✅ concluída | `49cd306` |
-| 3 | Drill no frontend (inclui confirmação ao sair da teoria) | ✅ concluída | `c86cf8e` |
-| 4 | LLM: apresentação da abertura e "por que esse lance?" | ✅ concluída | `0eedac7` |
-| 5 | Partida contra o Stockfish a partir da posição (playout) | ✅ concluída (adiantada) | `7bcd979` |
-| 6 | Documentação final | ✅ concluída | commit de docs seguinte ao `0eedac7` |
+| 1 | Backend: catalog and theory tree | ✅ done | `a719b4c` |
+| 2 | Frontend: home screen button, repertoire choice, typed API client | ✅ done | `49cd306` |
+| 3 | Drill in the frontend (includes confirmation before leaving theory) | ✅ done | `c86cf8e` |
+| 4 | LLM: the opening's presentation and "why this move?" | ✅ done | `0eedac7` |
+| 5 | Game against Stockfish from the position (playout) | ✅ done (brought forward) | `7bcd979` |
+| 6 | Final documentation | ✅ done | the docs commit after `0eedac7` |
 
-## Objetivo e decisões de produto
+## Goal and product decisions
 
-- **Fonte do repertório:** catálogo Lichess (`backend/resources/openings.tsv`). Repertório próprio via PGN fica para depois.
-- **Mecânica:** drill de linhas (o sistema joga as respostas teóricas, o jogador acerta os lances do repertório) e, ao fim da linha, partida contra o Stockfish a partir da posição.
-- **Saída da teoria:** quando o jogador faz um lance fora da teoria, o sistema **pergunta primeiro** se o jogador quer sair da teoria. Sim → o lance é mantido e começa a partida contra o Stockfish dali. Não → o lance é desfeito e o sistema orienta como se manter na teoria (dica com destaque da peça; depois, seta com o lance principal).
-- **Progresso:** sem persistência no MVP; o estado vale só para a sessão. *Depois:* com login, salvo no perfil (`d353fba`).
-- **LLM:** apresenta a abertura antes do treino e explica qualquer lance da linha ("por que esse lance?"). Prompts novos em **português**.
-- **Invariantes mantidas:** a teoria define o lance certo, o Stockfish dá os números, a LLM só explica; requisições autossuficientes.
+- **Repertoire source:** the Lichess catalog (`backend/resources/openings.tsv`). An own repertoire through PGN is left for later.
+- **Mechanics:** a drill of lines (the system plays the theory replies, the player finds the repertoire's moves) and, at the end of the line, a game against Stockfish from the position.
+- **Leaving theory:** when the player makes a move outside theory, the system **asks first** whether they want to leave theory. Yes → the move is kept and the game against Stockfish starts from there. No → the move is undone and the system guides them back to theory (a hint highlighting the piece; then an arrow with the main move).
+- **Progress:** no persistence in the MVP; the state lasts for the session only. *Later:* saved in the profile when signed in (`d353fba`).
+- **LLM:** presents the opening before the training and explains any move of the line ("why this move?"). New prompts in **Portuguese** (in English since the i18n phase, asking for the answer in the request's language).
+- **Invariants kept:** theory defines the right move, Stockfish gives the numbers, the LLM only explains; self-contained requests.
 
-## Arquitetura
+## Architecture
 
-O backend entrega a árvore de teoria inteira numa requisição; o drill roda 100% no frontend (validar lance, escolher a resposta do oponente, detectar fim de linha). O backend só volta a ser chamado para LLM, avaliação do Stockfish e a fase de jogo.
+The backend delivers the whole theory tree in one request; the drill runs 100% in the frontend (validating a move, picking the opponent's reply, detecting the end of a line). The backend is only called again for the LLM, Stockfish's evaluation and the game phase.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> picker: Aprender repertório
-    picker --> intro: abertura + cor
-    intro --> drill: começar (apresentação da LLM opcional)
-    drill --> drill: lance teórico / oponente responde
-    drill --> confirmacao: lance fora da teoria
-    confirmacao --> drill: Não (desfaz + dica/seta)
-    confirmacao --> playout: Sim (mantém o lance)
-    drill --> line_complete: fim da linha
-    line_complete --> drill: próxima linha / repetir
-    line_complete --> playout: jogar a partir daqui
-    playout --> summary: fim / encerrar
+    [*] --> picker: Learn repertoire
+    picker --> intro: opening + colour
+    intro --> drill: start (LLM presentation optional)
+    drill --> drill: theory move / opponent replies
+    drill --> confirmation: move outside theory
+    confirmation --> drill: No (undo + hint/arrow)
+    confirmation --> playout: Yes (keep the move)
+    drill --> line_complete: end of the line
+    line_complete --> drill: next line / repeat
+    line_complete --> playout: play from here
+    playout --> summary: end / stop
     summary --> [*]
 ```
 
-## Fases
+## Phases
 
-### Fase 1 — Backend: catálogo e árvore ✅
+### Phase 1 — Backend: catalog and tree ✅
 
-Ver [01-features.md F15](01-features.md) e a tabela da API em [02-architecture.md](02-architecture.md). Arquivos: `backend/app/services/repertoire_service.py`, `backend/app/services/openings_service.py` (índice com `lines`), rotas em `chess_trainer_system_server.py`, `backend/tests/test_repertoire.py`.
+See [01-features.md F15](01-features.md) and the API table in [02-architecture.md](02-architecture.md). Files: `backend/app/services/repertoire_service.py`, `backend/app/services/openings_service.py` (index with `lines`), routes then in `chess_trainer_system_server.py` (today `app/routers/repertoire.py`), `backend/tests/test_repertoire.py`.
 
-Diferenças em relação ao plano original: a lógica ficou num módulo próprio (`repertoire_service`) em vez de dentro do `openings_service`; a árvore é `GET /api/repertoire/tree?name=` sem `color` (a cor não muda a árvore, e o frontend decide o lado).
+Differences from the original plan: the logic went into a module of its own (`repertoire_service`) instead of inside `openings_service`; the tree is `GET /api/repertoire/tree?name=` without `color` (the colour does not change the tree, and the frontend decides the side).
 
-### Fase 2 — Frontend: entrada e escolha ✅
+### Phase 2 — Frontend: entry and choice ✅
 
-- `LandingPage.tsx`: terceiro botão **Aprender repertório**.
-- `App.tsx`: telas `repertoire-picker` e `repertoire` na máquina de estados `screen`; estado `repertoire: RepertoireSelection` (`opening` + `color`). O `RepertoireTrainer` recebe `key` = nome + cor, então trocar a seleção reinicia a sessão.
-- `RepertoirePicker.tsx`: busca por nome ou ECO, sem diferenciar acentos (`Grunfeld` acha `Grünfeld`). Famílias se expandem em variantes; durante a busca, as variantes que casam aparecem já abertas. Mostra a prévia do tabuleiro no fim da linha de referência, orientado pela cor, e a escolha de cor com a sugestão marcada. Estilos `.repertoire-*` em `index.css`, com layout de uma coluna abaixo de 780 px.
-- `frontend/src/repertoire/api.ts`: cliente tipado (`fetchRepertoireCatalog`, `fetchRepertoireTree`) com tipos espelhando os DTOs do backend; propaga o `detail` dos erros HTTP.
-- `RepertoireTrainer.tsx`: **por enquanto só carrega a árvore** e mostra o tabuleiro inicial e um resumo (linhas e lances). A Fase 3 constrói o drill nesta tela.
+- `LandingPage.tsx`: a third button, **Learn repertoire**.
+- `App.tsx`: `repertoire-picker` and `repertoire` screens in the `screen` state machine; a `repertoire: RepertoireSelection` state (`opening` + `color`). `RepertoireTrainer` gets `key` = name + colour, so changing the selection restarts the session.
+- `RepertoirePicker.tsx`: search by name or ECO, accent-insensitive (`Grunfeld` finds `Grünfeld`). Families expand into variations; while searching, the matching variations show already open. It shows a preview board at the end of the reference line, oriented by the colour, and the colour choice with the suggestion marked. `.repertoire-*` styles in `index.css`, with a one-column layout below 780 px.
+- `frontend/src/repertoire/api.ts`: typed client (`fetchRepertoireCatalog`, `fetchRepertoireTree`) with types mirroring the backend's DTOs; passes on the `detail` of HTTP errors.
+- `RepertoireTrainer.tsx`: **for now it only loads the tree** and shows the starting board and a summary (lines and moves). Phase 3 builds the drill on this screen.
 
-Diferença em relação ao plano original: o cliente de API ficou em `frontend/src/repertoire/api.ts` (pasta da feature, junto do futuro `drill.ts`), e não em `frontend/src/api/repertoire.ts`, para não criar uma pasta `api/` ao lado do arquivo `api.ts`.
+Difference from the original plan: the API client went into `frontend/src/repertoire/api.ts` (the feature's folder, next to the future `drill.ts`), not `frontend/src/api/repertoire.ts`, so as not to create an `api/` folder next to the `api.ts` file. (It moved to `frontend/src/api/repertoire.ts` later, with the single API client.)
 
-### Fase 3 — Drill ✅
+### Phase 3 — Drill ✅
 
-**Como ficou implementado** (commit `c86cf8e`):
+**How it was implemented** (commit `c86cf8e`):
 
-- [drill.ts](../frontend/src/repertoire/drill.ts), só com funções puras:
+- [drill.ts](../frontend/src/repertoire/drill.ts), with pure functions only:
   - `classifyUserMove`, `expectedMoves`, `isUserTurn`, `sideToMove`, `isLineEnd`;
-  - `pickOpponentMove(node, key, completed, forcedUci, rng)`: sorteio ponderado por popularidade, só entre filhos com linhas ainda não concluídas na sessão (cobertura), ou o lance forçado ao repetir uma linha;
-  - `hintMove`: o lance mais popular entre os que levam a linhas não vistas;
-  - `leafKeys`, `countLines`, `isExhausted`, `deepestOpening`, `pathKey` (um nó é identificado pelos UCIs desde a raiz).
-- [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx), fases `drill → line-complete → playout → summary`, layout em 3 colunas reaproveitando as classes do `GameBoard`. A fase `intro` fica para a Fase 4, junto com a apresentação da LLM.
-  - **Drill**: o oponente responde após 450 ms. O painel diz quantos lances teóricos existem na posição. "Mostrar dica" e "Mostrar o lance" dão a mesma ajuda que um erro, e contam como não-acerto de primeira.
-  - **Fora da teoria**: o lance fica no tabuleiro e um modal mostra os lances teóricos e a avaliação do Stockfish (`/api/engine-analysis`, carregada em paralelo; respostas atrasadas são descartadas por id). **Não** desfaz o lance, registra o erro e mostra a dica (1ª vez: destaque da peça; depois: seta). **Sim** mantém o lance, registra o desvio e vai para `playout`.
-  - **Fim de linha**: próxima linha, repetir (o oponente reproduz os mesmos lances) ou jogar a partir dali.
-  - **Resumo**: taxa de acertos de primeira, linhas concluídas e diferentes, até 5 posições com mais erros/dicas (com os lances teóricos) e o ponto de saída da teoria.
-  - `playout` saiu deste commit como provisório (só uma mensagem, com o tabuleiro travado). Nos testes manuais isso pareceu um beco sem saída, por isso a Fase 5 foi adiantada (ver abaixo).
-- `cloneGame`, `plyFromFen`, `moveToUci` e `moveNumberLabel` estão em [chess/utils.ts](../frontend/src/chess/utils.ts); o `GameBoard` passou a importá-los.
-- `repertoire/api.ts` ganhou `fetchMoveAnalysis` e os tipos `PositionAnalysis` e `MoveAnalysis`.
+  - `pickOpponentMove(node, key, completed, forcedUci, rng)`: a draw weighted by popularity, only among children with lines not yet completed in the session (coverage), or the forced move when repeating a line;
+  - `hintMove`: the most popular move among those leading to lines not seen;
+  - `leafKeys`, `isExhausted`, `deepestOpening`, `pathKey` (a node is identified by the UCIs from the root).
+- [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx), phases `drill → line-complete → playout → summary`, a 3-column layout reusing `GameBoard`'s classes. The `intro` phase was left for Phase 4, with the LLM's presentation.
+  - **Drill**: the opponent replies after 450 ms. The panel says how many theory moves there are in the position. "Show hint" and "Show the move" give the same help as a mistake, and count as not right the first time.
+  - **Outside theory**: the move stays on the board and a dialog shows the theory moves and Stockfish's evaluation (`/api/engine-analysis`, loaded in parallel; late answers are dropped by id). **No** undoes the move, records the mistake and shows the hint (1st time: the piece highlighted; then: an arrow). **Yes** keeps the move, records the deviation and goes to `playout`.
+  - **End of a line**: next line, repeat (the opponent plays the same moves again) or play from there.
+  - **Summary**: rate right the first time, lines completed and distinct, up to 5 positions with the most mistakes/hints (with the theory moves) and the point where theory was left.
+  - `playout` came out of this commit as a placeholder (only a message, with the board locked). In manual tests it felt like a dead end, so Phase 5 was brought forward (see below).
+- `cloneGame`, `plyFromFen`, `moveToUci` (later replaced by `moveUci`) and `moveNumberLabel` moved to [chess/utils.ts](../frontend/src/chess/utils.ts); `GameBoard` started importing them.
+- `repertoire/api.ts` got `fetchMoveAnalysis` and the `PositionAnalysis` and `MoveAnalysis` types.
 
-**Contagem de "linhas":** o catálogo conta linhas do dataset (Najdorf = 33), mas o drill conta **fins de linha** da árvore (Najdorf = 23), porque linhas que são prefixo de outras não são um fim. O painel do drill usa os fins de linha.
+**Counting "lines":** the catalog counts the dataset's lines (Najdorf = 33), but the drill counts the tree's **line ends** (Najdorf = 23), because lines that are a prefix of others are not an end. The drill's panel uses the line ends.
 
-**Verificação:** sem framework de testes no frontend, a lógica do `drill.ts` foi exercitada com um script Node (`--experimental-strip-types`) sobre as árvores reais. Seguindo sempre a dica, cada sessão cobre uma linha nova: Najdorf 23/23 em 23 sessões, Ruy Lopez 154/154 em 154. Também confirmou o lance forçado ao repetir e a detecção de lance fora da teoria. Adicionar Vitest ao frontend é um próximo passo natural.
+**Verification:** without a test framework in the frontend, the logic of `drill.ts` was exercised with a Node script (`--experimental-strip-types`) over the real trees. Always following the hint, each session covers a new line: Najdorf 23/23 in 23 sessions, Ruy Lopez 154/154 in 154. It also confirmed the forced move when repeating and the detection of a move outside theory. Adding Vitest to the frontend is a natural next step.
 
-**Plano original da fase:**
+**The phase's original plan:**
 
-- **Não** adicionar um terceiro modo ao `GameBoard.tsx` (débito C1).
-- `frontend/src/repertoire/drill.ts` (novo, funções puras): `expectedMoves(node)` (qualquer filho teórico é acerto; o mais popular é a linha principal), `classifyUserMove(node, uci) → 'theory' | 'off-book'`, `pickOpponentMove(node, visited, rng)` (sorteio ponderado por popularidade, preferindo ramos não vistos), `isLineEnd(node)`, `nextUnvisitedLine(tree, visited)`.
-- `RepertoireTrainer.tsx`: estados `intro → drill → line-complete → playout → summary`; modal de confirmação ao sair da teoria (reaproveita `Modal`); dica com `squareStyles` e depois seta com `arrows` do `react-chessboard`; opcionalmente mostra no modal a avaliação do Stockfish do lance jogado vs. o teórico (`/api/engine-analysis`); painel com o nome da variante atual e a lista de lances; resumo determinístico (linhas concluídas, acertos de primeira, lances com mais erros, ponto de saída da teoria).
-- Mover `cloneGame` e `plyFromFen` de `GameBoard.tsx` para `frontend/src/chess/utils.ts`.
+- **Do not** add a third mode to `GameBoard.tsx` (debt C1).
+- `frontend/src/repertoire/drill.ts` (new, pure functions): `expectedMoves(node)` (any theory child is right; the most popular is the main line), `classifyUserMove(node, uci) → 'theory' | 'off-book'`, `pickOpponentMove(node, visited, rng)` (a draw weighted by popularity, preferring branches not seen), `isLineEnd(node)`, `nextUnvisitedLine(tree, visited)`.
+- `RepertoireTrainer.tsx`: states `intro → drill → line-complete → playout → summary`; a confirmation dialog before leaving theory (reusing `Modal`); a hint with `squareStyles` and then an arrow with `react-chessboard`'s `arrows`; optionally, the dialog shows Stockfish's evaluation of the move played vs. the theory one (`/api/engine-analysis`); a panel with the current variation's name and the list of moves; a deterministic summary (lines completed, right the first time, moves with the most mistakes, where theory was left).
+- Move `cloneGame` and `plyFromFen` from `GameBoard.tsx` to `frontend/src/chess/utils.ts`.
 
-### Fase 4 — LLM ✅
+### Phase 4 — LLM ✅
 
-**Como ficou implementado** (commit `0eedac7`):
+**How it was implemented** (commit `0eedac7`):
 
 - **Backend:**
-  - `repertoire_service.opening_overview(name)`: linha de referência, FEN final e as 5 sub-aberturas com mais linhas, um nível abaixo (família → variantes; variante → subvariantes), cada uma com sua linha mais curta.
-  - `repertoire_service.theory_move_context(name, ucis)`: posição antes do lance, o lance, as alternativas teóricas, as respostas teóricas depois dele, a variante na altura do lance e quem jogou. Levanta `NotInTheoryError` se a sequência sair da árvore.
-  - `engine_service.get_position_analysis(fen)`: avaliação de uma posição isolada, no mesmo formato das metades do `get_move_analysis`.
-  - `llm_service.generate_opening_intro` / `generate_theory_move_explanation`, com os prompts `generate_opening_intro_prompt` / `generate_theory_move_prompt`. São **em português**, com persona de treinador no próprio prompt (`REPERTOIRE_COACH`), proibição de inventar lances fora dos dados e limite de tamanho (300 / 150 palavras). O `SYSTEM_PROMPT` compartilhado não foi alterado.
-  - Rotas `POST /api/repertoire/intro` e `POST /api/repertoire/explain-move`. Se o Stockfish falhar, o prompt segue sem a avaliação e instrui a LLM a não citar números.
+  - `repertoire_service.opening_overview(name)`: reference line, final FEN and the 5 sub-openings with the most lines, one level down (family → variations; variation → subvariations), each with its shortest line.
+  - `repertoire_service.theory_move_context(name, ucis)`: the position before the move, the move, the theory alternatives, the theory replies after it, the variation at that point and who played it. Raises `NotInTheoryError` if the sequence leaves the tree.
+  - `engine_service.get_position_analysis(fen)`: evaluation of a single position, in the same format as the halves of `get_move_analysis`.
+  - `llm_service.generate_opening_intro` / `generate_theory_move_explanation`, with the prompts `generate_opening_intro_prompt` / `generate_theory_move_prompt`. They were **in Portuguese**, with a coach persona in the prompt itself (`REPERTOIRE_COACH`, in English since the i18n phase), a ban on making up moves outside the data and a length limit (300 / 150 words). The shared system prompt was not changed.
+  - Routes `POST /api/repertoire/intro` and `POST /api/repertoire/explain-move`. If Stockfish fails, the prompt goes on without the evaluation and tells the LLM not to quote numbers.
 - **Frontend** ([RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx)):
-  - Nova fase inicial `intro`: o tabuleiro mostra a posição da linha de referência. A apresentação é pedida automaticamente se houver LLM configurada; senão aparece "Configurar LLM". Dá para pular. Durante o drill, a apresentação fica num bloco recolhível.
-  - Qualquer lance da teoria na lista de lances (os do caminho atual, inclusive durante a partida fora da teoria) pode ser selecionado. O painel **Por que esse lance?** pede a explicação, guardada em cache por sequência de lances na sessão.
-  - Botão "Configurar LLM" na barra superior, usando o mesmo `LLMSettings` do resto do app.
-  - O pedido automático acontece no carregamento da árvore e ao salvar a configuração, não num efeito, para seguir a regra `react-hooks/set-state-in-effect`. Uma flag `active` impede o pedido em dobro do `StrictMode`.
-- **Testes:** `test_repertoire.py` substitui o Stockfish por análises fixas (`monkeypatch` em `chess_trainer_system_server`, hoje `app.main`) e verifica os prompts (português, ECO, linha, avaliação, "aluno" × "oponente") e os erros (400 sem chave, 404 abertura desconhecida, 400 lance fora da teoria). Total do backend: 33 testes.
+  - A new first phase, `intro`: the board shows the reference line's position. The presentation is requested automatically if an LLM is configured; otherwise "Configure LLM" shows. It can be skipped. During the drill, the presentation sits in a collapsible block.
+  - Any theory move in the move list (those of the current path, also during the game outside theory) can be selected. The **Why this move?** panel asks for the explanation, cached per sequence of moves in the session.
+  - A "Configure LLM" button in the top bar, using the same `LLMSettings` as the rest of the app.
+  - The automatic request happens when the tree loads and when the settings are saved, not in an effect, to follow the `react-hooks/set-state-in-effect` rule. An `active` flag stops `StrictMode` from requesting twice.
+- **Tests:** `test_repertoire.py` replaces Stockfish with fixed analyses (`monkeypatch` on `chess_trainer_system_server`, today `app.main`) and checks the prompts (Portuguese, ECO, line, evaluation, "student" × "opponent") and the errors (400 without a key, 404 unknown opening, 400 move outside theory). Backend total: 33 tests.
 
-**Plano original da fase:**
+**The phase's original plan:**
 
-- `POST /api/repertoire/intro` → `generate_opening_intro` em `llm_service.py`. Dados: ECO, nome, cor do aluno, linha de referência, 3–5 variantes mais populares da árvore, avaliação do Stockfish da posição final da linha. Pede ideias, planos, estrutura de peões, armadilhas.
-- `POST /api/repertoire/explain-move` → `generate_theory_move_explanation`. Dados: linha até o lance, o lance, alternativas teóricas naquele ponto, nome da variante e `get_move_analysis(fen, move)` formatado com `format_analysis_block`.
-- Padrão de `generate_move_evaluation` → `complete_prompt` (BYOK + somente prompt); erros 400/502/500. Testes com `provider: "prompt"`.
+- `POST /api/repertoire/intro` → `generate_opening_intro` in `llm_service.py`. Data: ECO, name, the student's colour, reference line, the tree's 3–5 most popular variations, Stockfish's evaluation of the line's final position. It asks for ideas, plans, pawn structure, traps.
+- `POST /api/repertoire/explain-move` → `generate_theory_move_explanation`. Data: the line up to the move, the move, the theory alternatives at that point, the variation's name and `get_move_analysis(fen, move)` formatted with `format_analysis_block`.
+- The `generate_move_evaluation` → `complete_prompt` pattern (BYOK + prompt only); errors 400/502/500. Tests with `provider: "prompt"`.
 
-### Fase 5 — Playout ✅ (adiantada antes da Fase 4)
+### Phase 5 — Playout ✅ (brought forward, before Phase 4)
 
-**Motivo:** no teste manual da Fase 3, ao fim da teoria (por escolha ou porque a linha acabou) não dava para continuar jogando, e não ficava claro o que fazer. A partida de verdade resolve isso, enquanto a LLM não bloqueia nada.
+**Why:** in the manual test of Phase 3, at the end of theory (by choice or because the line ended) the user could not keep playing, and what to do was unclear. A real game solves that, while the LLM blocks nothing.
 
-**Como ficou implementado** (commit `7bcd979`, em [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx)):
+**How it was implemented** (commit `7bcd979`, in [RepertoireTrainer.tsx](../frontend/src/components/RepertoireTrainer.tsx)):
 
-- `enterPlayout(game, theoryPlies)` é chamado de dois lugares: o **Sim** do modal fora da teoria e o botão **Jogar a partir daqui contra o Stockfish**. Se for a vez do motor, ele joga primeiro.
-- Respostas via `fetchEngineMove` (`/api/engine-move`, `training: true`: variedade, e leniência até o lance 12).
-- Os lances do usuário depois da teoria são classificados em segundo plano (`fetchMoveAnalysis`). O lance que saiu da teoria reaproveita a avaliação já mostrada no modal, se ela chegou.
-- Fim: xeque-mate, empate, ou o botão **Encerrar partida**. As análises pendentes são aguardadas e `fetchGameStats` (`/api/game-stats`) devolve a precisão e as contagens por classificação **só dos lances fora da teoria**.
-- Na lista de lances, os que vêm depois da teoria ficam em dourado. O resumo da sessão inclui o resultado e a precisão.
-- Ao fim de uma linha, as opções (jogar, próxima linha, repetir) aparecem **abaixo do tabuleiro**, e não só no painel lateral, para ficar claro como continuar.
-- Concorrência: `playoutRunRef` (id da partida) descarta respostas e análises de uma partida abandonada; `finishedRunRef` impede que uma resposta do motor chegada depois de "Encerrar partida" mexa no tabuleiro.
+- `enterPlayout(game, theoryPlies)` is called from two places: the **Yes** of the leaving-theory dialog and the **Play from here against Stockfish** button. If it is the engine's turn, it plays first.
+- Replies through `fetchEngineMove` (`/api/engine-move`, `training: true`: variety, and leniency up to move 12).
+- The user's moves after theory are classified in the background (`fetchMoveAnalysis`). The move that left theory reuses the evaluation already shown in the dialog, if it arrived.
+- End: checkmate, draw, or the **End game** button. The pending analyses are awaited and `fetchGameStats` (`/api/game-stats`) returns the accuracy and the counts per classification **of the moves outside theory only**.
+- In the move list, those after theory are gold. The session summary includes the result and the accuracy.
+- At the end of a line, the options (play, next line, repeat) show **below the board**, not only in the side panel, to make clear how to go on.
+- Concurrency: `playoutRunRef` (the game's id) drops replies and analyses of an abandoned game; `finishedRunRef` stops an engine reply arriving after "End game" from touching the board. (Both now live in `useEngineGame`, `b7cc78f`.)
 
-**Verificado:** lint, `tsc` e build; chamadas de ponta a ponta contra o backend real (resposta do Stockfish a partir de uma posição da Najdorf, análise do lance fora da teoria, `/game-stats` com precisão, abertura e desvio). Falta o teste manual no navegador.
+**Verified:** lint, `tsc` and build; end-to-end calls against the real backend (Stockfish's reply from a Najdorf position, analysis of the move outside theory, `/game-stats` with accuracy, opening and deviation). The manual browser test was still missing then.
 
-**Plano original da fase:**
+**The phase's original plan:**
 
-- Entrada pelo fim da linha ou pela saída da teoria confirmada.
-- Alterna o usuário com `POST /api/engine-move` (`training: true`); classifica os lances do usuário em segundo plano com `/api/engine-analysis` (*fire-and-track*, como no `GameBoard`). Ao encerrar: resultado e precisão média. Integração com `/api/game-stats` fica para depois.
+- Entry from the end of a line or from confirming leaving theory.
+- Alternates the user with `POST /api/engine-move` (`training: true`); classifies the user's moves in the background with `/api/engine-analysis` (*fire-and-track*, as in `GameBoard`). On ending: result and average accuracy. Integration with `/api/game-stats` left for later.
 
-### Melhoria — Progresso por variante ✅ (commit `beca22e`)
+### Improvement — Progress per variation ✅ (commit `beca22e`)
 
-**Motivo:** treinando a Najdorf, o drill explorava as subvariantes, mas só mostrava "X de N linhas"; não dava para saber quais tinham sido concluídas.
+**Why:** training the Najdorf, the drill explored the subvariations but only showed "X of N lines"; there was no way to know which ones had been completed.
 
-**Como ficou:**
+**How it turned out:**
 
-- **Painel "Progresso"** no lado direito (todas as fases depois da apresentação), recolhido por padrão desde `3d79911`: barra e porcentagem geral, e as linhas **agrupadas um nível abaixo da abertura treinada**. Para uma família, os grupos são as variantes (Siciliana → Najdorf, Dragon…); para uma variante, as subvariantes (Najdorf → English Attack, Opocensky…).
-- Cada grupo mostra concluídas/total e porcentagem. Cada linha mostra ✓/○, o nome mais específico (ex.: "Anti-English" dentro de "English Attack") e os lances a partir de onde ela se separa da linha de referência (ex.: `6. Be3 e5 7. Nb3 Be6 8. f3`).
-- **Clicar numa linha treina essa linha:** o oponente a reproduz e a dica aponta para ela. O painel do drill mostra "Treinando a linha …".
-- Os grupos começam abertos quando são poucos (até 20, como numa variante) e recolhidos quando são muitos (família inteira: a Siciliana tem 78 grupos e 259 linhas).
-- O cabeçalho do painel também mostra a porcentagem.
-- Lógica pura em `drill.ts`: `listLines`, `groupLines`, `subOpeningName` (o mesmo critério de `sub_opening_name` no backend). `formatMoves` foi para `chess/utils.ts`.
+- **"Progress" panel** on the right (every phase after the presentation), collapsed by default since `3d79911`: an overall bar and percentage, and the lines **grouped one level below the opening trained**. For a family, the groups are the variations (Sicilian → Najdorf, Dragon…); for a variation, the subvariations (Najdorf → English Attack, Opocensky…).
+- Each group shows completed/total and a percentage. Each line shows ✓/○, the most specific name (e.g. "Anti-English" within "English Attack") and the moves from where it departs from the reference line (e.g. `6. Be3 e5 7. Nb3 Be6 8. f3`).
+- **Clicking a line trains that line:** the opponent plays it and the hint points along it. The drill's panel shows "Training the line …".
+- Groups start open when there are few (up to 20, as in a variation) and collapsed when there are many (a whole family: the Sicilian has 78 groups and 259 lines).
+- The panel's header shows the percentage too.
+- Pure logic in `drill.ts`: `listLines`, `groupLines`, `subOpeningName` (the same criterion as `sub_opening_name` in the backend). `formatMoves` went to `chess/utils.ts`.
 
-**Observação sobre os dados:** na Najdorf, a base do Lichess tem 23 fins de linha em 17 grupos, quase todos com 1 linha; só "English Attack" (5) e "Opocensky" (3) têm várias. É a granularidade do dataset, não um problema de agrupamento.
+**A note on the data:** in the Najdorf, the Lichess dataset has 23 line ends in 17 groups, almost all with 1 line; only "English Attack" (5) and "Opocensky" (3) have several. It is the dataset's granularity, not a grouping problem.
 
-### Correções do primeiro teste manual ✅ (commit `3d79911`)
+### Fixes from the first manual test ✅ (commit `3d79911`)
 
-Feedback do teste rápido no navegador (2026-11-12):
+Feedback from a quick browser test (2026-11-12):
 
-| Problema relatado | Causa | Correção |
+| Problem reported | Cause | Fix |
 |---|---|---|
-| "O progresso da linha ficou confuso" | O painel abria com a lista completa de grupos e linhas | Começa **recolhido**: só a barra e a porcentagem, com "ver detalhes ▾" para expandir |
-| "Não consegui sair do treino e ir jogar com o Stockfish; fica parado" | (1) No meio do drill só dava para ir ao Stockfish fazendo um lance fora da teoria ou chegando ao fim da linha. (2) "Encerrar treino" levava a um resumo cujas ações só recomeçavam o drill ou trocavam a abertura | (1) Botão **"Jogar contra o Stockfish a partir daqui"** no painel do drill. (2) O botão virou **"Resumo da sessão"**, e o resumo oferece **voltar de onde parou** (posição do drill ou partida em andamento) e **jogar a posição atual contra o Stockfish**, além de começar uma nova linha ou trocar a abertura |
+| "The line progress was confusing" | The panel opened with the full list of groups and lines | It starts **collapsed**: only the bar and the percentage, with "show details ▾" to expand |
+| "I could not leave the training and go play against Stockfish; it just stops" | (1) In the middle of the drill, the only way to Stockfish was a move outside theory or reaching the end of the line. (2) "End training" led to a summary whose actions only restarted the drill or changed the opening | (1) A **"Play against Stockfish from here"** button in the drill's panel. (2) The button became **"Session summary"**, and the summary offers to **go back to where you were** (the drill's position or the game in progress) and to **play the current position against Stockfish**, besides starting a new line or changing the opening |
 
-Também foi descartada uma causa técnica: o `chess.js` 1.4.0 aplica normalmente o lance do Stockfish com `promotion: 'q'` num lance que não é promoção, que é como o playout aplica as respostas.
+A technical cause was also ruled out: `chess.js` 1.4.0 plays Stockfish's move normally with `promotion: 'q'` on a move that is not a promotion, which is how the playout applies the replies.
 
-### Fase 6 — Documentação ✅
+### Phase 6 — Documentation ✅
 
-Documentos sincronizados com o `0eedac7`; a feature saiu de "em desenvolvimento" e o `CLAUDE.md` passou a citar os três modos.
+Documents synced with `0eedac7`; the feature left "in development" and `CLAUDE.md` started citing the three modes.
 
-## Depois do merge
+## After the merge
 
-| Commit | Mudança |
+| Commit | Change |
 |---|---|
-| `ab665b6` | Os lances que o treinador cita em PGN viram links: o clique mostra a posição no tabuleiro sem mexer no drill (aviso abaixo do tabuleiro com "Voltar ao treino"). Os prompts do repertório passaram a pedir notação PGN numerada, e as alternativas e respostas teóricas vão numeradas no prompt |
-| `4694e18` | Rotas padronizadas: `/api/repertoire/intro` e `/explain-move` viraram `/api/coach/opening-intro` e `/api/coach/theory-move`, que **não chamam mais o Stockfish**: o frontend pede antes `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e manda o resultado. Todas as respostas do treinador são `{text}`. O resto do modo usa `/api/engine/move`, `/api/engine/analysis` e `/api/report/stats` |
-| `b60ea63` | `repertoire/api.ts` foi dividido no cliente único `frontend/src/api/` (`repertoire.ts`, `engine.ts`, `coach.ts`, `report.ts`) |
-| `201052c` | A apresentação da abertura também é pedida automaticamente para quem só tem a configuração de LLM salva no perfil (`useCoachSettings`) |
-| `402e676` | Apresentação e "por que esse lance?" guardadas por idioma (`useCoachTexts`) e traduzidas ao trocar de idioma; o painel do "por que esse lance?" é o `MoveCoachPanel`, o mesmo da explicação de lance |
-| `adc9f50` | Precisão e contagens do play-out e do resumo da sessão com os blocos do relatório (`StatsSummary`) |
-| `b7cc78f` | O play-out usa o `useEngineGame`, a mesma partida contra o Stockfish do treino (só os lances do usuário são classificados). Passa a registrar `grace_applied`, sem efeito visível, já que o repertório não tem relatório da LLM |
-| `d3242e7` | Tabuleiro, lista de lances e navegação compartilhados (ver abaixo) |
-| `ae8f7f4` | No drill, a linha citada aberta a partir da posição atual sai da lista ao voltar a ela, para não mostrar a resposta |
-| `eb6ea2a` | Com login, o play-out vai para o histórico (a partida inteira, com `Event`, `Opening`, `ECO` e `*` se foi encerrado antes do fim), desde que algo tenha sido jogado fora da teoria |
-| `e30e080`, `d353fba` | Progresso salvo no perfil: ao abrir a abertura, as linhas já concluídas (`/users/me/repertoire-progress/lines`) entram no `completed`, que alimenta o painel de progresso e a cobertura das respostas do oponente; cada linha concluída é enviada na hora. Linhas = fins de linha da árvore (`line_keys`), as mesmas que o drill conta |
-| `b0f4bdd` | Seção "Repertório" no perfil (aberturas treinadas, X de Y linhas, último treino) com botão que abre o treino |
+| `ab665b6` | Moves the coach cites in PGN become links: a click shows the position on the board without touching the drill (a notice below the board with "Back to training"). The repertoire prompts started asking for numbered PGN notation, and the theory alternatives and replies go into the prompt numbered |
+| `4694e18` | Routes standardised: `/api/repertoire/intro` and `/explain-move` became `/api/coach/opening-intro` and `/api/coach/theory-move`, which **no longer call Stockfish**: the frontend first asks for `/api/engine/position` (presentation) or `/api/engine/analysis` (move) and sends the result. Every coach answer is `{text}`. The rest of the mode uses `/api/engine/move`, `/api/engine/analysis` and `/api/report/stats` |
+| `b60ea63` | `repertoire/api.ts` was split into the single client `frontend/src/api/` (`repertoire.ts`, `engine.ts`, `coach.ts`, `report.ts`) |
+| `201052c` | The opening's presentation is also requested automatically for users who only have the LLM settings saved in the profile (`useCoachSettings`) |
+| `402e676` | The presentation and "why this move?" kept per language (`useCoachTexts`) and translated when the language changes; the "why this move?" panel is `MoveCoachPanel`, the same as the move explanation's |
+| `adc9f50` | The play-out's and the session summary's accuracy and counts with the report's blocks (`StatsSummary`) |
+| `b7cc78f` | The play-out uses `useEngineGame`, the same game against Stockfish as training (only the user's moves are classified). It records `grace_applied` too, with no visible effect, since the repertoire has no LLM report |
+| `d3242e7` | Shared board, move list and navigation (see below) |
+| `ae8f7f4` | In the drill, a cited line opened from the current position leaves the list when the user goes back to it, so it does not show the answer |
+| `eb6ea2a` | Signed in, the play-out goes to the history (the whole game, with `Event`, `Opening`, `ECO`, and `*` if it was ended before it was over), as long as something was played out of theory |
+| `e30e080`, `d353fba` | Progress saved in the profile: when the opening opens, the lines already completed (`/users/me/repertoire-progress/lines`) go into `completed`, which feeds the progress panel and the coverage of the opponent's replies; each completed line is sent at once. Lines = the tree's line ends (`line_keys`), the same ones the drill counts |
+| `b0f4bdd` | A "Repertoire" section in the profile (openings trained, X of Y lines, last training) with a button that opens the training |
+| `a9905f0`, `7041105` | The reference line is loaded once (`gameFromPgn`); the catalog and the trees are built once on the server and cached |
 
-**Tabuleiro e navegação (`d3242e7`):**
+**Board and navigation (`d3242e7`):**
 
-- O tabuleiro é o `ChessBoardView` (mover clicando, destaque do último lance, tamanho que cabe), e a lista é o `MoveList` com `BoardControls` e o teclado.
-- Árvores do tabuleiro: na apresentação, a linha de referência; no drill, a linha jogada (`BoardLine {tree, tip}` no componente); no play-out, a do `useEngineGame`. Em cada uma, a ponta (`tip`) é o lance atual da linha, e a navegação a segue (`useMoveNavigation(tree, tip)`).
-- Vendo outra posição, o tabuleiro só mostra; um aviso abaixo dele leva de volta à posição atual. Dica e seta só aparecem na posição atual.
-- "Por que esse lance?" explica o lance do tabuleiro se ele estiver na teoria (`theoryNodes`). Ao clicar num link da resposta, o painel continua nesse lance enquanto o tabuleiro mostra a linha citada.
-- Lances fora da teoria ficam em dourado na lista (`MoveList` com `marked`), no drill e no play-out.
-- Links: a sequência citada é procurada na árvore do tabuleiro (a partir do lance explicado) e, se não estiver lá, em toda a teoria (`theoryMoveTree`), trazendo os lances que levam até ela. Saíram a prévia separada (`Preview`) e a busca em listas de SAN (`resolvePgnOnLines`). Antes do play-out, a linha aberta é descartada quando o usuário volta à posição atual (`keepLine`): se ficasse na lista, mostraria os próximos lances da teoria, justamente a resposta que o drill pede.
-- O lance fora da teoria que espera confirmação aparece no tabuleiro, mas só entra na árvore se o usuário sair da teoria.
+- The board is `ChessBoardView` (click to move, the last move highlighted, a size that fits), and the list is `MoveList` with `BoardControls` and the keyboard.
+- The board's trees: during the presentation, the reference line; in the drill, the line played (`BoardLine {tree, tip}` in the component); in the play-out, `useEngineGame`'s. In each, the tip (`tip`) is the line's current move, and navigation follows it (`useMoveNavigation(tree, tip)`).
+- Looking at another position, the board only shows it; a notice below it leads back to the current position. Hint and arrow only show on the current position.
+- "Why this move?" explains the board's move if it is in theory (`theoryNodes`). When a link in the answer is clicked, the panel stays on that move while the board shows the cited line.
+- Moves outside theory are gold in the list (`MoveList` with `marked`), in the drill and the play-out.
+- Links: the cited sequence is looked for in the board's tree (from the explained move) and, if it is not there, in the whole theory (`theoryMoveTree`), bringing along the moves that lead to it. The separate preview (`Preview`) and the search in lists of SAN (`resolvePgnOnLines`) are gone. Before the play-out, the opened line is dropped when the user goes back to the current position (`keepLine`): if it stayed in the list, it would show the next theory moves, the very answer the drill asks for.
+- The move outside theory awaiting confirmation shows on the board, but only goes into the tree if the user leaves theory.
 
-## Fora do MVP
+## Outside the MVP
 
-- ~~Persistência~~ (feita para quem tem login: `repertoire_progress`, `d353fba`) e repetição espaçada.
-- Repertório próprio via PGN com variantes (mesmo formato de árvore).
-- Explicação da LLM ao errar e relatório da sessão pela LLM.
-- Cache por FEN das análises do Stockfish (débito P2).
+- ~~Persistence~~ (done for signed-in users: `repertoire_progress`, `d353fba`) and spaced repetition.
+- An own repertoire through PGN with variations (same tree format).
+- The LLM explaining a mistake, and a session report by the LLM.
+- A per-FEN cache of Stockfish's analyses (debt P2).
 
-## Verificação ao final
+## Final verification
 
 1. `cd backend && python -m pytest tests -q`.
-2. Swagger: `repertoire/catalog`, `repertoire/tree` (Najdorf), `coach/opening-intro` e `coach/theory-move` com `provider=prompt`.
+2. Swagger: `repertoire/catalog`, `repertoire/tree` (Najdorf), `coach/opening-intro` and `coach/theory-move` with `provider=prompt`.
 3. `cd frontend && yarn lint && yarn build`.
-4. Manual: Najdorf de pretas (drill, variedade do oponente, "por que esse lance?", saída da teoria com Não e com Sim), Ruy Lopez de brancas (orientação, quem joga primeiro) e regressão de Novo jogo e Carregar PGN.
+4. Manual: the Najdorf as Black (drill, opponent variety, "why this move?", leaving theory with No and with Yes), the Ruy Lopez as White (orientation, who moves first), signed in (progress after a reload, play-out in the history) and a regression of New game and Load PGN.

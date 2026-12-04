@@ -1,27 +1,27 @@
-# Guia de Customização
+# Customization guide
 
-Este guia mostra como personalizar o visual do Chess Trainer System.
+This guide shows how to change the look of the Chess Trainer System.
 
-## 🎨 Alterando a Paleta de Cores
+## 🎨 Changing the colour palette
 
-Todas as cores estão definidas em variáveis CSS no arquivo `frontend/src/index.css`:
+Every colour is defined as a CSS variable in `frontend/src/index.css`:
 
 ```css
 :root { 
-  --ink:#111311;        /* Fundo principal */
-  --muted:#8e918c;      /* Texto secundário */
-  --gold:#c99d52;       /* Acento primário */
-  --gold-light:#e8c887; /* Acento secundário */
-  --panel:#191c1a;      /* Fundo dos painéis */
-  --panel-2:#202420;    /* Fundo secundário */
-  --line:#303530;       /* Bordas */
-  --cream:#f4f1e8;      /* Texto principal */
+  --ink:#111311;        /* Main background */
+  --muted:#8e918c;      /* Secondary text */
+  --gold:#c99d52;       /* Primary accent */
+  --gold-light:#e8c887; /* Secondary accent */
+  --panel:#191c1a;      /* Panel background */
+  --panel-2:#202420;    /* Secondary background */
+  --line:#303530;       /* Borders */
+  --cream:#f4f1e8;      /* Main text */
 }
 ```
 
-### Exemplos de Paletas Alternativas
+### Alternative palettes
 
-#### Tema Azul Oceano
+#### Ocean blue
 ```css
 :root { 
   --ink:#0a1628;
@@ -32,7 +32,7 @@ Todas as cores estão definidas em variáveis CSS no arquivo `frontend/src/index
 }
 ```
 
-#### Tema Roxo Místico
+#### Mystic purple
 ```css
 :root { 
   --ink:#1a0d2e;
@@ -43,7 +43,7 @@ Todas as cores estão definidas em variáveis CSS no arquivo `frontend/src/index
 }
 ```
 
-#### Tema Verde Clássico
+#### Classic green
 ```css
 :root { 
   --ink:#0d1a0d;
@@ -54,130 +54,136 @@ Todas as cores estão definidas em variáveis CSS no arquivo `frontend/src/index
 }
 ```
 
-## 🎯 Personalizando Badges de Movimentos
+## 🎯 Classification colours
 
-Localize as classes `.tag` no arquivo `frontend/src/index.css`:
+Each classification has a class for its counter in the report (`.tag.<countClass>`) and one for the move list (`.moves .move-<id>`), both listed in [src/chess/classifications.ts](src/chess/classifications.ts). In `frontend/src/index.css`:
 
 ```css
-.tag.best{background:#5c8bb0;color:#fff}        /* Best Move ★ */
-.tag.great{background:#95bb4a;color:#fff}       /* Great Move ! */
+.tag.great{background:#95bb4a;color:#fff}       /* Best Move counter */
+.tag.best{background:#5c8bb0;color:#fff}        /* Good Move counter */
 .tag.inaccuracy{background:#f0c15c;color:#222}  /* Inaccuracy ?! */
 .tag.mistake{background:#e58f2a;color:#fff}     /* Mistake ? */
 .tag.blunder{background:#ca3431;color:#fff}     /* Blunder ?? */
+
+.moves .move-best{color:#95bb4a}                /* moves in the list, after the game */
+.moves .move-good{color:#7fa8cc}
+.moves .move-inaccuracy{color:#e9bd5a}
 ```
 
-### Exemplo: Badges mais vibrantes
+### Example: brighter badges
 ```css
-.tag.best{background:#0ea5e9;color:#fff}
 .tag.great{background:#22c55e;color:#fff}
+.tag.best{background:#0ea5e9;color:#fff}
 .tag.inaccuracy{background:#f59e0b;color:#000}
 .tag.mistake{background:#ef4444;color:#fff}
 .tag.blunder{background:#dc2626;color:#fff}
 ```
 
-## 🖼️ Customizando o Tabuleiro
+## 🖼️ The board
 
-### Cores das casas
+### Square colours
 
-No arquivo `frontend/src/index.css`, modifique:
+The board is `react-chessboard`, rendered by [src/components/ChessBoardView.tsx](src/components/ChessBoardView.tsx) for every mode. Its squares are coloured through the component's options; add them to the `options` given to `<Chessboard>`:
 
-```css
-.sq.light{background:#e1c890;color:#eee8d7}  /* Casas claras */
-.sq.dark{background:#98733d;color:#2b2115}   /* Casas escuras */
+```tsx
+options={{
+  // ...
+  lightSquareStyle: { backgroundColor: '#e1c890' },
+  darkSquareStyle: { backgroundColor: '#98733d' },
+}}
 ```
 
-### Bordas do tabuleiro
+### Board border
 
 ```css
 .chessboard-container{
   box-shadow:0 14px 35px #0008;
-  border:7px solid #28281f;  /* ← Mude a cor aqui */
+  border:7px solid #28281f;  /* ← change the colour here */
 }
 ```
 
-### Exemplo: Tabuleiro minimalista
+### Example: minimalist board
+```tsx
+lightSquareStyle: { backgroundColor: '#ffffff' },
+darkSquareStyle: { backgroundColor: '#769656' },
+```
 ```css
-.sq.light{background:#ffffff;color:#333}
-.sq.dark{background:#769656;color:#fff}
-
 .chessboard-container{
   box-shadow:0 4px 12px rgba(0,0,0,0.3);
   border:2px solid #333;
 }
 ```
 
-## 📝 Alterando Textos
+## 📝 Changing texts
+
+Interface texts are not written in the components: they live in [src/i18n/locales/](src/i18n/locales), `pt.ts` and `en.ts`. Change a text in both files (TypeScript rejects a key missing from `en.ts`).
 
 ### Branding
 
-No arquivo `frontend/src/ChessTrainerSystem.tsx`, localize:
+The brand is in the header of each screen (`LandingPage`, `GameBoard`, `RepertoireTrainer`, `RepertoirePicker`, `LoadPGNPage`, `ProfilePage`); search the components for:
 
 ```tsx
 <span>chess<span className="gold">trainer</span></span>
 ```
 
-Altere para o nome desejado:
+### The landing page's title
 
-```tsx
-<span>meu<span className="gold">xadrez</span></span>
+In `pt.ts` and `en.ts`, the `landing.title` key (it may hold `<br/>` and `<em>`):
+
+```ts
+title: 'Play better.<br/><em>Understand</em> more.',
 ```
 
-### Título da landing page
+Customised, for example:
 
-```tsx
-<h1>Jogue melhor.<br /><em>Entenda</em> mais.</h1>
+```ts
+title: 'Learn chess.<br/><em>Master</em> the game.',
 ```
 
-Customize para:
+## 🔧 Layout
 
-```tsx
-<h1>Aprenda xadrez.<br /><em>Domine</em> o jogo.</h1>
-```
+### Width of the side panels
 
-## 🔧 Ajustando Layout
-
-### Largura dos painéis laterais
-
-No `frontend/src/index.css`:
+In `frontend/src/index.css`:
 
 ```css
 .game-layout{
   display:grid;
   grid-template-columns:270px minmax(500px,1fr) 330px;
-  /*                     ↑ histórico  ↑ análise */
+  /*                     ↑ history  ↑ board    ↑ coach */
 }
 ```
 
-### Altura máxima do histórico
+### Maximum height of the move list
 
 ```css
 .moves{
   padding:0 11px;
-  max-height:calc(100vh - 400px);  /* ← Ajuste aqui */
+  max-height:calc(100vh - 400px);  /* ← adjust here */
   overflow-y:auto
 }
 ```
 
-## 🎭 Adicionando Animações
+## 🎭 Animations
 
-### Transição suave nos botões
+### Smooth transition on buttons
 
-Adicione ao `frontend/src/index.css`:
+Add to `frontend/src/index.css`:
 
 ```css
 button {
   cursor: pointer;
-  transition: all 0.2s ease;  /* ← Nova linha */
+  transition: all 0.2s ease;  /* ← new line */
 }
 
 .primary-action:hover {
   background: #f1d594;
-  transform: translateY(-2px);  /* ← Efeito de "elevação" */
+  transform: translateY(-2px);  /* ← a "lift" effect */
   box-shadow: 0 12px 30px #b78c4060;
 }
 ```
 
-### Animação de entrada nos badges
+### Badges fading in
 
 ```css
 .tag {
@@ -185,7 +191,7 @@ button {
   padding: 2px 4px;
   border-radius: 3px;
   white-space: nowrap;
-  animation: fadeIn 0.3s ease;  /* ← Nova linha */
+  animation: fadeIn 0.3s ease;  /* ← new line */
 }
 
 @keyframes fadeIn {
@@ -200,9 +206,9 @@ button {
 }
 ```
 
-## 🌙 Modo Claro (Light Mode)
+## 🌙 Light mode
 
-Para criar um tema claro, adicione estas variáveis:
+For a light theme, set these variables (and lighter board squares, as in "Square colours"):
 
 ```css
 :root {
@@ -215,19 +221,16 @@ Para criar um tema claro, adicione estas variáveis:
   --line: #e5e7eb;
   --cream: #1f2937;
 }
-
-.sq.light { background: #f0d9b5; color: #333; }
-.sq.dark { background: #b58863; color: #fff; }
 ```
 
-## 📱 Ajustes para Mobile
+## 📱 Mobile
 
-Os breakpoints já estão configurados, mas você pode ajustar:
+The breakpoints are already set up, but you can adjust them:
 
 ```css
 @media(max-width:780px){
   .hero h1{
-    font-size: 48px;  /* ← Reduza se necessário */
+    font-size: 48px;  /* ← reduce if needed */
     letter-spacing: -2px;
   }
   
@@ -238,16 +241,16 @@ Os breakpoints já estão configurados, mas você pode ajustar:
 }
 ```
 
-## 🎨 Fontes Personalizadas
+## 🎨 Custom fonts
 
-Para usar uma fonte customizada, adicione no `frontend/index.html`:
+To use a custom font, add to `frontend/index.html`:
 
 ```html
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 ```
 
-Depois, no CSS:
+Then, in the CSS:
 
 ```css
 body { 
@@ -259,19 +262,19 @@ body {
 }
 ```
 
-## 🚀 Aplicando as mudanças
+## 🚀 Applying the changes
 
-Após fazer qualquer alteração:
+After any change:
 
-1. Salve o arquivo
-2. O Vite recarregará automaticamente (hot reload)
-3. Veja as mudanças instantaneamente no navegador
+1. Save the file
+2. Vite reloads automatically (hot reload)
+3. See the changes in the browser at once
 
-Não é necessário reiniciar o servidor de desenvolvimento!
+There is no need to restart the development server!
 
-## 💡 Dicas
+## 💡 Tips
 
-- **Use variáveis CSS**: Facilita mudanças globais
-- **Teste em múltiplos tamanhos**: Use as ferramentas do navegador (F12 → responsive mode)
-- **Mantenha contraste**: Garanta legibilidade entre texto e fundo
-- **Gradual é melhor**: Faça uma mudança por vez e teste
+- **Use CSS variables**: they make global changes easy
+- **Test at several sizes**: use the browser's tools (F12 → responsive mode)
+- **Keep the contrast**: make sure text stays readable against its background
+- **Small steps**: make one change at a time and test it

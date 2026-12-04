@@ -1,130 +1,142 @@
-# Changelog da documentação
+# Documentation changelog
 
-Cada entrada registra uma sincronização desta pasta com o código. A mais recente fica no topo.
+Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
-## 2026-12-03 — sincronizado até `51abefc` (branch `refactor/backend-layout`)
+## 2026-12-03 — synced up to `7041105` (branch `integration-layout`)
 
-| Commit(s) | Mudança no código | Documentos atualizados |
+The whole documentation (this folder and `CLAUDE.md`) is now in English, and the files have English names: `02-architecture.md`, `03-flows.md`, `05-technical-notes.md`, `06-ai-guide.md`, `07-repertoire-mode.md`, `architecture.html`. The branch `refactor/backend-layout` was renamed `integration-layout`, carrying every integration phase for a single PR.
+
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| `e11a80f` | O Stockfish incluído é procurado em `backend/stockfish/` (procurava em `backend/services/stockfish/`) | 06 (armadilhas) |
-| `9f55084` | `paths.py`: todos os caminhos de arquivo do backend num módulo | 02, 06 |
-| `33cf9c1` | Aplicação em `backend/app/` (`main.py` no lugar de `chess_trainer_system_server.py`, imports com `app.`); `pyproject.toml` com a configuração do pytest | todos os que citam caminhos do backend; `CLAUDE.md`; README da raiz; HTML |
-| `f74cf62` | `openings.tsv` em `backend/resources/`; `backend/data/` inteira fora do git | 02, 06 |
-| `fc257c3`, `61cdbe5` | CLI renomeado para `cli.py`; passa a pedir o provedor "Somente prompt" | 01 (F11), 02 |
-| `51abefc` | `requirements-dev.txt` (pytest, httpx2, requests) | 05 (A1, A2), 06, `CLAUDE.md`, README da raiz |
+| `e0b0b00` | Removed code nothing used: `countLines`, the `repertoire.tryAgain` key, six CSS rules, `get_move_analysis`'s `time_limit` | 05 (C13), 07 |
+| `a9905f0` | Shared frontend helpers: `gameFromPgn`, `percent`, `isPlyOf` (`chess/utils.ts`), `colorLabel` (`i18n/labels.ts`) | 02, 04, 06, `CLAUDE.md` |
+| `df85e23` | Backend repetition removed: `scored_candidates` (engine), `build_repertoire_tree` uses `opening_lines_of`, `_progress_of` (progress routes) | 02, 04, 06 |
+| `88e3133` | The profile's progress summary in one database query; a test pins its result | 02 (API), 05 (P6) |
+| `7041105` | The repertoire catalog and theory trees built once and cached | 01 (F12), 02, 04, 05 (P6), 06 (pitfalls), `CLAUDE.md`; HTML |
 
-## 2026-12-03 — sincronizado até `b0f4bdd` (branch `feat/repertoire-profile`)
+## 2026-12-03 — synced up to `51abefc` (branch `refactor/backend-layout`)
 
-| Commit(s) | Mudança no código | Documentos atualizados |
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| `ae8f7f4` | No drill, a linha citada aberta a partir da posição atual sai da lista ao voltar a ela (não mostra a resposta) | 06, 07 |
-| `eb6ea2a` | Play-outs do repertório no histórico (`saveFinishedGame`, `gameHistory.ts`), com `Event`, `Opening` e `ECO`; o histórico lê esses cabeçalhos do PGN | 01 (F15, F16), 02 (módulos, API), 03 (3.1), 07 |
-| `e30e080` | Tabela `repertoire_progress` e `/api/users/me/repertoire-progress` (resumo por abertura; `/lines` lista e registra linhas); `line_keys` e `opening_entry` no `repertoire_service`; erro `not_a_line` | 02 (API, banco), 05 (C11), 06; HTML |
-| `d353fba` | O treinador carrega e salva as linhas concluídas (com login) | 01 (F15), 07 |
-| `b0f4bdd` | Seção "Repertório" no perfil, com botão para treinar | 01 (F16), 02, 03 (3.1) |
+| `e11a80f` | The bundled Stockfish is looked for in `backend/stockfish/` (it was looked for in `backend/services/stockfish/`) | 06 (pitfalls) |
+| `9f55084` | `paths.py`: every file path of the backend in one module | 02, 06 |
+| `33cf9c1` | The application in `backend/app/` (`main.py` instead of `chess_trainer_system_server.py`, imports with `app.`); `pyproject.toml` with the pytest configuration | every document citing backend paths; `CLAUDE.md`; root README; HTML |
+| `f74cf62` | `openings.tsv` in `backend/resources/`; `backend/data/` entirely outside git | 02, 06 |
+| `fc257c3`, `61cdbe5` | The CLI renamed to `cli.py`; it asks for the "Prompt only" provider | 01 (F11), 02 |
+| `51abefc` | `requirements-dev.txt` (pytest, httpx2, requests) | 05 (A1, A2), 06, `CLAUDE.md`, root README |
 
-## 2026-12-03 — sincronizado até `d3242e7` (branch `refactor/shared-board`)
+## 2026-12-03 — synced up to `b0f4bdd` (branch `feat/repertoire-profile`)
 
-| Commit(s) | Mudança no código | Documentos atualizados |
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| `3d06a3d` | Ícones, `keepFocusOff` e os campos do formulário de LLM (`LLMProviderFields`) compartilhados | 02 |
-| `68c49ae` | Tabuleiro (`ChessBoardView`) e navegação (`useMoveNavigation`) extraídos do `GameBoard` | 02, 04, 06 |
-| `adc9f50` | Blocos de precisão e contagem por classificação (`StatsSummary`) usados pelo relatório, pelo play-out e pelo resumo da sessão | 02 |
-| `2cc6e01`, `402e676` | `POST /api/coach/translate`; `useCoachTexts` guarda cada texto do treinador por idioma e traduz os que estão na tela ao trocar de idioma (`CoachTextView`, `MoveCoachPanel`) | 01 (F7, F18), 02 (API, módulos), 03 (3.10), 04, 06; HTML |
-| `940a5cd`, `c09532a` | Coordenadas desenhadas uma vez; seletor de idioma no cabeçalho de cada tela | 01 (F18), 02 |
-| `b7cc78f` | `useEngineGame`: a partida contra o Stockfish do treino e do play-out do repertório (o play-out passa a registrar `grace_applied`) | 02, 03 (3.3, 3.4), 04, 05 (C10), 06, 07; HTML |
-| `d3242e7` | O repertório usa o tabuleiro, a lista de lances, a navegação e os links da árvore; "por que esse lance?" segue o lance do tabuleiro; lances fora da teoria em dourado. Fim da prévia separada e de `resolvePgnOnLines`/`moveToUci` | 01 (F8, F15, F17), 02, 05 (C1, C10), 06, 07; `CLAUDE.md` |
+| `ae8f7f4` | In the drill, a cited line opened from the current position leaves the list when the user goes back to it (it does not show the answer) | 06, 07 |
+| `eb6ea2a` | Repertoire play-outs in the history (`saveFinishedGame`, `gameHistory.ts`), with `Event`, `Opening` and `ECO`; the history reads those headers from the PGN | 01 (F15, F16), 02 (modules, API), 03 (3.1), 07 |
+| `e30e080` | The `repertoire_progress` table and `/api/users/me/repertoire-progress` (summary per opening; `/lines` lists and records lines); `line_keys` and `opening_entry` in `repertoire_service`; the `not_a_line` error | 02 (API, database), 05 (C11), 06; HTML |
+| `d353fba` | The trainer loads and saves the completed lines (signed in) | 01 (F15), 07 |
+| `b0f4bdd` | A "Repertoire" section in the profile, with a button to train | 01 (F16), 02, 03 (3.1) |
 
-## 2026-12-03 — sincronizado até `f4a4098` (branch `feat/i18n`)
+## 2026-12-03 — synced up to `d3242e7` (branch `refactor/shared-board`)
 
-| Commit(s) | Mudança no código | Documentos atualizados |
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| `bbe934a` | Prompts escritos uma vez, em inglês, com a instrução do idioma da resposta (`services/language.py`), que vem do `Accept-Language` | 01 (F18), 02, 04, 05 (D1), 06 (mapa, convenções), `CLAUDE.md` |
-| `ed8d70b` | react-i18next com mensagens tipadas; o cliente envia o idioma | 02, 04, 06 |
-| `5228d6d` | Erros com código (`ApiError`), traduzidos no frontend; `errorText` único | 02 (API), 04, 05 (C8), 06 |
-| `052dda2` | Seletor PT \| EN e idioma salvo no perfil (`user_preferences`) | 01, 02 (banco, API), 03 (3.10) |
-| `f44ec9a` | Classificações, términos e rótulos compartilhados entre as telas | 02, 04 |
-| `5ca2626` … `f4a4098` | Todas as telas traduzidas; espaço para o seletor no painel do treinador | 01 (F18), 06 |
+| `3d06a3d` | Shared icons, `keepFocusOff` and the LLM form's fields (`LLMProviderFields`) | 02 |
+| `68c49ae` | The board (`ChessBoardView`) and navigation (`useMoveNavigation`) taken out of `GameBoard` | 02, 04, 06 |
+| `adc9f50` | Accuracy and count-per-classification blocks (`StatsSummary`) used by the report, the play-out and the session summary | 02 |
+| `2cc6e01`, `402e676` | `POST /api/coach/translate`; `useCoachTexts` keeps each coach text per language and translates the ones on screen when the language changes (`CoachTextView`, `MoveCoachPanel`) | 01 (F7, F18), 02 (API, modules), 03 (3.10), 04, 06; HTML |
+| `940a5cd`, `c09532a` | Coordinates drawn once; the language switcher in each screen's header | 01 (F18), 02 |
+| `b7cc78f` | `useEngineGame`: the game against Stockfish of training and the repertoire's play-out (the play-out records `grace_applied` too) | 02, 03 (3.3, 3.4), 04, 05 (C10), 06, 07; HTML |
+| `d3242e7` | The repertoire uses the tree's board, move list, navigation and links; "why this move?" follows the board's move; moves outside theory in gold. The separate preview, `resolvePgnOnLines` and `moveToUci` are gone | 01 (F8, F15, F17), 02, 05 (C1, C10), 06, 07; `CLAUDE.md` |
 
-## 2026-12-03 — sincronizado até `201052c` (branch `refactor/coach-settings`)
+## 2026-12-03 — synced up to `f4a4098` (branch `feat/i18n`)
 
-Primeira sincronização depois dos merges na `develop`; cobre também o que entrou por outras branches sem passar por esta pasta.
-
-| Commit(s) | Mudança no código | Documentos atualizados |
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| PR #5 (`39afe66` … `9395507`) | Navegação: árvore de lances com cursor, botões e teclado, variantes na análise, destaque do lance, mover clicando, tabuleiro que cabe na tela, painel do treinador acima do relatório | 01 (F3, F7, F8), 02, 03, 04, 06 |
-| PR #7 (`7532b78`, `83861b9`) | Conta e perfil: banco SQL, login por token, perfil e foto, histórico de partidas, amigos e presença, configuração de LLM salva com a chave criptografada; `HomePage.tsx` removido | 01 (F9, F16), 02 (contexto, módulos, API, banco), 03 (3.1), 04, 05 (C4, C11, segurança), 06 |
-| PR #9 (`0c6296a`, `e25f3a3`, `ab665b6`) | Treinador cita lances em PGN numerado, e eles viram links (treino, análise e repertório) | 01 (F17), 02, 06, 07 |
-| `7ac7236` | Banco dos testes isolado num `conftest.py` | 01 (F14), 06 (convenções) |
-| `4694e18` | Rotas agrupadas: `/engine` (só ele roda o Stockfish), `/coach` (só ele chama a LLM, recebe a análise pronta, responde `{text}`), `/report`, `/repertoire`; um router por grupo e contratos em `schemas.py` | todos; HTML; `CLAUDE.md`; README da raiz |
-| `b60ea63` | Cliente único da API no frontend (`src/api/`), tipos compartilhados, árvore guarda a análise no formato da API | 02, 04, 05 (C2, C3), 06 |
-| `201052c` | `useCoachSettings`: configuração de LLM do perfil reconhecida em todos os modos | 01 (F9), 02, 03 (3.9), 06 |
+| `bbe934a` | Prompts written once, in English, with the instruction on the answer's language (`services/language.py`), which comes from `Accept-Language` | 01 (F18), 02, 04, 05 (D1), 06 (map, conventions), `CLAUDE.md` |
+| `ed8d70b` | react-i18next with typed messages; the client sends the language | 02, 04, 06 |
+| `5228d6d` | Coded errors (`ApiError`), translated in the frontend; a single `errorText` | 02 (API), 04, 05 (C8), 06 |
+| `052dda2` | PT \| EN switcher and the language saved in the profile (`user_preferences`) | 01, 02 (database, API), 03 (3.10) |
+| `f44ec9a` | Classifications, terminations and labels shared between screens | 02, 04 |
+| `5ca2626` … `f4a4098` | Every screen translated; room for the switcher in the coach panel | 01 (F18), 06 |
 
-## 2026-11-12 — sincronizado até `3d79911` (branch `feat/learn-repertoire`)
+## 2026-12-03 — synced up to `201052c` (branch `refactor/coach-settings`)
 
-| Commit | Mudança no código | Documentos atualizados |
+The first sync after the merges into `develop`; it also covers what came in through other branches without going through this folder.
+
+| Commit(s) | Change in the code | Documents updated |
 |---|---|---|
-| `3d79911` fix: let the repertoire drill hand over to Stockfish at any point | Correções do primeiro teste manual: progresso recolhido por padrão, botão "Jogar contra o Stockfish a partir daqui" no drill, resumo da sessão com "voltar de onde parei" e "jogar a posição atual" | README, 01 (F15), 07 (seção "Correções do primeiro teste manual"), HTML |
+| PR #5 (`39afe66` … `9395507`) | Navigation: a tree of moves with a cursor, buttons and keyboard, variations in analysis, the move highlighted, click to move, a board that fits the screen, the coach panel above the report | 01 (F3, F7, F8), 02, 03, 04, 06 |
+| PR #7 (`7532b78`, `83861b9`) | Account and profile: SQL database, login by token, profile and photo, game history, friends and presence, saved LLM settings with the key encrypted; `HomePage.tsx` removed | 01 (F9, F16), 02 (context, modules, API, database), 03 (3.1), 04, 05 (C4, C11, security), 06 |
+| PR #9 (`0c6296a`, `e25f3a3`, `ab665b6`) | The coach cites moves in numbered PGN, and they become links (training, analysis and repertoire) | 01 (F17), 02, 06, 07 |
+| `7ac7236` | The tests' database isolated in a `conftest.py` | 01 (F14), 06 (conventions) |
+| `4694e18` | Routes grouped: `/engine` (the only one that runs Stockfish), `/coach` (the only one that calls the LLM, receives the analysis ready, answers `{text}`), `/report`, `/repertoire`; one router per group and contracts in `schemas.py` | all; HTML; `CLAUDE.md`; root README |
+| `b60ea63` | A single API client in the frontend (`src/api/`), shared types, the tree keeps the analysis in the API's format | 02, 04, 05 (C2, C3), 06 |
+| `201052c` | `useCoachSettings`: the profile's LLM settings recognised in every mode | 01 (F9), 02, 03 (3.9), 06 |
 
-## 2026-11-11 — sincronizado até `beca22e` (branch `feat/learn-repertoire`)
+## 2026-11-12 — synced up to `3d79911` (branch `feat/learn-repertoire`)
 
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `beca22e` feat: show repertoire progress per variation and train a chosen line | Painel de progresso (geral e por variante/subvariante, linhas concluídas e pendentes) e treino de uma linha escolhida | README, 01 (F15), 06 (mapa), 07 (nova seção "Progresso por variante"), HTML |
+| `3d79911` fix: let the repertoire drill hand over to Stockfish at any point | Fixes from the first manual test: progress collapsed by default, a "Play against Stockfish from here" button in the drill, a session summary with "go back to where I was" and "play the current position" | README, 01 (F15), 07 (section "Fixes from the first manual test"), HTML |
 
-## 2026-11-11 — sincronizado até `0eedac7` (branch `feat/learn-repertoire`)
+## 2026-11-11 — synced up to `beca22e` (branch `feat/learn-repertoire`)
 
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `0eedac7` feat: let the coach present the opening and explain theory moves | `POST /api/repertoire/intro` e `/explain-move`; `opening_overview`, `theory_move_context`, `get_position_analysis`; prompts em português; fase `intro` e painel "Por que esse lance?" no frontend; testes com o Stockfish substituído | README, 01 (F15, testes), 02 (API, módulos, componentes), 03 (sequência do explain-move), 05 (D1), 06 (mapa, convenções), 07 (Fases 4 e 6), HTML, `CLAUDE.md` |
+| `beca22e` feat: show repertoire progress per variation and train a chosen line | Progress panel (overall and per variation/subvariation, completed and pending lines) and training of a chosen line | README, 01 (F15), 06 (map), 07 (new section "Progress per variation"), HTML |
 
-Com isso o modo repertório está completo (Fase 6); falta só o teste manual no navegador.
+## 2026-11-11 — synced up to `0eedac7` (branch `feat/learn-repertoire`)
 
-## 2026-11-11 — sincronizado até `7bcd979` (branch `feat/learn-repertoire`)
-
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `7bcd979` feat: play on against Stockfish when the repertoire line ends | Partida real contra o Stockfish depois da teoria (Fase 5 adiantada): respostas via `/engine-move`, análise dos lances fora da teoria, precisão via `/game-stats`, opções de continuação abaixo do tabuleiro | README, 01 (F15), 02 (componentes), 03 (3.7, sequência do playout), 07 (Fase 5), HTML |
+| `0eedac7` feat: let the coach present the opening and explain theory moves | `POST /api/repertoire/intro` and `/explain-move`; `opening_overview`, `theory_move_context`, `get_position_analysis`; prompts in Portuguese; the `intro` phase and the "Why this move?" panel in the frontend; tests with Stockfish replaced | README, 01 (F15, tests), 02 (API, modules, components), 03 (explain-move sequence), 05 (D1), 06 (map, conventions), 07 (Phases 4 and 6), HTML, `CLAUDE.md` |
 
-## 2026-11-11 — sincronizado até `c86cf8e` (branch `feat/learn-repertoire`)
+With that the repertoire mode is complete (Phase 6); only the manual browser test is missing.
 
-| Commit | Mudança no código | Documentos atualizados |
+## 2026-11-11 — synced up to `7bcd979` (branch `feat/learn-repertoire`)
+
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `c86cf8e` feat: drill repertoire lines with a confirmation before leaving theory | Drill completo (`drill.ts` + `RepertoireTrainer`), modal ao sair da teoria com avaliação do Stockfish, dica/seta, resumo da sessão; `playout` provisório; utilitários em `chess/utils.ts` | README, 02 (componentes), 03 (3.7 nova; decisão do motor virou 3.8), 04 (padrões do frontend), 06 (mapa), 07 (Fase 3), HTML |
+| `7bcd979` feat: play on against Stockfish when the repertoire line ends | A real game against Stockfish after theory (Phase 5 brought forward): replies through `/engine-move`, analysis of the moves outside theory, accuracy through `/game-stats`, continuation options below the board | README, 01 (F15), 02 (components), 03 (3.7, playout sequence), 07 (Phase 5), HTML |
 
-## 2026-11-11 — sincronizado até `49cd306` (branch `feat/learn-repertoire`)
+## 2026-11-11 — synced up to `c86cf8e` (branch `feat/learn-repertoire`)
 
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `36f0327` chore: name the browser tab and mention the LLM on the landing page | Título da aba e legenda da tela inicial (alterações locais que estavam pendentes) | README (nenhuma alteração pendente) |
-| `49cd306` feat: add the learn-repertoire entry point and opening picker | Botão "Aprender repertório", `RepertoirePicker`, `RepertoireTrainer` (por enquanto só carrega a árvore), cliente tipado `repertoire/api.ts`, telas novas no `App` | 02 (componentes, telas), 03 (navegação), 07 (Fase 2 concluída), README, HTML |
+| `c86cf8e` feat: drill repertoire lines with a confirmation before leaving theory | The full drill (`drill.ts` + `RepertoireTrainer`), a dialog before leaving theory with Stockfish's evaluation, hint/arrow, session summary; a placeholder `playout`; helpers in `chess/utils.ts` | README, 02 (components), 03 (new 3.7; the engine's decision became 3.8), 04 (frontend patterns), 06 (map), 07 (Phase 3), HTML |
 
-Também: 05 (A5) registra que o provedor Ollama foi removido de propósito e está planejado para depois.
+## 2026-11-11 — synced up to `49cd306` (branch `feat/learn-repertoire`)
 
-## 2026-11-11 — sincronizado até `a719b4c` (branch `feat/learn-repertoire`)
-
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `a719b4c` feat: add repertoire catalog and theory tree endpoints | Novo `repertoire_service` com catálogo (família → variante, cor sugerida) e árvore de teoria; `GET /api/repertoire/catalog` e `GET /api/repertoire/tree`; índice de aberturas virou `OpeningsIndex(named, book, lines)` | README, 01 (F15, testes), 02 (módulos, API, dependências), 04 (trie, índice tipado), 05 (A7), 06 (mapa, contratos), HTML |
+| `36f0327` chore: name the browser tab and mention the LLM on the landing page | The tab's title and the home screen's caption (local changes that were pending) | README (no pending changes) |
+| `49cd306` feat: add the learn-repertoire entry point and opening picker | A "Learn repertoire" button, `RepertoirePicker`, `RepertoireTrainer` (for now it only loads the tree), the typed client `repertoire/api.ts`, new screens in `App` | 02 (components, screens), 03 (navigation), 07 (Phase 2 done), README, HTML |
 
-Também nesta sincronização:
+Also: 05 (A5) records that the Ollama provider was removed on purpose and is planned for later.
 
-- Criado [07-repertoire-mode.md](07-repertoire-mode.md) com o plano aprovado do novo modo e a tabela de status por fase.
-- Corrigida a menção ao provedor Ollama: a alteração local nunca foi commitada e não está mais no código (05, A5).
-- [CLAUDE.md](../CLAUDE.md) passa a apontar para o trabalho em andamento.
+## 2026-11-11 — synced up to `a719b4c` (branch `feat/learn-repertoire`)
 
-## 2026-11-11 — sincronizado até `2ab6da0`
-
-Commits cobertos: `5ceeb35`, `2247f0c`, `2ab6da0`.
-
-| Commit | Mudança no código | Documentos atualizados |
+| Commit | Change in the code | Documents updated |
 |---|---|---|
-| `5ceeb35` perf: preload the openings dataset when the server starts | `lifespan` do FastAPI dispara uma *thread* que indexa `openings.tsv` (~5 s) ao iniciar; `load_openings` passou de `@lru_cache` para cache global + `threading.Lock` (`build_openings_index` faz o trabalho) | 01 (F12), 02, 04, HTML |
-| `2247f0c` feat: analyse the engine's moves during training games | Lances do motor são classificados em segundo plano assim que jogados (`analyseInBackground`); no fim, `analyseMoves` só reprocessa falhas; `requestEngineAnalysis(move)` deriva ply/cor do `Move` (corrige *closure* desatualizada) | 01 (F3, F4), 02, 03 (3.2, 3.3, 3.4), 04, 05 (P1, P2, P4), HTML |
-| `2ab6da0` feat: split the game report into stats and the coach's narrative | Novo `POST /api/game-stats` (determinístico); `POST /api/game-report` recebe `stats` e devolve só `report`, com erros HTTP 400/502/500 (antes: `report_error` em HTTP 200); frontend com estados `stats` e `coach: CoachReport` e `ReportContext` para reenviar só a narrativa | 01 (F6, F14), 02 (API, modelo de dados), 03 (3.2, 3.4, 3.5), 04, 05 (C6, C9), HTML |
+| `a719b4c` feat: add repertoire catalog and theory tree endpoints | A new `repertoire_service` with a catalog (family → variation, suggested colour) and a theory tree; `GET /api/repertoire/catalog` and `GET /api/repertoire/tree`; the openings index became `OpeningsIndex(named, book, lines)` | README, 01 (F15, tests), 02 (modules, API, dependencies), 04 (trie, typed index), 05 (A7), 06 (map, contracts), HTML |
 
-Também nesta sincronização: criados [06-ai-guide.md](06-ai-guide.md) e este changelog; quadro de sincronização adicionado ao [README.md](README.md); criado o [CLAUDE.md](../CLAUDE.md) na raiz, que aponta para o guia e é carregado automaticamente pelo Claude Code.
+Also in this sync:
 
-## 2026-11-11 — versão inicial, até `3d0bcf8`
+- Created [07-repertoire-mode.md](07-repertoire-mode.md) with the approved plan of the new mode and the status table per phase.
+- Fixed the mention of the Ollama provider: the local change was never committed and is no longer in the code (05, A5).
+- [CLAUDE.md](../CLAUDE.md) points to the work in progress.
 
-Primeira versão da documentação, extraída da leitura do código: features, arquitetura, fluxos, design patterns e observações técnicas.
+## 2026-11-11 — synced up to `2ab6da0`
+
+Commits covered: `5ceeb35`, `2247f0c`, `2ab6da0`.
+
+| Commit | Change in the code | Documents updated |
+|---|---|---|
+| `5ceeb35` perf: preload the openings dataset when the server starts | FastAPI's `lifespan` starts a *thread* that indexes `openings.tsv` (~5 s) at startup; `load_openings` went from `@lru_cache` to a global cache + `threading.Lock` (`build_openings_index` does the work) | 01 (F12), 02, 04, HTML |
+| `2247f0c` feat: analyse the engine's moves during training games | The engine's moves are classified in the background as soon as they are played (`analyseInBackground`); at the end, `analyseMoves` only retries failures; `requestEngineAnalysis(move)` derives the ply/colour from the `Move` (fixes a stale *closure*) | 01 (F3, F4), 02, 03 (3.2, 3.3, 3.4), 04, 05 (P1, P2, P4), HTML |
+| `2ab6da0` feat: split the game report into stats and the coach's narrative | A new `POST /api/game-stats` (deterministic); `POST /api/game-report` receives `stats` and returns only `report`, with HTTP errors 400/502/500 (before: `report_error` in an HTTP 200); the frontend with `stats` and `coach: CoachReport` states and a `ReportContext` to resend only the narrative | 01 (F6, F14), 02 (API, data model), 03 (3.2, 3.4, 3.5), 04, 05 (C6, C9), HTML |
+
+Also in this sync: created [06-ai-guide.md](06-ai-guide.md) and this changelog; a sync table added to [README.md](README.md); created the root [CLAUDE.md](../CLAUDE.md), which points to the guide and is loaded automatically by Claude Code.
+
+## 2026-11-11 — initial version, up to `3d0bcf8`
+
+The documentation's first version, taken from reading the code: features, architecture, flows, design patterns and technical notes.

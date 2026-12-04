@@ -1,268 +1,275 @@
-# 01 — Catálogo de features
+# 01 — Feature catalog
 
-Funcionalidades extraídas da leitura do código. Cada item indica onde está implementado e os parâmetros que governam o comportamento.
+Features found by reading the code. Each item says where it is implemented and which parameters govern its behaviour.
 
-## Visão geral
+## Overview
 
 ```mermaid
 mindmap
   root((Chess Trainer))
-    Novo jogo
-      Escolha de cor
-      Partida de treino vs Stockfish
-        Modo leniente na abertura
-        Variedade de lances
-      Análise contínua dos dois lados
-      Feedback oculto até o fim
-      Encerrar partida
-    Carregar PGN
-      Colar texto ou upload
-      Escolha do lado jogado
-      Análise automática em lote
-    Análise
-      Classificação de lances
-      Precisão por lance e por fase
-      Temas táticos dos erros
-      Abertura e desvio da teoria
-      Momentos-chave
-    Navegação
-      Botões e teclado
-      Variantes na análise
-      Mover clicando
-    Treinador LLM
-      Relatório pós-partida
-      Explicação de lance do usuário
-      Explicação de lance do oponente
-      Lances citados viram links
-      Modo somente prompt
-    Aprender repertório
-      Catálogo Lichess
-      Árvore de teoria
-      Drill e partida a partir da posição
-    Conta e perfil
-      Cadastro e login
-      Histórico de partidas
-      Amigos e presença
-      Configuração de LLM salva
-    Idioma
-      Português e inglês
-      Seletor e perfil
-      Treinador no idioma escolhido
-      Tradução dos textos já na tela
-    Configuração
-      BYOK por provedor
-      Catálogo de provedores do backend
-    Ferramentas
-      CLI de análise
-      Testes pytest
-      Pré-carga das aberturas
+    New game
+      Colour choice
+      Training game vs Stockfish
+        Lenient opening
+        Move variety
+      Both sides analysed during the game
+      Feedback hidden until the end
+      End game
+    Load PGN
+      Paste text or upload
+      Side played
+      Batch analysis
+    Analysis
+      Move classification
+      Accuracy per move and per phase
+      Tactical themes of mistakes
+      Opening and leaving theory
+      Key moments
+    Navigation
+      Buttons and keyboard
+      Variations in analysis
+      Click to move
+    LLM coach
+      Post-game report
+      User move explanation
+      Opponent move explanation
+      Cited moves become links
+      Prompt-only mode
+    Learn repertoire
+      Lichess catalog
+      Theory tree
+      Drill and game from the position
+    Account and profile
+      Sign up and log in
+      Game history
+      Repertoire progress
+      Friends and presence
+      Saved LLM settings
+    Language
+      Portuguese and English
+      Switcher and profile
+      Coach in the chosen language
+      Translation of texts on screen
+    Settings
+      BYOK per provider
+      Provider catalog from the backend
+    Tools
+      Analysis CLI
+      pytest tests
+      Openings preload
 ```
 
 ---
 
-## F1. Tela inicial
+## F1. Home screen
 
-- Três caminhos: **Novo jogo**, **Carregar PGN** e **Aprender repertório** ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx)), além de **Entrar** (ou o atalho para o perfil, com login).
-- Navegação entre telas controlada por um estado `screen` em [App.tsx](../frontend/src/App.tsx) (ver [03-flows.md](03-flows.md), 3.1).
+- Three paths: **New game**, **Load PGN** and **Learn repertoire** ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx)), plus **Sign in** (or the shortcut to the profile, when signed in).
+- Screen navigation is driven by a `screen` state in [App.tsx](../frontend/src/App.tsx) (see [03-flows.md](03-flows.md), 3.1).
 
-## F2. Escolha de cor
+## F2. Colour choice
 
-- Modal reutilizado nos dois fluxos ([ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx)).
-- Em **Novo jogo**: "com qual cor você quer jogar". Em **PGN importado**: "com quais peças você jogou" — define quais lances são do usuário e serão analisados no relatório.
-- Tabuleiro é orientado conforme a cor escolhida.
+- A modal reused by both flows ([ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx)).
+- In **New game**: "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report.
+- The board is oriented according to the chosen colour.
 
-## F3. Partida de treino contra o Stockfish
+## F3. Training game against Stockfish
 
-Implementado em [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (modo `training`) e [engine_service.py](../backend/app/services/engine_service.py) (`get_engine_move`).
+Implemented in [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (`training` mode), [useEngineGame.ts](../frontend/src/useEngineGame.ts) and [engine_service.py](../backend/app/services/engine_service.py) (`get_engine_move`).
 
-- O usuário move peças arrastando ou clicando na peça e depois na casa (desde `3cfb08a`, com as casas possíveis marcadas); `chess.js` valida o lance localmente antes de qualquer chamada ao servidor. Promoção é sempre para dama.
-- Se o usuário joga de pretas, o motor faz o primeiro lance automaticamente.
-- O motor responde via `POST /api/engine/move` com `training: true`, profundidade 20.
-- **Modo leniente (grace)** — nos primeiros `GRACE_FULLMOVES = 12` lances, se o melhor lance do motor levaria a sua chance de vitória acima de `GRACE_WIN_CAP = 70%`, ele escolhe o candidato mais forte que fique entre `GRACE_WIN_FLOOR = 50%` e 70%. Objetivo: não punir de imediato os erros iniciais de quem está aprendendo, sem nunca entregar a partida. Quando isso acontece, o lance do usuário é marcado (`lenient_plies`) e o relatório avisa que aquele erro era real.
-- **Variedade** — para não repetir sempre a mesma linha, o motor sorteia entre os candidatos (MultiPV = 3) cuja chance de vitória esteja a até 3,0 p.p. do melhor (até o lance 10) ou 1,5 p.p. (depois). Mate forçado é sempre jogado.
-- **Análise contínua, feedback oculto** — cada lance, do usuário *e* do motor, é classificado em segundo plano assim que é jogado (enquanto o usuário pensa no próximo). Durante a partida não aparecem badges nem análise; o painel informa que o sistema está avaliando o nível do jogador. Tudo é revelado no fim.
-- **Fim de partida** — detectado automaticamente (xeque-mate, afogamento, tripla repetição, material insuficiente, empate) ou pelo botão **Encerrar partida** (abandono), que pede confirmação num diálogo do próprio app (`095e1cc`).
-- Com login, a partida terminada vai para o histórico do perfil (F16).
+- The user moves pieces by dragging, or by clicking the piece and then the square (since `3cfb08a`, with the possible squares marked); `chess.js` validates the move locally before any call to the server. Promotion is always to a queen.
+- If the user plays Black, the engine makes the first move automatically.
+- The engine answers through `POST /api/engine/move` with `training: true`, depth 20.
+- **Lenient mode (grace)** — in the first `GRACE_FULLMOVES = 12` moves, if the engine's best move would take its win chance above `GRACE_WIN_CAP = 70%`, it picks the strongest candidate between `GRACE_WIN_FLOOR = 50%` and 70%. Goal: not to punish a learner's early mistakes at once, without ever throwing the game. When that happens, the user's move is marked (`lenient_plies`) and the report warns that the mistake was real.
+- **Variety** — so as not to repeat the same line every time, the engine draws among the candidates (MultiPV = 3) whose win chance is within 3.0 p.p. of the best (up to move 10) or 1.5 p.p. (afterwards). A forced mate is always played.
+- **Continuous analysis, hidden feedback** — every move, the user's *and* the engine's, is classified in the background as soon as it is played (while the user thinks about the next one). During the game no badges or analysis show; the panel says the system is assessing the player's level. Everything is revealed at the end.
+- **End of game** — detected automatically (checkmate, stalemate, threefold repetition, insufficient material, draw) or through the **End game** button (resignation), which asks for confirmation in the app's own dialog (`095e1cc`).
+- Signed in, the finished game goes to the profile's history (F16).
 
-## F4. Classificação de lances (motor)
+## F4. Move classification (engine)
 
-[engine_service.py](../backend/app/services/engine_service.py) — `get_move_analysis` e `get_move_classification`. Exposto em `POST /api/engine/analysis`.
+[engine_service.py](../backend/app/services/engine_service.py) — `get_move_analysis` and `get_move_classification`. Exposed at `POST /api/engine/analysis`.
 
-1. Stockfish avalia a posição **antes** e **depois** do lance (profundidade 20 cada).
-2. A avaliação em centipawns, do ponto de vista de quem jogou, é convertida em probabilidade de vitória por uma sigmoide (mesma curva usada pelo Lichess):
-   `Win% = 50 + 50 · (2 / (1 + e^(−0,00368208·cp)) − 1)`; mate vale ±10000 cp.
-3. `delta = max(0, Win%_antes − Win%_depois)` é a perda de chance de vitória causada pelo lance.
+1. Stockfish evaluates the position **before** and **after** the move (depth 20 each).
+2. The evaluation in centipawns, from the mover's point of view, is turned into a win probability by a sigmoid (the same curve Lichess uses):
+   `Win% = 50 + 50 · (2 / (1 + e^(−0.00368208·cp)) − 1)`; a mate counts as ±10000 cp.
+3. `delta = max(0, Win%_before − Win%_after)` is the win chance the move lost.
 
-| Classificação | Regra | Badge |
+| Classification | Rule | Badge |
 |---|---|---|
-| Best Move | lance igual ao 1º lance da linha principal do Stockfish | `!` |
+| Best Move | the move equals the first move of Stockfish's main line | `!` |
 | Good Move | delta ≤ 5 | `★` |
 | Inaccuracy | 5 < delta ≤ 12 | `?!` |
 | Mistake | 12 < delta ≤ 25 | `?` |
 | Blunder | delta > 25 | `??` |
 
-Quando cada lance é classificado:
+When each move is classified:
 
-| Situação | Lances do usuário | Lances do oponente |
+| Situation | User's moves | Opponent's moves |
 |---|---|---|
-| Partida de treino | em segundo plano, logo após o lance | em segundo plano, logo após o lance do motor (desde `2247f0c`) |
-| Fim da partida de treino | só os que falharam são reanalisados | só os que falharam são reanalisados, em paralelo com o relatório |
-| PGN importado | em lote, com barra de progresso, antes do relatório | em lote, em segundo plano, depois que o relatório começa |
+| Training game | in the background, right after the move | in the background, right after the engine's move (since `2247f0c`) |
+| End of a training game | only the ones that failed are analysed again | only the ones that failed are analysed again, alongside the report |
+| Imported PGN | in a batch, with a progress bar, before the report | in a batch, in the background, once the report starts |
 
-As classificações dos dois lados colorem os lances do histórico (com o glifo da classificação, `a0ffa0f`) e permitem pedir a explicação de qualquer lance.
+The classifications of both sides colour the moves in the history (with the classification's glyph, `a0ffa0f`) and let the user ask for an explanation of any move.
 
-## F5. Importação de PGN
+## F5. PGN import
 
-[LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx), [App.tsx](../frontend/src/App.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (modo `review`).
+[LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx), [App.tsx](../frontend/src/App.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (`review` mode).
 
-- PGN colado em texto ou carregado de arquivo `.pgn`/`.txt`; validado com `chess.js` antes de avançar.
-- O histórico é reconstruído lance a lance; nomes dos jogadores vêm dos cabeçalhos `White`/`Black`.
-- A partida já começa no estado "encerrada": todos os lances do usuário são analisados automaticamente com **concorrência 2** e barra de progresso ("Analisando seus lances: X de Y"), depois o relatório é gerado (`imported: true`), e em paralelo os lances do oponente são classificados.
+- PGN pasted as text or loaded from a `.pgn`/`.txt` file; validated with `chess.js` before going on.
+- The history is rebuilt move by move; the players' names come from the `White`/`Black` headers.
+- The game starts as "finished": all the user's moves are analysed automatically with **concurrency 2** and a progress bar ("Analysing your moves: X of Y"), then the report is generated (`imported: true`), and the opponent's moves are classified alongside.
 
-## F6. Relatório pós-partida
+## F6. Post-game report
 
-Cálculo em [report_service.py](../backend/app/services/report_service.py) e [openings_service.py](../backend/app/services/openings_service.py); exibição em [GameReport.tsx](../frontend/src/components/GameReport.tsx).
+Computed in [report_service.py](../backend/app/services/report_service.py) and [openings_service.py](../backend/app/services/openings_service.py); shown in [GameReport.tsx](../frontend/src/components/GameReport.tsx).
 
-Exige pelo menos 3 lances analisados do usuário. Desde o commit `2ab6da0`, é dividido em **duas requisições sequenciais**, para que as estatísticas apareçam na tela sem esperar a LLM:
+It needs at least 3 analysed user moves. Since commit `2ab6da0` it is split into **two sequential requests**, so the statistics show without waiting for the LLM:
 
-1. `POST /api/report/stats` — parte determinística, rápida, sem LLM. Assim que responde, a tela mostra estatísticas e classificações.
-2. `POST /api/coach/report` — recebe as estatísticas já calculadas e devolve só a narrativa do treinador. O botão **Gerar novamente** reenvia apenas esta requisição.
+1. `POST /api/report/stats` — the deterministic part, fast, no LLM. As soon as it answers, the screen shows the statistics and classifications.
+2. `POST /api/coach/report` — receives the statistics already computed and returns only the coach's narrative. The **Generate again** button resends only this request.
 
-**a) Estatísticas determinísticas (`/api/report/stats`)**
+**a) Deterministic statistics (`/api/report/stats`)**
 
-| Métrica | Como é calculada |
+| Metric | How it is computed |
 |---|---|
-| Precisão por lance | Fórmula do Lichess: `103,1668·e^(−0,04354·delta) − 3,1669`, limitada a [0, 100] |
-| Precisão média | Média das precisões dos lances analisados |
-| Contagem por classificação | Best / Good / Inaccuracy / Mistake / Blunder |
-| Fase do jogo | `endgame` se material não-peão total ≤ 26; `opening` até o lance 10; senão `middlegame` |
-| Estatísticas por fase | Lances, precisão e erros em abertura, meio-jogo e final |
-| Temas táticos dos erros | `hung_piece`, `missed_capture`, `missed_check`, `missed_mate`, `allowed_mate`, `walked_into_tactic` — calculados com `python-chess` a partir das posições e da linha do Stockfish |
-| Momentos-chave | Os 3 erros com maior perda de Win%, com FEN, melhor lance, linha ideal e refutação |
-| Abertura | ECO + nome, linha de referência, lances dentro da teoria, onde e por quem a partida saiu da teoria e quais lances teóricos existiam |
+| Accuracy per move | Lichess formula: `103.1668·e^(−0.04354·delta) − 3.1669`, clamped to [0, 100] |
+| Average accuracy | Mean of the analysed moves' accuracies |
+| Count per classification | Best / Good / Inaccuracy / Mistake / Blunder |
+| Game phase | `endgame` if the total non-pawn material ≤ 26; `opening` up to move 10; otherwise `middlegame` |
+| Statistics per phase | Moves, accuracy and mistakes in the opening, middlegame and endgame |
+| Tactical themes of mistakes | `hung_piece`, `missed_capture`, `missed_check`, `missed_mate`, `allowed_mate`, `walked_into_tactic` — computed with `python-chess` from the positions and Stockfish's line |
+| Key moments | The 3 mistakes with the largest Win% loss, with FEN, best move, ideal line and refutation |
+| Opening | ECO + name, reference line, moves within theory, where and by whom the game left theory and which theory moves there were |
 
-**b) Narrativa do treinador (`/api/coach/report`, LLM)** em 6 seções fixas: avaliação geral (faixa de nível, sem Elo), abertura e teoria (com recomendações de estudo), pontos fortes, pontos a melhorar (citando lances), orientações de treino e explicação dos momentos-chave. O prompt proíbe inventar lances fora dos dados.
+**b) The coach's narrative (`/api/coach/report`, LLM)** in 6 fixed sections: overall assessment (a level band, no Elo), opening and theory (with study recommendations), strengths, areas for improvement (citing moves), training guidance and an explanation of the key moments. The prompt forbids making up moves outside the data.
 
-Se a LLM falhar ou não estiver configurada, `/api/coach/report` responde com erro HTTP (400 sem configuração, 502 erro do provedor), as estatísticas já exibidas continuam na tela e o painel oferece **Configurar LLM** e **Gerar novamente**.
+If the LLM fails or is not configured, `/api/coach/report` answers with an HTTP error (400 without settings, 502 for a provider error), the statistics already shown stay on screen, and the panel offers **Configure LLM** and **Generate again**.
 
-Os momentos-chave são clicáveis e levam o tabuleiro para a posição anterior ao erro.
+The key moments are clickable and take the board to the position before the mistake.
 
-## F7. Explicação de lance pelo treinador
+## F7. Move explanation by the coach
 
-Endpoint `POST /api/coach/move`; prompt em `generate_prompt` ([llm_service.py](../backend/app/services/llm_service.py)). O painel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) é o mesmo do "por que esse lance?" do repertório; muda só a pergunta.
+Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([llm_service.py](../backend/app/services/llm_service.py)). The panel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) is the same as the repertoire's "why this move?"; only the question changes.
 
-- Disponível após o fim da partida. Ao selecionar um lance classificado (clicando no histórico ou navegando), o painel do treinador aparece acima do relatório (`5cdcc58`, `9395507`) com **Avaliar lance selecionado**.
-- Vale para qualquer lance, seu ou do oponente, inclusive de uma variante criada na análise.
-- O prompt inclui FEN antes/depois, melhor lance, avaliação, profundidade, linha principal, classificação e delta.
-- Muda conforme quem jogou (`mover`):
-  - `user`: compara o lance jogado com o melhor lance.
-  - `opponent`: explica a ideia do oponente e diz como o usuário pode punir o erro ou se defender da ameaça.
+- Available after the game ends. Selecting a classified move (clicking it in the history or navigating to it) shows the coach panel above the report (`5cdcc58`, `9395507`) with **Evaluate selected move**.
+- It works for any move, the user's or the opponent's, including one in a variation created during analysis.
+- The prompt includes the FEN before/after, best move, evaluation, depth, main line, classification and delta.
+- It changes with who played the move (`mover`):
+  - `user`: compares the move played with the best move.
+  - `opponent`: explains the opponent's idea and tells the user how to punish the mistake or defend against the threat.
 
-## F8. Navegação e variantes
+## F8. Navigation and variations
 
-Desde `enhance-board-navigation` (PR #5), em [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [MoveList.tsx](../frontend/src/components/MoveList.tsx), [BoardControls.tsx](../frontend/src/components/BoardControls.tsx) e [moveTree.ts](../frontend/src/moveTree.ts):
+Since `enhance-board-navigation` (PR #5), in [GameBoard.tsx](../frontend/src/components/GameBoard.tsx), [MoveList.tsx](../frontend/src/components/MoveList.tsx), [BoardControls.tsx](../frontend/src/components/BoardControls.tsx) and [moveTree.ts](../frontend/src/moveTree.ts):
 
-- A partida é uma árvore de lances com cursor (`39afe66`). Clicar num lance mostra a posição; os botões e o teclado navegam: ← / → lance anterior e próximo, ↑ / Home início, ↓ / End fim da linha.
-- **Variantes** (`d4abddb`): depois da partida, jogar um lance numa posição anterior cria uma variante, mostrada em bloco na lista, como no Lichess. Os lances da variante também são classificados e podem ser explicados.
-- As casas do lance mostrado ficam destacadas (`4a18800`); o tabuleiro tem o maior tamanho que cabe na coluna central sem rolar (`f2441f9`, `useFitSquare`).
-- Durante o treino, a navegação só mostra posições anteriores; jogar só vale na posição atual.
-- Desde a fase de componentes compartilhados (`68c49ae`, `d3242e7`), o tabuleiro (`ChessBoardView`), a lista de lances e a navegação (`useMoveNavigation`) são os mesmos nos três modos, inclusive no repertório.
+- The game is a tree of moves with a cursor (`39afe66`). Clicking a move shows its position; the buttons and the keyboard navigate: ← / → previous and next move, ↑ / Home start, ↓ / End end of the line.
+- **Variations** (`d4abddb`): after the game, playing a move from an earlier position creates a variation, shown as a block in the list, as on Lichess. The variation's moves are classified too and can be explained.
+- The squares of the move shown are highlighted (`4a18800`); the board takes the largest size that fits the central column without scrolling (`f2441f9`, `useFitSquare`).
+- During training, navigation only shows earlier positions; moves are played on the current position only.
+- Since the shared components phase (`68c49ae`, `d3242e7`), the board (`ChessBoardView`), the move list and the navigation (`useMoveNavigation`) are the same in the three modes, the repertoire included.
 
-## F9. Configuração de LLM (BYOK — *bring your own key*)
+## F9. LLM settings (BYOK — *bring your own key*)
 
 [LLMSettings.tsx](../frontend/src/components/LLMSettings.tsx), [llmConfig.ts](../frontend/src/llmConfig.ts), [useCoachSettings.ts](../frontend/src/useCoachSettings.ts), `GET /api/coach/providers`.
 
-- O backend publica o catálogo de provedores e seus padrões; o frontend monta o formulário a partir dele.
-- Provedores: **Gemini** (`gemini-2.5-flash`, exige chave) e **Somente prompt**. Qualquer outro provedor compatível com a API da OpenAI (ex.: Ollama local) entra com uma nova entrada em `PROVIDER_DEFAULTS`.
-- Modelo e URL em branco usam o padrão do provedor.
-- **Na aba** ("Configurar LLM"): fica em `sessionStorage` (sobrevive a recarregar a página, some ao fechar a aba) e é enviada a cada requisição ao treinador.
-- **No perfil** (com login): fica no banco, com a chave criptografada, e nunca volta ao navegador (só `has_api_key`). Quando a requisição não traz configuração, o backend usa a salva.
-- A da aba tem prioridade. O app sabe de onde vem a configuração em uso (`useCoachSettings`, `201052c`): o modo repertório apresenta a abertura também para quem só tem a do perfil, e o diálogo da aba avisa quando a do perfil está em uso.
-- O servidor nunca lê chaves de variáveis de ambiente.
+- The backend publishes the catalog of providers and their defaults; the frontend builds the form from it.
+- Providers: **Gemini** (`gemini-2.5-flash`, needs a key) and **Prompt only**. Any other provider compatible with the OpenAI API (e.g. a local Ollama) comes in through a new entry in `PROVIDER_DEFAULTS`.
+- An empty model or URL uses the provider's default.
+- **In the tab** ("Configure LLM"): kept in `sessionStorage` (survives a reload, goes away when the tab closes) and sent with every request to the coach.
+- **In the profile** (signed in): kept in the database, with the key encrypted, and never sent back to the browser (only `has_api_key`). When the request brings no settings, the backend uses the saved ones.
+- The tab's settings win. The app knows where the settings in use come from (`useCoachSettings`, `201052c`): the repertoire mode presents the opening also to users who only have the profile's, and the tab's dialog says when the profile's are in use.
+- The server never reads keys from environment variables.
 
-## F10. Modo "Somente prompt"
+## F10. "Prompt only" mode
 
-Provedor `prompt`: nenhuma LLM é chamada e a resposta é o prompt completo (system + user) em um bloco de código. Útil para depurar e calibrar os prompts e para usar sem chave.
+Provider `prompt`: no LLM is called and the answer is the full prompt (system + user) in a code block. Useful for debugging and tuning the prompts and for using the app without a key.
 
-## F11. CLI de análise
+## F11. Analysis CLI
 
-[cli.py](../backend/cli.py) (`python backend/cli.py`, de qualquer pasta; dependências em `requirements-dev.txt`)
+[cli.py](../backend/cli.py) (`python backend/cli.py`, from any folder; dependencies in `requirements-dev.txt`)
 
-- `--mode interactive`: pede FEN e lance UCI no terminal.
-- `--mode files`: processa todos os `.json` (`{"fen", "move"}`) de `backend/inputs/` e grava em `backend/output/`.
-- Sobe o servidor FastAPI automaticamente se estiver offline e consome `/engine/analysis` + `/coach/move` com o provedor "Somente prompt" (`61cdbe5`): mostra o prompt que o treinador enviaria. Antes, sem configuração de LLM, o pedido caía no provedor padrão sem chave e terminava em `llm_not_configured`.
+- `--mode interactive`: asks for a FEN and a UCI move in the terminal.
+- `--mode files`: processes every `.json` (`{"fen", "move"}`) in `backend/inputs/` and writes to `backend/output/`.
+- Starts the FastAPI server if it is offline and calls `/engine/analysis` + `/coach/move` with the "Prompt only" provider (`61cdbe5`): it shows the prompt the coach would send. Before that, without LLM settings, the request fell back to the default provider without a key and ended in `llm_not_configured`.
 
-## F12. Pré-carga da base de aberturas
+## F12. Openings preload
 
-Indexar `openings.tsv` leva ~5 s. Desde `5ceeb35`, o servidor faz isso em uma *thread* de fundo ao iniciar (`lifespan` do FastAPI), protegida por *lock*: uma requisição que chegue durante a indexação espera por ela em vez de indexar uma segunda cópia. Antes, o custo caía no primeiro relatório após cada reinício.
+Indexing `openings.tsv` takes ~5 s. Since `5ceeb35`, the server does it in a background *thread* at startup (FastAPI's `lifespan`), guarded by a *lock*: a request arriving during the indexing waits for it instead of indexing a second copy. Before that, the cost fell on the first report after each restart.
 
-## F13. Localização do Stockfish
+The repertoire catalog and each opening's theory tree are built once and then kept in memory (`7041105`): the Sicilian's tree takes ~115 ms to build and then well under a millisecond.
 
-`find_stockfish` procura, nesta ordem: variável `STOCKFISH_PATH` → binários dentro de `backend/stockfish/` → `/usr/games/stockfish` → `stockfish` no `PATH`.
+## F13. Finding Stockfish
 
-## F15. Aprender repertório
+`find_stockfish` looks, in this order: the `STOCKFISH_PATH` variable → binaries in `backend/stockfish/` (`app/paths.py`; it looked in `backend/services/stockfish/` until `e11a80f`) → `/usr/games/stockfish` → `stockfish` on the `PATH`.
 
-Novo modo de jogo para estudar uma abertura ou defesa do catálogo Lichess: drill das linhas teóricas no tabuleiro e, ao fim da linha (ou se o jogador confirmar que quer sair da teoria), partida contra o Stockfish a partir da posição. Plano completo e status por fase em [07-repertoire-mode.md](07-repertoire-mode.md).
+## F15. Learn repertoire
 
-Fluxo completo:
+A game mode for studying an opening or defence from the Lichess catalog: a drill of the theory lines on the board and, at the end of a line (or if the player confirms leaving theory), a game against Stockfish from the position. Full plan and status per phase in [07-repertoire-mode.md](07-repertoire-mode.md).
 
-1. **Escolha** da abertura (família ou variante) e da cor.
-2. **Apresentação pelo treinador (LLM)**: ideia, planos para o lado do aluno, estrutura de peões, cuidados e como treinar, ancorada na linha de referência, nas principais variantes e na avaliação do Stockfish. É opcional e continua disponível durante o treino.
-3. **Drill** das linhas, com dica e seta.
-4. **Confirmação ao sair da teoria**, com a avaliação do Stockfish do lance.
-5. **Partida contra o Stockfish** depois da teoria, com a precisão dos lances fora dela; com login, vai para o histórico se algo foi jogado fora da teoria. Pode começar a qualquer momento: no fim da linha, ao confirmar a saída da teoria, pelo botão "Jogar contra o Stockfish a partir daqui" no drill ou pelo resumo da sessão.
-6. **"Por que esse lance?"**: explicação da LLM do lance teórico mostrado no tabuleiro (o último, ou o escolhido na lista ou pela navegação), seu ou do oponente.
-7. **Navegação como nos outros modos** (`d3242e7`): lista de lances, botões e teclado, mover clicando; vendo outra posição, o tabuleiro só mostra, e voltar à posição atual retoma o treino. Os lances fora da teoria ficam em dourado na lista.
-8. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica. Com login, as linhas concluídas ficam salvas no perfil (`d353fba`) e voltam ao abrir a abertura de novo, em qualquer dispositivo; sem login, valem até fechar a página.
-9. **Resumo da sessão** (botão "Resumo da sessão" na barra superior): não encerra nada; dá para voltar de onde parou.
+Full flow:
 
-Detalhes de implementação em [07-repertoire-mode.md](07-repertoire-mode.md).
+1. **Choosing** the opening (family or variation) and the colour.
+2. **Presentation by the coach (LLM)**: the idea, plans for the student's side, pawn structure, pitfalls and how to train, anchored on the reference line, the main variations and Stockfish's evaluation. It is optional and stays available during the training.
+3. **Drill** of the lines, with a hint and an arrow.
+4. **Confirmation before leaving theory**, with Stockfish's evaluation of the move.
+5. **Game against Stockfish** after theory, with the accuracy of the moves outside it; signed in, it goes to the history if something was played out of theory. It can start at any time: at the end of a line, when confirming leaving theory, with the "Play against Stockfish from here" button in the drill, or from the session summary.
+6. **"Why this move?"**: the LLM's explanation of the theory move shown on the board (the latest one, or the one picked in the list or through navigation), the user's or the opponent's.
+7. **Navigation as in the other modes** (`d3242e7`): move list, buttons and keyboard, click to move; looking at another position, the board only shows it, and going back to the current position resumes the training. Moves outside theory are gold in the list.
+8. **Progress per variation**: overall percentage and per variation/subvariation, the list of completed and pending lines, and one click to train a specific line. Signed in, the completed lines are saved in the profile (`d353fba`) and come back when the opening is opened again, on any device; without signing in, they last until the page is closed.
+9. **Session summary** ("Session summary" button in the top bar): it ends nothing; the user can go back to where they were.
 
-Como nos outros modos, o treinador do repertório recebe a análise do Stockfish pronta: o frontend pede `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e depois `/api/coach/opening-intro` ou `/api/coach/theory-move` (`4694e18`). Os lances que o treinador cita em PGN viram links (F17).
+Implementation details in [07-repertoire-mode.md](07-repertoire-mode.md).
 
-Backend (Fase 1, commit `a719b4c`), em [repertoire_service.py](../backend/app/services/repertoire_service.py):
+As in the other modes, the repertoire coach receives Stockfish's analysis ready-made: the frontend asks for `/api/engine/position` (presentation) or `/api/engine/analysis` (move) and then `/api/coach/opening-intro` or `/api/coach/theory-move` (`4694e18`). The moves the coach cites in PGN become links (F17).
 
-- **Catálogo** (`GET /api/repertoire/catalog`): 150 famílias e 1.306 variantes, agrupadas pelo nome do dataset (`Família: Variante, Subvariante`). Cada item traz ECO, linha de referência, número de linhas e a **cor sugerida**: o lado que joga o lance que define a família (Siciliana → pretas, Ruy Lopez → brancas); variantes herdam a cor da família.
-- **Árvore de teoria** (`GET /api/repertoire/tree?name=...`): todas as linhas da abertura (incluindo subvariantes) fundidas numa árvore de lances a partir da posição inicial. Cada nó tem SAN, UCI, FEN, ply, popularidade (quantas linhas do dataset passam pela posição) e o nome da linha que termina ali; filhos ordenados do mais popular ao menos popular; nó sem filhos = fim da linha. Ex.: Najdorf = 33 linhas, 86 nós, 16 KB; Siciliana inteira = 400 linhas, 900 nós, 174 KB.
+Backend (Phase 1, commit `a719b4c`), in [repertoire_service.py](../backend/app/services/repertoire_service.py):
 
-## F14. Testes automatizados
+- **Catalog** (`GET /api/repertoire/catalog`): 150 families and 1,306 variations, grouped by the dataset's names (`Family: Variation, Subvariation`). Each item has the ECO, the reference line, the number of lines and the **suggested colour**: the side that plays the move defining the family (Sicilian → Black, Ruy Lopez → White); variations inherit the family's colour.
+- **Theory tree** (`GET /api/repertoire/tree?name=...`): every line of the opening (subvariations included) merged into one tree of moves from the starting position. Each node has SAN, UCI, FEN, ply, popularity (how many dataset lines go through the position) and the name of the line ending there; children sorted from most to least popular; a node without children = the end of a line. E.g. Najdorf = 33 lines, 86 nodes, 16 KB; the whole Sicilian = 400 lines, 900 nodes, 174 KB.
 
-56 testes pytest em `backend/tests/`. O [conftest.py](../backend/tests/conftest.py) aponta o banco para um arquivo temporário antes de qualquer teste (`7ac7236`), então os testes nunca tocam `backend/data/chess_trainer.db`.
+## F14. Automated tests
 
-- [test_training_game.py](../backend/tests/test_training_game.py): limites da precisão, fase, temas táticos, estatísticas e prompt do relatório, modo leniente, variedade de lances, identificação de abertura, prompt de lance do oponente, os endpoints do motor (com Stockfish) e `/report/stats` e `/coach/report` (somente prompt, 400 sem chave, 400 com estatísticas incompletas).
-- [test_repertoire.py](../backend/tests/test_repertoire.py): catálogo, árvore, endpoints de repertório, resumo da abertura, contexto de um lance teórico e prompts de apresentação e de explicação. Como o treinador recebe a análise na requisição, esses testes não precisam do Stockfish.
-- [test_coach.py](../backend/tests/test_coach.py): qual configuração de LLM o treinador usa (da requisição, a salva no perfil, ou nenhuma) e o catálogo de provedores.
-- [test_friends.py](../backend/tests/test_friends.py): pedidos de amizade, amizade mútua, remoção e presença.
+74 pytest tests in `backend/tests/`, configured by `backend/pyproject.toml`. [conftest.py](../backend/tests/conftest.py) points the database at a temporary file before any test (`7ac7236`), so the tests never touch `backend/data/chess_trainer.db`.
 
-A maioria usa análises sintéticas (sem motor); os que precisam do Stockfish real são marcados com `@needs_stockfish` e pulados quando ele não está instalado.
+- [test_training_game.py](../backend/tests/test_training_game.py): accuracy bounds, phase, tactical themes, the report's statistics and prompt, lenient mode, move variety, opening identification, the opponent's move prompt, the engine endpoints (with Stockfish), and `/report/stats` and `/coach/report` (prompt only, 400 without a key, 400 with incomplete statistics).
+- [test_repertoire.py](../backend/tests/test_repertoire.py): catalog, tree, repertoire endpoints, the opening's overview, the context of a theory move and the presentation and explanation prompts. As the coach receives the analysis in the request, these tests do not need Stockfish.
+- [test_coach.py](../backend/tests/test_coach.py): which LLM settings the coach uses (the request's, the profile's, or none), the provider catalog and the translation of a coach text.
+- [test_errors.py](../backend/tests/test_errors.py): error codes and validation errors.
+- [test_engine.py](../backend/tests/test_engine.py): where Stockfish is looked for.
+- [test_profile.py](../backend/tests/test_profile.py): the interface language in the profile and the headers the game history reads.
+- [test_repertoire_progress.py](../backend/tests/test_repertoire_progress.py): saved repertoire progress (lines, summary, validation, privacy).
+- [test_friends.py](../backend/tests/test_friends.py): friend requests, mutual friendship, removal and presence.
 
-## F16. Conta e perfil
+Most use synthetic analyses (no engine); those that need the real Stockfish are marked `@needs_stockfish` and skipped when it is not installed.
 
-Desde o PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/AuthModal.tsx), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx), [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx); backend em [routers/auth.py](../backend/app/routers/auth.py) e [routers/users.py](../backend/app/routers/users.py).
+## F16. Account and profile
 
-- **Opcional**: sem conta, o app funciona como antes.
-- **Cadastro e login** por email e senha (Argon2). O login é um token de 30 dias guardado no `localStorage`; o servidor guarda só o hash dele.
-- **Perfil**: nome de jogador (único), nome real, idade e foto (o navegador reduz para 256×256; o servidor aceita JPEG, PNG ou WebP até 1 MB).
-- **Histórico**: as partidas de treino terminadas e as partidas contra o Stockfish do repertório (desde `eb6ea2a`, com a abertura) são salvas em PGN; pelo perfil dá para abrir uma no modo análise ou apagá-la.
-- **Repertório** (`b0f4bdd`): as aberturas treinadas, por cor, com as linhas concluídas de cada uma e a data do último treino, e um botão que abre o treino delas.
-- **Amigos**: pedido pelo nome de jogador; a amizade só existe quando o outro aceita. A barra de amigos, no canto inferior esquerdo, mostra quem está online (app aberto nos últimos 90 s) e os pedidos pendentes.
-- **Configuração de LLM salva** (F9).
+Since PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/AuthModal.tsx), [ProfilePage.tsx](../frontend/src/components/ProfilePage.tsx), [FriendsBar.tsx](../frontend/src/components/FriendsBar.tsx); backend in [routers/auth.py](../backend/app/routers/auth.py) and [routers/users.py](../backend/app/routers/users.py).
 
-## F17. Lances citados viram links
+- **Optional**: without an account, the app works as before.
+- **Sign up and log in** with email and password (Argon2). The login is a 30-day token kept in `localStorage`; the server keeps only its hash.
+- **Profile**: player name (unique), real name, age and photo (the browser shrinks it to 256×256; the server accepts JPEG, PNG or WebP up to 1 MB).
+- **History**: finished training games and the repertoire's games against Stockfish (since `eb6ea2a`, with the opening) are saved as PGN; from the profile, one can be opened in analysis mode or deleted.
+- **Repertoire** (`b0f4bdd`): the openings trained, per colour, with each one's completed lines and the date of the last training, and a button that opens their training.
+- **Friends**: a request by player name; the friendship only exists once the other user accepts. The friends bar, in the bottom left corner, shows who is online (app open in the last 90 s) and the pending requests.
+- **Saved LLM settings** (F9).
 
-Desde `0c6296a` e `e25f3a3` (modo repertório em `ab665b6`): os prompts pedem que o treinador cite lances em PGN numerado ("14. Nxe5", "14... Nf6", "6. Be3 e5 7. Nb3"), e [CoachMarkdown.tsx](../frontend/src/components/CoachMarkdown.tsx) transforma cada lance citado num link.
+## F17. Cited moves become links
 
-- No treino e na análise de PGN, o clique joga a sequência na árvore da partida (criando uma variante se preciso) e mostra a posição; no painel do treinador, o painel continua no lance explicado.
-- No repertório (desde `d3242e7`), o clique também abre a sequência como uma linha na árvore do tabuleiro, procurada primeiro no tabuleiro e depois em toda a teoria da abertura; o drill continua na posição atual, com um aviso e o botão para voltar a ela.
-- Lances que não podem ser jogados a partir das posições conhecidas ficam como texto comum.
+Since `0c6296a` and `e25f3a3` (repertoire mode in `ab665b6`): the prompts ask the coach to cite moves in numbered PGN ("14. Nxe5", "14... Nf6", "6. Be3 e5 7. Nb3"), and [CoachMarkdown.tsx](../frontend/src/components/CoachMarkdown.tsx) turns each cited move into a link.
 
-## F18. Português e inglês
+- In training and PGN analysis, a click plays the sequence in the game's tree (creating a variation if needed) and shows the position; in the coach panel, the panel stays on the explained move.
+- In the repertoire (since `d3242e7`), a click also opens the sequence as a line in the board's tree, looked for first on the board and then in the opening's whole theory; the drill stays on the current position, with a notice and a button to go back to it. Back there, a line opened from it is dropped, so the move list does not show the answer the drill asks for (`ae8f7f4`).
+- Moves that cannot be played from the known positions stay as plain text.
 
-Desde a fase de i18n (`bbe934a` … `f4a4098`):
+## F18. Portuguese and English
 
-- **Toda a interface** existe nos dois idiomas, com o seletor **PT | EN** no cabeçalho de todas as telas ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). Os textos ficam em [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); o TypeScript recusa chave inexistente e tradução faltando.
-- **Escolha do idioma:** a do navegador (guardada no `localStorage`) ou, sem escolha, o idioma do próprio navegador, com português como reserva. Com login, a escolha fica no perfil (`user_preferences`) e acompanha o usuário em outro dispositivo.
-- **Treinador:** os prompts são escritos uma vez, em inglês, e terminam com a instrução do idioma da resposta ([language.py](../backend/app/services/language.py)); o frontend envia o idioma em cada requisição (`Accept-Language`), e o treinador responde nele. Os dados do prompt (classificações, fases, temas, término da partida) ficam em inglês; a resposta sai no idioma pedido.
-- **Erros:** o backend responde com um código estável (`ApiError`), e o frontend mostra a mensagem no idioma da interface; erros de validação dizem quais campos estão errados.
-- **Troca no meio do uso:** resultado da partida e mensagens que viram texto são guardados como código e traduzidos ao mostrar, então mudam junto com o idioma.
-- **Textos do treinador já gerados** (`2cc6e01`, `402e676`): ao trocar de idioma, os que estão na tela são traduzidos pela LLM (`POST /api/coach/translate`), uma vez cada, mantendo o Markdown e os lances em PGN (os links continuam funcionando). Cada texto fica guardado nos dois idiomas, então voltar ao anterior não faz nova requisição. Enquanto traduz, mostra o texto antigo com "Traduzindo..."; se falhar, ele fica, com "Tentar de novo".
+Since the i18n phase (`bbe934a` … `f4a4098`):
+
+- **The whole interface** exists in both languages, with the **PT | EN** switcher in the header of every screen ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). The texts live in [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); TypeScript rejects a missing key or a missing translation.
+- **Language choice:** the one picked in the browser (kept in `localStorage`) or, without a choice, the browser's own language, with Portuguese as the fallback. Signed in, the choice is kept in the profile (`user_preferences`) and follows the user to other devices.
+- **Coach:** the prompts are written once, in English, and end with the instruction on the answer's language ([language.py](../backend/app/services/language.py)); the frontend sends the language with every request (`Accept-Language`), and the coach answers in it. The prompt's data (classifications, phases, themes, game termination) stays in English; the answer comes in the language asked for.
+- **Errors:** the backend answers with a stable code (`ApiError`), and the frontend shows the message in the interface's language; validation errors say which fields are wrong.
+- **Switching mid-use:** the game's result and the messages that become text are kept as codes and translated when shown, so they change with the language.
+- **Coach texts already generated** (`2cc6e01`, `402e676`): when the language changes, the ones on screen are translated by the LLM (`POST /api/coach/translate`), once each, keeping the Markdown and the PGN moves (the links still work). Each text is kept in both languages, so going back to the previous one makes no new request. While translating, the old text shows with "Translating..."; if it fails, it stays, with "Try again".

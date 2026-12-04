@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Arquitetura Chess Trainer</title>
+<title>Chess Trainer architecture</title>
 <style>
   :root {
     --bg: #f7f5ef;
@@ -89,129 +89,129 @@
 <div class="wrap">
 
 <header>
-  <span class="eyebrow">MC857A · Documentação técnica</span>
-  <h1>Chess Trainer System — Arquitetura</h1>
-  <p class="lead">Visão visual do estado atual do projeto (branch <code>refactor/backend-layout</code>, sincronizada com o commit <code>51abefc</code> em 2026-12-03). O texto completo está nos arquivos Markdown desta pasta; esta página reúne os diagramas renderizados.</p>
+  <span class="eyebrow">MC857A · Technical documentation</span>
+  <h1>Chess Trainer System — Architecture</h1>
+  <p class="lead">A visual view of the project's current state (branch <code>integration-layout</code>, synced with commit <code>7041105</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
   <nav>
-    <a href="#principio">Princípio</a>
-    <a href="#contexto">Contexto</a>
-    <a href="#componentes">Componentes</a>
+    <a href="#principle">Principle</a>
+    <a href="#context">Context</a>
+    <a href="#components">Components</a>
     <a href="#api">API</a>
-    <a href="#fluxos">Fluxos</a>
-    <a href="#motor">Lance do motor</a>
+    <a href="#flows">Flows</a>
+    <a href="#engine">Engine's move</a>
     <a href="#patterns">Design patterns</a>
   </nav>
 </header>
 
-<section id="principio">
+<section id="principle">
   <div class="principle">
-    <b>O Stockfish é a fonte da verdade; a LLM é o professor que traduz.</b>
-    Todo fato mostrado ao jogador é calculado de forma determinística (motor, heurísticas táticas, base de aberturas). A LLM recebe esses fatos em um prompt estruturado e só os explica de forma didática.
+    <b>Stockfish is the source of truth; the LLM is the teacher who translates.</b>
+    Every fact shown to the player is computed deterministically (engine, tactical heuristics, openings dataset). The LLM receives those facts in a structured prompt and only explains them in a teaching way.
   </div>
   <figure>
-    <div class="diagram" data-src="d-principio"></div>
+    <div class="diagram" data-src="d-principle"></div>
   </figure>
 </section>
 
-<section id="contexto">
-  <h2>Contexto</h2>
-  <p>Tudo roda localmente. As requisições são autossuficientes: o servidor não guarda nada em memória entre elas. A partida e as análises acumuladas ficam no navegador e viajam em cada requisição; o que persiste (conta, histórico, progresso no repertório, amigos, configuração de LLM salva) fica no banco, encontrado pelo token.</p>
+<section id="context">
+  <h2>Context</h2>
+  <p>Everything runs locally. Requests are self-contained: the server keeps nothing in memory between them, apart from caches of the static openings dataset. The game and the analyses collected stay in the browser and travel with each request; what persists (account, history, repertoire progress, friends, saved LLM settings) is in the database, found through the token.</p>
   <figure>
-    <div class="diagram" data-src="d-contexto"></div>
-    <figcaption>Nível 1 (C4): sistema, usuários e dependências externas.</figcaption>
+    <div class="diagram" data-src="d-context"></div>
+    <figcaption>Level 1 (C4): the system, its users and external dependencies.</figcaption>
   </figure>
 </section>
 
-<section id="componentes">
-  <h2>Containers e componentes</h2>
+<section id="components">
+  <h2>Containers and components</h2>
   <figure>
-    <div class="diagram" data-src="d-componentes"></div>
-    <figcaption>Nível 2/3 (C4): componentes React, módulos Python e integrações.</figcaption>
+    <div class="diagram" data-src="d-components"></div>
+    <figcaption>Levels 2/3 (C4): React components, Python modules and integrations.</figcaption>
   </figure>
   <div class="grid">
-    <div class="card"><h4>engine_service</h4><p>Localiza o Stockfish, escolhe o lance do motor (normal, leniente, variado), analisa antes/depois e classifica pela perda de Win%.</p></div>
-    <div class="card"><h4>report_service</h4><p>Funções puras: precisão (fórmula Lichess), fases, temas táticos, momentos-chave e prompt do relatório.</p></div>
-    <div class="card"><h4>openings_service</h4><p>Indexa <code>openings.tsv</code> uma vez (pré-carga em <em>thread</em> na inicialização, protegida por <em>lock</em>), identifica a abertura e onde e por quem a partida saiu da teoria.</p></div>
-    <div class="card"><h4>repertoire_service</h4><p>Modo repertório: catálogo família → variante com cor sugerida, árvore de teoria e o contexto de teoria usado nos prompts da LLM.</p></div>
-    <div class="card"><h4>llm_service</h4><p>Catálogo BYOK, cliente compatível com OpenAI (Gemini por padrão), modo somente prompt e os prompts do treinador.</p></div>
-    <div class="card"><h4>routers/</h4><p>Um router por grupo: <code>/engine</code> (só ele roda o Stockfish), <code>/coach</code> (só ele chama a LLM, com a análise pronta), <code>/report</code>, <code>/repertoire</code>, <code>/auth</code>, <code>/users/me</code>. Contratos em <code>schemas.py</code>.</p></div>
-    <div class="card"><h4>Conta e perfil</h4><p>Banco SQL (SQLAlchemy), login por token, histórico de partidas, progresso no repertório, amigos e presença, configuração de LLM salva com a chave criptografada.</p></div>
-    <div class="card"><h4>GameBoard.tsx</h4><p>Treino e análise de PGN: variantes, fila de análise do PGN, relatório e treinador por lance.</p></div>
-    <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Modo repertório: apresentação, drill, saída da teoria, partida contra o Stockfish e resumo.</p></div>
-    <div class="card"><h4>Compartilhado entre os modos</h4><p><code>ChessBoardView</code>, <code>MoveList</code> e <code>BoardControls</code> com <code>useMoveNavigation</code>; <code>MoveCoachPanel</code> e <code>useCoachTexts</code> (textos do treinador por idioma); <code>useEngineGame</code> (partida contra o Stockfish do treino e do play-out); <code>StatsSummary</code>.</p></div>
-    <div class="card"><h4>Português e inglês</h4><p>Textos da interface em <code>src/i18n/locales/</code> (tipados), prompts em inglês com a instrução do idioma da resposta (<code>services/language.py</code>), erros com código traduzidos no frontend; o idioma vai em cada requisição (<code>Accept-Language</code>) e fica salvo no perfil.</p></div>
-    <div class="card"><h4>src/api/</h4><p>Cliente único da API, um módulo por grupo do backend; só <code>client.ts</code> chama <code>fetch</code>.</p></div>
-    <div class="card"><h4>App.tsx</h4><p>Máquina de telas e estado global (cor, modo, partida inicial, configuração da LLM, usuário logado); <code>useCoachSettings</code> diz de onde vem a configuração do treinador.</p></div>
+    <div class="card"><h4>engine_service</h4><p>Finds Stockfish, chooses the engine's move (normal, lenient, varied), analyses before/after and classifies by the Win% lost.</p></div>
+    <div class="card"><h4>report_service</h4><p>Pure functions: accuracy (Lichess formula), phases, tactical themes, key moments and the report prompt.</p></div>
+    <div class="card"><h4>openings_service</h4><p>Indexes <code>openings.tsv</code> once (preloaded in a <em>thread</em> at startup, guarded by a <em>lock</em>), identifies the opening and where and by whom the game left theory.</p></div>
+    <div class="card"><h4>repertoire_service</h4><p>Repertoire mode: catalog family → variation with the suggested colour, theory tree (both built once and cached), the theory context used in the LLM prompts and the lines the progress counts.</p></div>
+    <div class="card"><h4>llm_service</h4><p>BYOK catalog, OpenAI-compatible client (Gemini by default), prompt-only mode and the coach's prompts.</p></div>
+    <div class="card"><h4>app/routers/</h4><p>One router per group: <code>/engine</code> (the only one that runs Stockfish), <code>/coach</code> (the only one that calls the LLM, with the analysis ready), <code>/report</code>, <code>/repertoire</code>, <code>/auth</code>, <code>/users/me</code>. Contracts in <code>schemas.py</code>; file paths in <code>paths.py</code>.</p></div>
+    <div class="card"><h4>Account and profile</h4><p>SQL database (SQLAlchemy), login by token, game history, repertoire progress, friends and presence, saved LLM settings with the key encrypted.</p></div>
+    <div class="card"><h4>GameBoard.tsx</h4><p>Training and PGN analysis: variations, the PGN analysis queue, report and per-move coach.</p></div>
+    <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Repertoire mode: presentation, drill, leaving theory, game against Stockfish and summary.</p></div>
+    <div class="card"><h4>Shared by the modes</h4><p><code>ChessBoardView</code>, <code>MoveList</code> and <code>BoardControls</code> with <code>useMoveNavigation</code>; <code>MoveCoachPanel</code> and <code>useCoachTexts</code> (the coach's texts per language); <code>useEngineGame</code> (the game against Stockfish of training and the play-out); <code>StatsSummary</code>; helpers in <code>chess/utils.ts</code> and <code>i18n/labels.ts</code>.</p></div>
+    <div class="card"><h4>Portuguese and English</h4><p>Interface texts in <code>src/i18n/locales/</code> (typed), prompts in English with the instruction on the answer's language (<code>services/language.py</code>), coded errors translated in the frontend; the language goes with every request (<code>Accept-Language</code>) and is saved in the profile.</p></div>
+    <div class="card"><h4>src/api/</h4><p>The single API client, one module per backend group; only <code>client.ts</code> calls <code>fetch</code>.</p></div>
+    <div class="card"><h4>App.tsx</h4><p>Screen machine and global state (colour, mode, starting game, LLM settings, signed-in user); <code>useCoachSettings</code> says where the coach's settings come from.</p></div>
   </div>
 </section>
 
 <section id="api">
-  <h2>API REST</h2>
+  <h2>REST API</h2>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Rota</th><th>Entrada</th><th>Saída</th><th>Custo</th></tr></thead>
+    <thead><tr><th>Route</th><th>Input</th><th>Output</th><th>Cost</th></tr></thead>
     <tbody>
-      <tr><td><code>POST /api/engine/move</code></td><td>fen, training</td><td>engine_move, grace_applied</td><td>1 busca prof. 20</td></tr>
-      <tr><td><code>POST /api/engine/analysis</code></td><td>fen, move</td><td>análises antes/depois, classificação, delta</td><td>2 buscas prof. 20</td></tr>
-      <tr><td><code>POST /api/engine/position</code></td><td>fen</td><td>análise da posição</td><td>1 busca prof. 20</td></tr>
-      <tr><td><code>POST /api/report/stats</code></td><td>moves do usuário, pgn, cor, total_user_moves</td><td>stats (precisão, fases, momentos-chave, abertura)</td><td>só CPU</td></tr>
-      <tr><td><code>GET /api/coach/providers</code></td><td>—</td><td>catálogo de provedores</td><td>—</td></tr>
-      <tr><td><code>POST /api/coach/move</code></td><td>move_analysis, mover, LLM</td><td>text (Markdown)</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/report</code></td><td>stats, resultado, término, pgn, lenient_plies, imported, LLM</td><td>text (Markdown); erros 400/502</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/opening-intro</code></td><td>nome, cor, position_analysis, LLM</td><td>text: apresentação da abertura</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/theory-move</code></td><td>nome, cor, lances (UCI), move_analysis, LLM</td><td>text: por que a teoria joga o lance</td><td>1 chamada LLM</td></tr>
-      <tr><td><code>POST /api/coach/translate</code></td><td>text (um texto do treinador), LLM</td><td>text no idioma do <code>Accept-Language</code></td><td>1 chamada LLM</td></tr>
-      <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>famílias → variantes, ECO, linha de referência, cor sugerida</td><td>só CPU</td></tr>
-      <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>nome da abertura</td><td>árvore de teoria (nós recursivos); 404 se não existir</td><td>só CPU</td></tr>
-      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>token Bearer</td><td>conta, perfil (com idioma), partidas (com a abertura dos play-outs), progresso no repertório, foto, amigos, presença, LLM salva</td><td>banco</td></tr>
-      <tr><td colspan="4">Toda resposta do treinador sai no idioma do <code>Accept-Language</code>; todo erro visível responde <code>{code, params, detail}</code>.</td></tr>
+      <tr><td><code>POST /api/engine/move</code></td><td>fen, training</td><td>engine_move, grace_applied</td><td>1 search, depth 20</td></tr>
+      <tr><td><code>POST /api/engine/analysis</code></td><td>fen, move</td><td>analyses before/after, classification, delta</td><td>2 searches, depth 20</td></tr>
+      <tr><td><code>POST /api/engine/position</code></td><td>fen</td><td>analysis of the position</td><td>1 search, depth 20</td></tr>
+      <tr><td><code>POST /api/report/stats</code></td><td>the user's moves, pgn, colour, total_user_moves</td><td>stats (accuracy, phases, key moments, opening)</td><td>CPU only</td></tr>
+      <tr><td><code>GET /api/coach/providers</code></td><td>—</td><td>provider catalog</td><td>—</td></tr>
+      <tr><td><code>POST /api/coach/move</code></td><td>move_analysis, mover, LLM</td><td>text (Markdown)</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/report</code></td><td>stats, result, termination, pgn, lenient_plies, imported, LLM</td><td>text (Markdown); errors 400/502</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/opening-intro</code></td><td>name, colour, position_analysis, LLM</td><td>text: the opening's presentation</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/theory-move</code></td><td>name, colour, moves (UCI), move_analysis, LLM</td><td>text: why theory plays the move</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/translate</code></td><td>text (a coach text), LLM</td><td>text in the <code>Accept-Language</code> language</td><td>1 LLM call</td></tr>
+      <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>families → variations, ECO, reference line, suggested colour</td><td>built once, then from memory</td></tr>
+      <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>the opening's name</td><td>theory tree (recursive nodes); 404 if it does not exist</td><td>built once per opening, then from memory</td></tr>
+      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>Bearer token</td><td>account, profile (with language), games (with the play-outs' opening), repertoire progress, photo, friends, presence, saved LLM</td><td>database</td></tr>
+      <tr><td colspan="4">Every coach answer comes in the <code>Accept-Language</code> language; every visible error answers <code>{code, params, detail}</code>.</td></tr>
     </tbody>
   </table>
   </div>
 </section>
 
-<section id="fluxos">
-  <h2>Fluxos</h2>
+<section id="flows">
+  <h2>Flows</h2>
 
-  <h3>Navegação entre telas</h3>
-  <figure><div class="diagram" data-src="d-telas"></div></figure>
+  <h3>Navigation between screens</h3>
+  <figure><div class="diagram" data-src="d-screens"></div></figure>
 
-  <h3>Novo jogo: um lance do usuário</h3>
-  <p>Cada lance do usuário dispara duas requisições: a resposta do motor (bloqueia o turno) e a classificação em segundo plano (oculta até o fim). O lance do motor também é classificado em segundo plano assim que chega.</p>
-  <figure><div class="diagram" data-src="d-lance"></div></figure>
+  <h3>New game: a user's move</h3>
+  <p>Each user move sends two requests: the engine's reply (it blocks the turn) and the background classification (hidden until the end). The engine's move is classified in the background as soon as it arrives too. Both live in <code>useEngineGame</code>, which the repertoire's play-out shares.</p>
+  <figure><div class="diagram" data-src="d-move"></div></figure>
 
-  <h3>Fim da partida e relatório</h3>
-  <p>Duas etapas: as estatísticas determinísticas aparecem primeiro; a narrativa da LLM chega depois e pode ser gerada de novo sozinha.</p>
-  <figure><div class="diagram" data-src="d-relatorio"></div></figure>
+  <h3>End of the game and report</h3>
+  <p>Two steps: the deterministic statistics show first; the LLM's narrative arrives later and can be generated again on its own.</p>
+  <figure><div class="diagram" data-src="d-report"></div></figure>
 
-  <h3>Carregar PGN</h3>
+  <h3>Load PGN</h3>
   <figure><div class="diagram" data-src="d-pgn"></div></figure>
 
-  <h3>Explicação de um lance</h3>
-  <figure><div class="diagram" data-src="d-explicacao"></div></figure>
+  <h3>Explaining a move</h3>
+  <figure><div class="diagram" data-src="d-explanation"></div></figure>
 
-  <h3>Treinador do repertório: o motor antes, a LLM depois</h3>
-  <figure><div class="diagram" data-src="d-repertorio-coach"></div></figure>
+  <h3>The repertoire coach: the engine first, the LLM after</h3>
+  <figure><div class="diagram" data-src="d-repertoire-coach"></div></figure>
 
-  <h3>Qual configuração de LLM o treinador usa</h3>
+  <h3>Which LLM settings the coach uses</h3>
   <figure><div class="diagram" data-src="d-llm-config"></div></figure>
 
-  <h3>Idioma</h3>
-  <figure><div class="diagram" data-src="d-idioma"></div></figure>
+  <h3>Language</h3>
+  <figure><div class="diagram" data-src="d-language"></div></figure>
 
-  <h3>Troca de idioma com textos do treinador na tela</h3>
-  <p>Cada texto do treinador é guardado por idioma; ao trocar, só os painéis visíveis pedem tradução (uma vez), e voltar a um idioma já pedido não chama a LLM.</p>
-  <figure><div class="diagram" data-src="d-traducao"></div></figure>
+  <h3>Switching language with coach texts on screen</h3>
+  <p>Each coach text is kept per language; on a switch, only the visible panels ask for a translation (once), and going back to a language already requested does not call the LLM.</p>
+  <figure><div class="diagram" data-src="d-translation"></div></figure>
 </section>
 
-<section id="motor">
-  <h2>Decisão do lance do motor (modo treino)</h2>
-  <figure><div class="diagram" data-src="d-motor"></div></figure>
+<section id="engine">
+  <h2>Choosing the engine's move (training mode)</h2>
+  <figure><div class="diagram" data-src="d-engine"></div></figure>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Classificação</th><th>Regra (perda de Win%)</th><th>Badge</th></tr></thead>
+    <thead><tr><th>Classification</th><th>Rule (Win% lost)</th><th>Badge</th></tr></thead>
     <tbody>
-      <tr><td>Best Move</td><td>igual ao 1º lance da linha do Stockfish</td><td><code>!</code></td></tr>
+      <tr><td>Best Move</td><td>equal to the first move of Stockfish's line</td><td><code>!</code></td></tr>
       <tr><td>Good Move</td><td>≤ 5</td><td><code>★</code></td></tr>
       <tr><td>Inaccuracy</td><td>5 – 12</td><td><code>?!</code></td></tr>
       <tr><td>Mistake</td><td>12 – 25</td><td><code>?</code></td></tr>
@@ -222,101 +222,102 @@
 </section>
 
 <section id="patterns">
-  <h2>Design patterns identificados</h2>
+  <h2>Design patterns found</h2>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Padrão</th><th>Camada</th><th>Onde</th></tr></thead>
+    <thead><tr><th>Pattern</th><th>Layer</th><th>Where</th></tr></thead>
     <tbody>
-      <tr><td>Camadas + requisições autossuficientes</td><td>Arquitetura</td><td>routers → services → Stockfish / LLM / TSV / banco</td></tr>
-      <tr><td>Separação motor × treinador nas rotas</td><td>Arquitetura</td><td>só <code>/engine</code> roda o Stockfish; só <code>/coach</code> chama a LLM</td></tr>
-      <tr><td>Oráculo determinístico + narrador LLM</td><td>Arquitetura</td><td>engine/report/openings → llm_service</td></tr>
-      <tr><td>Pipeline em dois estágios</td><td>Arquitetura</td><td><code>/report/stats</code> (stats → abertura) → <code>/coach/report</code> (prompt → LLM)</td></tr>
-      <tr><td>Renderização progressiva</td><td>Arquitetura</td><td>estatísticas na tela antes da narrativa da LLM</td></tr>
-      <tr><td>Warm-up na inicialização</td><td>Arquitetura</td><td><code>lifespan</code> pré-carrega as aberturas em <em>thread</em></td></tr>
-      <tr><td>Núcleo funcional, casca imperativa</td><td>Arquitetura</td><td>report_service, openings_service, choose_*</td></tr>
-      <tr><td>Degradação graciosa</td><td>Arquitetura</td><td>falha da LLM mantém as estatísticas na tela, com Configurar / Gerar novamente</td></tr>
+      <tr><td>Layers + self-contained requests</td><td>Architecture</td><td>routers → services → Stockfish / LLM / TSV / database</td></tr>
+      <tr><td>Engine × coach split in the routes</td><td>Architecture</td><td>only <code>/engine</code> runs Stockfish; only <code>/coach</code> calls the LLM</td></tr>
+      <tr><td>Deterministic oracle + LLM narrator</td><td>Architecture</td><td>engine/report/openings → llm_service</td></tr>
+      <tr><td>Two-stage pipeline</td><td>Architecture</td><td><code>/report/stats</code> (stats → opening) → <code>/coach/report</code> (prompt → LLM)</td></tr>
+      <tr><td>Progressive rendering</td><td>Architecture</td><td>statistics on screen before the LLM's narrative</td></tr>
+      <tr><td>Warm-up at startup</td><td>Architecture</td><td><code>lifespan</code> preloads the openings in a <em>thread</em></td></tr>
+      <tr><td>Functional core, imperative shell</td><td>Architecture</td><td>report_service, openings_service, choose_*</td></tr>
+      <tr><td>Graceful degradation</td><td>Architecture</td><td>an LLM failure keeps the statistics on screen, with Configure / Generate again</td></tr>
       <tr><td>Facade</td><td>Backend</td><td>generate_move_evaluation, generate_game_report, get_move_analysis</td></tr>
-      <tr><td>Adapter / Gateway</td><td>Backend</td><td>LLMService (API OpenAI para qualquer provedor compatível); python-chess para UCI</td></tr>
-      <tr><td>Strategy (implícito)</td><td>Backend</td><td>lance normal / leniente / variado; provedor vs. somente prompt; prompt por mover</td></tr>
-      <tr><td>Registry por tabela</td><td>Backend</td><td>PROVIDER_DEFAULTS, TAG_DESCRIPTIONS</td></tr>
-      <tr><td>Null Object (variante)</td><td>Backend</td><td>provedor <code>prompt</code></td></tr>
-      <tr><td>Builder de prompt</td><td>Backend</td><td>generate_prompt, generate_report_prompt</td></tr>
-      <tr><td>DTO + router por grupo</td><td>Backend</td><td>schemas.py; routers/ com APIRouter</td></tr>
-      <tr><td>Injeção de dependências</td><td>Backend</td><td>Depends: OptionalUser, get_current_user, get_db</td></tr>
-      <tr><td>Tradução de exceções</td><td>Backend</td><td>answer() do treinador: LLMError → 502, LLMNotConfiguredError → 400</td></tr>
-      <tr><td>Singleton thread-safe</td><td>Backend</td><td>load_openings (cache global + <code>threading.Lock</code>)</td></tr>
-      <tr><td>Trie / estrutura recursiva</td><td>Backend</td><td>build_repertoire_tree, DTO RepertoireNode</td></tr>
-      <tr><td>Índice imutável tipado</td><td>Backend</td><td>OpeningsIndex / OpeningLine (NamedTuple)</td></tr>
-      <tr><td>Cadeia de fallback</td><td>Backend</td><td>find_stockfish</td></tr>
-      <tr><td>Máquina de estados</td><td>Frontend</td><td><code>screen</code> em App.tsx</td></tr>
+      <tr><td>Adapter / Gateway</td><td>Backend</td><td>LLMService (OpenAI API for any compatible provider); python-chess for UCI</td></tr>
+      <tr><td>Strategy (implicit)</td><td>Backend</td><td>normal / lenient / varied move; provider vs. prompt only; prompt per mover</td></tr>
+      <tr><td>Table-driven registry</td><td>Backend</td><td>PROVIDER_DEFAULTS, the prompt texts' mappings</td></tr>
+      <tr><td>Null Object (variant)</td><td>Backend</td><td>the <code>prompt</code> provider</td></tr>
+      <tr><td>Prompt builder</td><td>Backend</td><td>generate_prompt, generate_report_prompt</td></tr>
+      <tr><td>DTO + router per group</td><td>Backend</td><td>schemas.py; routers/ with APIRouter</td></tr>
+      <tr><td>Dependency injection</td><td>Backend</td><td>Depends: OptionalUser, get_current_user, get_db</td></tr>
+      <tr><td>Exception translation</td><td>Backend</td><td>the coach's answer(): LLMError → 502, LLMNotConfiguredError → 400</td></tr>
+      <tr><td>Thread-safe singleton</td><td>Backend</td><td>load_openings (global cache + <code>threading.Lock</code>)</td></tr>
+      <tr><td>Memoisation of static data</td><td>Backend</td><td>lru_cache on the repertoire catalog, theory trees and line_keys</td></tr>
+      <tr><td>Trie / recursive structure</td><td>Backend</td><td>build_repertoire_tree, the RepertoireNode DTO</td></tr>
+      <tr><td>Typed immutable index</td><td>Backend</td><td>OpeningsIndex / OpeningLine (NamedTuple)</td></tr>
+      <tr><td>Fallback chain</td><td>Backend</td><td>find_stockfish</td></tr>
+      <tr><td>State machine</td><td>Frontend</td><td><code>screen</code> in App.tsx</td></tr>
       <tr><td>Container / Presentational</td><td>Frontend</td><td>GameBoard vs. GameReport, Modal, ColorSelector</td></tr>
       <tr><td>Lifting state up + callbacks</td><td>Frontend</td><td>llmConfig, onNewGame, onSelectColor</td></tr>
-      <tr><td>Composição (children)</td><td>Frontend</td><td>Modal</td></tr>
-      <tr><td>Atualização imutável / árvore com cursor</td><td>Frontend</td><td>cloneGame, moveTree</td></tr>
-      <tr><td>Gateway de API único</td><td>Frontend</td><td>src/api/ (só client.ts chama fetch)</td></tr>
-      <tr><td>Recursos de tradução tipados</td><td>Frontend</td><td>i18n/locales (en tipado pela forma de pt)</td></tr>
-      <tr><td>Estado como código, texto na apresentação</td><td>Frontend</td><td>outcome, playout.result, statsMessage</td></tr>
-      <tr><td>Erros com código</td><td>Backend</td><td>routers/errors.py (ApiError)</td></tr>
-      <tr><td>Prompt único com instrução de idioma</td><td>Backend</td><td>services/language.py (answer_language)</td></tr>
+      <tr><td>Composition (children, slots)</td><td>Frontend</td><td>Modal; ChessBoardView above/below</td></tr>
+      <tr><td>Immutable updates / tree with a cursor</td><td>Frontend</td><td>cloneGame, moveTree</td></tr>
+      <tr><td>Single API gateway</td><td>Frontend</td><td>src/api/ (only client.ts calls fetch)</td></tr>
+      <tr><td>Typed translation resources</td><td>Frontend</td><td>i18n/locales (en typed with pt's shape)</td></tr>
+      <tr><td>State as codes, text at presentation</td><td>Frontend</td><td>outcome, playout.result, statsMessage</td></tr>
+      <tr><td>Coded errors</td><td>Backend</td><td>routers/errors.py (ApiError)</td></tr>
+      <tr><td>Single prompt with a language instruction</td><td>Backend</td><td>services/language.py (answer_language)</td></tr>
       <tr><td>Custom hooks</td><td>Frontend</td><td>useEngineGame, useMoveNavigation, useCoachTexts, useCoachSettings, useFriends, useFitSquare</td></tr>
-      <tr><td>Latest ref + guarda de idempotência</td><td>Frontend</td><td>finishedRef, gameStartedRef</td></tr>
+      <tr><td>Latest ref + idempotency guard</td><td>Frontend</td><td>finishedRef, gameStartedRef</td></tr>
       <tr><td>Fire-and-track</td><td>Frontend</td><td>useEngineGame: analyse + waitForAnalyses</td></tr>
-      <tr><td>Worker pool com retry idempotente</td><td>Frontend</td><td>analyseMoves (concorrência 2, só lances sem análise)</td></tr>
-      <tr><td>Gateway de persistência</td><td>Frontend</td><td>llmConfig.ts (sessionStorage)</td></tr>
-      <tr><td>UI dirigida pelo servidor</td><td>Frontend</td><td>LLMSettings a partir de /coach/providers</td></tr>
+      <tr><td>Worker pool with idempotent retry</td><td>Frontend</td><td>analyseMoves (concurrency 2, only moves without analysis)</td></tr>
+      <tr><td>Persistence gateway</td><td>Frontend</td><td>llmConfig.ts (sessionStorage)</td></tr>
+      <tr><td>Server-driven UI</td><td>Frontend</td><td>LLMSettings from /coach/providers</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Detalhes, grau de aplicação e sugestões de evolução em <a href="04-design-patterns.md">04-design-patterns.md</a>. Débitos técnicos em <a href="05-technical-notes.md">05-technical-notes.md</a>.</p>
+  <p>Details, how far each one is applied and suggestions for evolving them in <a href="04-design-patterns.md">04-design-patterns.md</a>. Technical debt in <a href="05-technical-notes.md">05-technical-notes.md</a>.</p>
 </section>
 
-<footer>Gerado a partir da leitura do código. Fonte de verdade textual: <a href="README.md">docs/README.md</a>.</footer>
+<footer>Generated from reading the code. Textual source of truth: <a href="README.md">docs/README.md</a>.</footer>
 </div>
 
 <!-- Diagram sources (Mermaid). Kept in sync with the Markdown files. -->
-<script type="text/plain" id="d-principio">
+<script type="text/plain" id="d-principle">
 flowchart LR
-    SF["Stockfish<br/>(avaliação numérica)"] --> DET["Camada determinística<br/>classificação · estatísticas · aberturas · temas táticos"]
+    SF["Stockfish<br/>(numeric evaluation)"] --> DET["Deterministic layer<br/>classification · statistics · openings · tactical themes"]
     DB[("openings.tsv<br/>Lichess")] --> DET
-    DET --> PR["Prompt estruturado<br/>(dados ancorados)"]
-    PR --> LLM["LLM<br/>(narrativa didática)"]
-    LLM --> J(["Jogador"])
-    DET -- "badges, precisão, tabelas" --> J
+    DET --> PR["Structured prompt<br/>(anchored data)"]
+    PR --> LLM["LLM<br/>(teaching narrative)"]
+    LLM --> J(["Player"])
+    DET -- "badges, accuracy, tables" --> J
 </script>
 
-<script type="text/plain" id="d-contexto">
+<script type="text/plain" id="d-context">
 flowchart TB
-    user(["👤 Jogador<br/>navegador"])
+    user(["👤 Player<br/>browser"])
     subgraph sys["Chess Trainer System"]
-        spa["SPA React<br/>localhost:5173"]
-        api["API FastAPI<br/>localhost:8000"]
-        db[("Banco SQL<br/>SQLite por padrão")]
+        spa["React SPA<br/>localhost:5173"]
+        api["FastAPI API<br/>localhost:8000"]
+        db[("SQL database<br/>SQLite by default")]
     end
-    sf["Stockfish<br/>processo local via UCI"]
-    llm["Provedor LLM<br/>Gemini ou qualquer API compatível com OpenAI"]
+    sf["Stockfish<br/>local process over UCI"]
+    llm["LLM provider<br/>Gemini or any OpenAI-compatible API"]
     tsv[("openings.tsv<br/>Lichess, CC0")]
-    cli(["🖥️ Desenvolvedor<br/>CLI"])
+    cli(["🖥️ Developer<br/>CLI"])
 
-    user -- "joga, importa PGN,<br/>treina repertório, gerencia a conta" --> spa
+    user -- "plays, imports PGN,<br/>trains a repertoire, manages the account" --> spa
     spa -- "HTTP/JSON" --> api
     cli -- "HTTP/JSON" --> api
     api -- "UCI (stdin/stdout)" --> sf
-    api -- "HTTPS, chave do usuário" --> llm
-    api -- "leitura no 1º uso" --> tsv
+    api -- "HTTPS, the user's key" --> llm
+    api -- "read on first use" --> tsv
     api -- "SQLAlchemy" --> db
 </script>
 
-<script type="text/plain" id="d-componentes">
+<script type="text/plain" id="d-components">
 flowchart LR
     subgraph FE["Frontend — React 19 + TypeScript + Vite"]
         direction TB
-        App["App.tsx<br/>máquina de telas + estado global"]
+        App["App.tsx<br/>screen machine + global state"]
         Screens["LandingPage · LoadPGNPage · ColorSelector<br/>RepertoirePicker · ProfilePage · AuthModal"]
-        Board["GameBoard<br/>treino e análise de PGN"]
-        Rep["RepertoireTrainer<br/>modo repertório"]
-        Shared["MoveList · BoardControls · GameReport<br/>CoachMarkdown · LLMSettings · Modal"]
-        Hooks["useCoachSettings · useFriends<br/>useFitSquare · useExitTransition"]
-        Logic["moveTree.ts · pgnLinks.ts<br/>repertoire/drill.ts · chess/utils.ts"]
+        Board["GameBoard<br/>training and PGN analysis"]
+        Rep["RepertoireTrainer<br/>repertoire mode"]
+        Shared["ChessBoardView · MoveList · BoardControls<br/>MoveCoachPanel · GameReport · CoachMarkdown · LLMSettings · Modal"]
+        Hooks["useEngineGame · useMoveNavigation · useCoachTexts<br/>useCoachSettings · useFriends · useFitSquare"]
+        Logic["moveTree.ts · pgnLinks.ts · repertoire/<br/>chess/utils.ts · i18n/labels.ts"]
         Api["api/<br/>client · engine · coach · report<br/>repertoire · account · types"]
         ChessJs[["chess.js"]]
         RCB[["react-chessboard"]]
@@ -329,13 +330,13 @@ flowchart LR
 
     subgraph BE["Backend — Python 3.10+ / FastAPI"]
         direction TB
-        Server["app/main.py<br/>app, CORS, pré-carga"]
+        Server["app/main.py<br/>app, CORS, preload"]
         Routers["routers/<br/>engine · coach · report · repertoire<br/>auth · users"]
-        Schemas["schemas.py<br/>contratos Pydantic"]
+        Schemas["schemas.py<br/>Pydantic contracts"]
         Svc["services/<br/>engine · llm · report · openings · repertoire<br/>auth · llm_settings · crypto · presence · photo · game"]
         DBL["database.py · models.py"]
         PyChess[["python-chess"]]
-        OpenAI[["SDK openai"]]
+        OpenAI[["openai SDK"]]
 
         Server --> Routers
         Routers --> Schemas & Svc
@@ -345,78 +346,78 @@ flowchart LR
     Api -- "/api/engine · /api/coach · /api/report<br/>/api/repertoire · /api/auth · /api/users/me" --> Routers
     Svc --> SF["Stockfish"]
     Svc --> TSV[("openings.tsv")]
-    DBL --> DB[("Banco SQL")]
-    OpenAI --> LLM["Provedor LLM"]
+    DBL --> DB[("SQL database")]
+    OpenAI --> LLM["LLM provider"]
 </script>
 
-<script type="text/plain" id="d-telas">
+<script type="text/plain" id="d-screens">
 stateDiagram-v2
     [*] --> home
-    home --> color_selection: Novo jogo
-    home --> pgn_loader: Carregar PGN
-    pgn_loader --> home: Voltar
-    pgn_loader --> color_selection: PGN válido
-    color_selection --> home: Cancelar
-    color_selection --> game_training: cor escolhida (sem PGN)
-    color_selection --> game_review: cor escolhida (com PGN)
-    game_training --> color_selection: Novo jogo
-    game_review --> color_selection: Novo jogo
+    home --> color_selection: New game
+    home --> pgn_loader: Load PGN
+    pgn_loader --> home: Back
+    pgn_loader --> color_selection: valid PGN
+    color_selection --> home: Cancel
+    color_selection --> game_training: colour chosen (no PGN)
+    color_selection --> game_review: colour chosen (with PGN)
+    game_training --> color_selection: New game
+    game_review --> color_selection: New game
     game_training --> home: logo
     game_review --> home: logo
-    home --> repertoire_picker: Aprender repertório
-    repertoire_picker --> home: fechar
-    repertoire_picker --> repertoire: Começar treino (abertura + cor)
-    repertoire --> repertoire_picker: Trocar abertura
+    home --> repertoire_picker: Learn repertoire
+    repertoire_picker --> home: close
+    repertoire_picker --> repertoire: Start training (opening + colour)
+    repertoire --> repertoire_picker: Change opening
     repertoire --> home: logo
-    home --> profile: nome do usuário (logado)
-    profile --> home: Voltar / Sair
-    profile --> color_selection: abrir partida do histórico
-    profile --> repertoire: treinar uma abertura do repertório
+    home --> profile: user's name (signed in)
+    profile --> home: Back / Sign out
+    profile --> color_selection: open a game from the history
+    profile --> repertoire: train an opening from the repertoire
 
     state "game (mode=training)" as game_training
     state "game (mode=review)" as game_review
 </script>
 
-<script type="text/plain" id="d-lance">
+<script type="text/plain" id="d-move">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant GB as GameBoard
     participant API as FastAPI
     participant ES as engine_service
     participant SF as Stockfish
 
-    U->>GB: arrasta ou clica (onDrop)
-    GB->>GB: chess.js valida e aplica lance
-    GB->>GB: useEngineGame.playUserMove (lance na árvore)
+    U->>GB: drags or clicks (onDrop)
+    GB->>GB: chess.js validates and plays the move
+    GB->>GB: useEngineGame.playUserMove (move in the tree)
 
-    par Resposta do motor
-        GB->>API: POST /engine/move {fen depois, training:true}
+    par Engine's reply
+        GB->>API: POST /engine/move {fen after, training:true}
         API->>ES: get_engine_move
         ES->>SF: analyse(MultiPV=3, depth=20)
-        SF-->>ES: 3 candidatos
-        alt lance ≤ 12 e melhor lance > 70% Win%
+        SF-->>ES: 3 candidates
+        alt move ≤ 12 and best move > 70% Win%
             ES->>ES: choose_lenient_move (grace)
         else
-            ES->>ES: choose_varied_move (sorteio entre quase-iguais)
+            ES->>ES: choose_varied_move (draw among near-equals)
         end
         ES-->>API: (uci, grace_applied)
         API-->>GB: {engine_move, grace_applied}
-        GB->>GB: aplica lance; se grace, guarda ply em lenient_plies
-        GB-->>U: tabuleiro atualizado
-        GB-)API: POST /engine/analysis (lance do motor, 2º plano)
-    and Classificação em segundo plano
-        GB->>API: POST /engine/analysis {fen antes, move}
+        GB->>GB: plays the move; if grace, keeps the ply in lenient_plies
+        GB-->>U: board updated
+        GB-)API: POST /engine/analysis (engine's move, background)
+    and Background classification
+        GB->>API: POST /engine/analysis {fen before, move}
         API->>ES: get_move_analysis
-        ES->>SF: analyse(posição antes)
-        ES->>SF: analyse(posição depois)
-        ES->>ES: cp → Win% → delta → classificação
+        ES->>SF: analyse(position before)
+        ES->>SF: analyse(position after)
+        ES->>ES: cp → Win% → delta → classification
         API-->>GB: MoveAnalysis
-        GB->>GB: setAnalysis no nó da árvore (classificação oculta)
+        GB->>GB: setAnalysis on the tree node (classification hidden)
     end
 </script>
 
-<script type="text/plain" id="d-relatorio">
+<script type="text/plain" id="d-report">
 sequenceDiagram
     autonumber
     participant GB as GameBoard
@@ -424,133 +425,133 @@ sequenceDiagram
     participant RS as report_service
     participant OS as openings_service
     participant LS as llm_service
-    participant LLM as Provedor LLM
+    participant LLM as LLM provider
 
     GB->>GB: finishGame(termination)
-    GB->>GB: aguarda análises pendentes (waitForAnalyses)
-    GB->>API: analyseMoves(usuário) — reanalisa só os que falharam
-    GB-)API: analyseMoves(oponente) — idem, em segundo plano (2 workers)
+    GB->>GB: waits for the pending analyses (waitForAnalyses)
+    GB->>API: analyseMoves(user) — re-analyses only the failed ones
+    GB-)API: analyseMoves(opponent) — same, in the background (2 workers)
 
-    Note over GB,OS: Etapa 1 — estatísticas (rápida, sem LLM)
-    GB->>API: POST /report/stats {moves do usuário, pgn, total_user_moves}
+    Note over GB,OS: Step 1 — statistics (fast, no LLM)
+    GB->>API: POST /report/stats {user's moves, pgn, total_user_moves}
     API->>RS: compute_game_stats(moves)
-    RS->>RS: precisão, fases, error_tags, momentos-chave
-    API->>OS: identify_opening(pgn, cor)
-    OS->>OS: load_openings() (já pré-carregado na inicialização)
+    RS->>RS: accuracy, phases, error_tags, key moments
+    API->>OS: identify_opening(pgn, colour)
+    OS->>OS: load_openings() (already preloaded at startup)
     API-->>GB: {stats}
-    GB-->>GB: GameReport mostra estatísticas e badges
-    GB->>GB: guarda ReportContext (stats, result, pgn, lenient_plies...)
+    GB-->>GB: GameReport shows statistics and badges
+    GB->>GB: keeps the ReportContext (stats, result, pgn, lenient_plies...)
 
-    Note over GB,LLM: Etapa 2 — narrativa do treinador
+    Note over GB,LLM: Step 2 — the coach's narrative
     GB->>API: POST /coach/report {stats, result, termination, pgn, lenient_plies, imported, LLM}
     API->>LS: generate_game_report(stats, ...)
     LS->>RS: generate_report_prompt(stats)
     alt provider = "prompt"
-        LS-->>API: prompt formatado
-    else provedor LLM
+        LS-->>API: formatted prompt
+    else LLM provider
         LS->>LLM: chat.completions(system + prompt)
         LLM-->>LS: Markdown
     end
-    alt sucesso
+    alt success
         API-->>GB: {text}
-    else sem chave / stats incompleto
-        API-->>GB: HTTP 400 {detail}
-    else erro do provedor
-        API-->>GB: HTTP 502 {detail}
+    else no key / incomplete stats
+        API-->>GB: HTTP 400 {code, detail}
+    else provider error
+        API-->>GB: HTTP 502 {code, detail}
     end
-    GB-->>GB: coach = {text} ou {error} + botões Configurar LLM / Gerar novamente
+    GB-->>GB: the coach panel shows the text, or the error with Configure LLM / Generate again
 </script>
 
 <script type="text/plain" id="d-pgn">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant LP as LoadPGNPage
     participant App
     participant CS as ColorSelector
     participant GB as GameBoard (review)
     participant API as FastAPI
 
-    U->>LP: cola texto ou envia arquivo
-    LP->>LP: chess.js loadPgn (validação)
+    U->>LP: pastes text or uploads a file
+    LP->>LP: chess.js loadPgn (validation)
     LP->>App: onPGNLoaded(pgn)
-    App->>CS: "Com quais peças você jogou?"
-    U->>CS: escolhe lado
+    App->>CS: "Which pieces did you play?"
+    U->>CS: picks a side
     CS->>App: onSelectColor
-    App->>App: carrega o PGN num Chess
-    App->>GB: mode=review (GameBoard monta a árvore com treeFromGame)
-    loop lances do usuário (fila, 2 workers)
+    App->>App: loads the PGN into a Chess
+    App->>GB: mode=review (GameBoard builds the tree with treeFromGame)
+    loop user's moves (queue, 2 workers)
         GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
-        GB-->>U: "Analisando seus lances: X de Y"
+        GB-->>U: "Analysing your moves: X of Y"
     end
-    GB-)API: lances do oponente em segundo plano
-    GB->>API: POST /report/stats {moves do usuário, pgn}
+    GB-)API: opponent's moves in the background
+    GB->>API: POST /report/stats {user's moves, pgn}
     API-->>GB: {stats}
-    GB->>API: POST /coach/report {stats, imported:true, result do cabeçalho}
+    GB->>API: POST /coach/report {stats, imported:true, result from the header}
     API-->>GB: {text}
 </script>
 
-<script type="text/plain" id="d-explicacao">
+<script type="text/plain" id="d-explanation">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant GB as GameBoard
     participant API as FastAPI
     participant LS as llm_service
-    participant LLM as Provedor LLM
+    participant LLM as LLM provider
 
-    U->>GB: clica num lance ou navega até ele
-    GB->>GB: destaca as casas; painel do treinador acima do relatório
-    U->>GB: "Avaliar lance selecionado"
-    GB->>GB: move_analysis = análise guardada no nó<br/>mover = user | opponent
+    U->>GB: clicks a move or navigates to it
+    GB->>GB: highlights the squares; coach panel above the report
+    U->>GB: "Evaluate selected move"
+    GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
     GB->>API: POST /coach/move {move_analysis, mover, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt (instrução varia por mover)
+    LS->>LS: generate_prompt (instruction depends on the mover)
     LS->>LLM: chat.completions
-    LLM-->>LS: explicação
+    LLM-->>LS: explanation
     API-->>GB: {text}
-    GB-->>U: Markdown no painel, com os lances citados como links
+    GB-->>U: Markdown in the panel, with the cited moves as links
 </script>
 
-<script type="text/plain" id="d-motor">
+<script type="text/plain" id="d-engine">
 flowchart TD
     A["POST /engine/move"] --> B{"training?"}
-    B -- não --> P["engine.play depth 20<br/>(lance mais forte)"]
-    B -- sim --> C["analyse MultiPV=3, depth 20"]
-    C --> D{"lance ≤ 12?"}
-    D -- não --> V
-    D -- sim --> E{"Win% do melhor lance > 70?"}
-    E -- não --> V
-    E -- sim --> F["candidatos com Win% ≥ 50"]
-    F --> G{"algum ≤ 70?"}
-    G -- sim --> H["joga o mais forte ≤ 70<br/>grace_applied = true"]
-    G -- não --> I["joga o mais fraco dos sólidos<br/>grace_applied = true"]
-    V{"melhor é mate a favor?"} -- sim --> M["joga o mate"]
-    V -- não --> W["sorteia entre candidatos a até<br/>3,0 p.p. (lance ≤ 10) ou 1,5 p.p. do melhor"]
+    B -- no --> P["engine.play depth 20<br/>(strongest move)"]
+    B -- yes --> C["analyse MultiPV=3, depth 20"]
+    C --> D{"move ≤ 12?"}
+    D -- no --> V
+    D -- yes --> E{"best move's Win% > 70?"}
+    E -- no --> V
+    E -- yes --> F["candidates with Win% ≥ 50"]
+    F --> G{"any ≤ 70?"}
+    G -- yes --> H["plays the strongest ≤ 70<br/>grace_applied = true"]
+    G -- no --> I["plays the weakest sound one<br/>grace_applied = true"]
+    V{"is the best a mate for the engine?"} -- yes --> M["plays the mate"]
+    V -- no --> W["draws among the candidates within<br/>3.0 p.p. (move ≤ 10) or 1.5 p.p. of the best"]
 </script>
 
-<script type="text/plain" id="d-repertorio-coach">
+<script type="text/plain" id="d-repertoire-coach">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant RT as RepertoireTrainer
     participant API as FastAPI
     participant RS as repertoire_service
     participant LS as llm_service
 
-    U->>RT: seleciona um lance da teoria → "Por que esse lance?"
-    Note over RT,API: Stockfish decide: o motor primeiro
-    RT->>API: POST /engine/analysis {fen antes, lance}
-    API-->>RT: MoveAnalysis (ou erro → segue sem ela)
-    Note over RT,LS: LLM explica: o treinador com a análise pronta
+    U->>RT: a theory move on the board → "Why this move?"
+    Note over RT,API: Stockfish decides: the engine first
+    RT->>API: POST /engine/analysis {fen before, move}
+    API-->>RT: MoveAnalysis (or an error → goes on without it)
+    Note over RT,LS: The LLM explains: the coach with the analysis ready
     RT->>API: POST /coach/theory-move {name, color, moves (UCIs), move_analysis, LLM}
     API->>RS: theory_move_context(name, moves)
-    RS-->>API: alternativas, respostas teóricas, variante
-    API->>LS: generate_theory_move_explanation (prompt em português)
-    LS-->>API: explicação (ou prompt, no modo somente prompt)
+    RS-->>API: alternatives, theory replies, variation
+    API->>LS: generate_theory_move_explanation (prompt in the request's language)
+    LS-->>API: explanation (or the prompt, in prompt-only mode)
     API-->>RT: {text}
-    RT-->>U: Markdown no painel (guardado em cache na sessão), lances citados como links
+    RT-->>U: Markdown in the panel (kept per language), cited moves as links
 </script>
 
 <script type="text/plain" id="d-llm-config">
@@ -562,63 +563,63 @@ sequenceDiagram
     participant API as FastAPI
     participant LS as llm_settings_service
 
-    App->>API: login (token no localStorage)
+    App->>API: login (token in localStorage)
     H->>API: GET /users/me/llm-settings
-    API-->>H: {provider, model, base_url, has_api_key} (nunca a chave)
-    H-->>Tela: coach.source = session (aba) | profile | null
-    Tela->>API: POST /coach/... {dados, + LLM da aba se houver} + Bearer
-    API->>LS: resolve_llm_settings(requisição, usuário)
-    alt a requisição traz LLM
-        LS-->>API: a da requisição (a aba tem prioridade)
-    else nada na requisição e usuário logado com LLM salva
-        LS-->>API: a salva (chave descriptografada só no servidor)
-    else nada
-        LS-->>API: provedor padrão sem chave → 400
+    API-->>H: {provider, model, base_url, has_api_key} (never the key)
+    H-->>Tela: coach.source = session (tab) | profile | null
+    Tela->>API: POST /coach/... {data, + the tab's LLM if any} + Bearer
+    API->>LS: resolve_llm_settings(request, user)
+    alt the request brings LLM settings
+        LS-->>API: the request's (the tab wins)
+    else nothing in the request and a signed-in user with saved settings
+        LS-->>API: the saved ones (key decrypted on the server only)
+    else nothing
+        LS-->>API: default provider without a key → 400
     end
 </script>
 
-<script type="text/plain" id="d-idioma">
+<script type="text/plain" id="d-language">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant L as useLanguage / i18n
     participant C as api/client
     participant API as FastAPI
 
     U->>L: PT | EN
-    L->>L: i18n.changeLanguage (interface muda na hora; localStorage)
-    opt logado
+    L->>L: i18n.changeLanguage (the interface changes at once; localStorage)
+    opt signed in
         L->>API: PATCH /users/me {language}
     end
-    Note over C,API: em toda requisição seguinte
+    Note over C,API: on every following request
     C->>API: Accept-Language: en
     API->>API: request_language → answer_language("en")
-    API-->>C: texto do treinador em inglês
-    API-->>C: erro {code, params, detail}
-    C-->>U: mensagem traduzida pelo código (errors.<code>)
+    API-->>C: the coach's text in English
+    API-->>C: error {code, params, detail}
+    C-->>U: message translated from the code (errors.<code>)
 </script>
 
-<script type="text/plain" id="d-traducao">
+<script type="text/plain" id="d-translation">
 sequenceDiagram
     autonumber
-    actor U as Jogador
+    actor U as Player
     participant T as useCoachTexts
-    participant V as CoachTextView (painel na tela)
+    participant V as CoachTextView (panel on screen)
     participant API as FastAPI
-    participant LLM as Provedor LLM
+    participant LLM as LLM provider
 
-    Note over T: cada texto guardado por idioma: {pt, en}
-    U->>V: troca PT → EN
-    V->>T: view(key): sem texto em EN
-    alt texto em EN já pedido antes
-        T-->>V: mostra o guardado, sem requisição
-    else ainda não existe
+    Note over T: each text kept per language: {pt, en}
+    U->>V: switches PT → EN
+    V->>T: view(key): no text in EN
+    alt the EN text was requested before
+        T-->>V: shows the kept one, no request
+    else it does not exist yet
         V->>T: translate(key)
-        T->>API: POST /coach/translate {text em PT} (Accept-Language: en)
-        API->>LLM: prompt de tradução (Markdown e lances em PGN intactos)
-        LLM-->>API: texto em EN
+        T->>API: POST /coach/translate {text in PT} (Accept-Language: en)
+        API->>LLM: translation prompt (Markdown and PGN moves intact)
+        LLM-->>API: text in EN
         API-->>T: {text}
-        T-->>V: guarda em EN e mostra
+        T-->>V: keeps it in EN and shows it
     end
 </script>
 
@@ -638,7 +639,7 @@ sequenceDiagram
         .then(function (out) { el.innerHTML = out.svg; })
         .catch(function (err) {
           el.innerHTML = '<pre style="text-align:left;white-space:pre-wrap"></pre>';
-          el.firstChild.textContent = 'Erro ao renderizar diagrama: ' + err;
+          el.firstChild.textContent = 'Could not render the diagram: ' + err;
         });
     });
   })();

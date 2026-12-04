@@ -544,7 +544,9 @@ export const pt = {
     walked_into_tactic: 'caiu em tática'
   },
   evaluation: {
-    mate: 'Mate em {{moves}}'
+    mate: 'Mate em {{moves}}',
+    // The bar beside the board (EvalBar).
+    bar: 'Avaliação do Stockfish: {{value}}'
   },
   // The material edge beside each player's name (PlayerRow).
   material: {

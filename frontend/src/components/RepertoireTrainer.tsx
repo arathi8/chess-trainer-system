@@ -10,7 +10,7 @@ import MoveList from './MoveList'
 import CoachTextView from './CoachTextView'
 import { useEngineGame } from '../useEngineGame'
 import { useMoveNavigation } from '../useMoveNavigation'
-import { ROOT, addMove, fenAt, keepLine, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
+import { ROOT, addMove, evaluationAt, fenAt, keepLine, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
 import type { MoveTree, Navigation } from '../moveTree'
 import { movesTo, theoryMoveTree, theoryNodes } from '../repertoire/theoryTree'
 import MoveCoachPanel from './MoveCoachPanel'
@@ -639,6 +639,9 @@ export default function RepertoireTrainer({
   // A move awaiting confirmation (off theory) is shown on the board, not yet in the tree.
   const boardFen = pending ? pending.game.fen() : fenAt(shownTree, cursorId)
   const lastMove = pending ? pending.move : cursorId !== ROOT ? shownTree.nodes[cursorId] : undefined
+  // The evaluation bar: only on the game against Stockfish once it is over (its moves are analysed while it is
+  // played, but feedback stays hidden until the end, as in training).
+  const evaluation = playout?.finished && !pending ? evaluationAt(shownTree, cursorId) : null
   const opponentColor = color === 'white' ? 'black' : 'white'
 
   const whyPanel = tree && phase !== 'intro' && (
@@ -786,6 +789,7 @@ export default function RepertoireTrainer({
             lastMove={lastMove}
             squareStyles={squareStyles}
             arrows={arrows}
+            evaluation={evaluation}
             above={
               <PlayerRow
                 color={opponentColor}

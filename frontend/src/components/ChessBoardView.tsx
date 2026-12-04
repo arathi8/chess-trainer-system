@@ -6,6 +6,7 @@ import { Chessboard } from 'react-chessboard'
 import type { Arrow } from 'react-chessboard'
 import type { Color } from '../api/types'
 import { useFitSquare } from '../useFitSquare'
+import EvalBar from './EvalBar'
 
 // Tints the origin and destination squares of the move on the board, as lichess does.
 const LAST_MOVE_STYLE: CSSProperties = { backgroundColor: 'rgba(155, 199, 0, 0.41)' }
@@ -38,6 +39,9 @@ interface ChessBoardViewProps {
   // Extra marks (hints) and arrows.
   squareStyles?: Record<string, CSSProperties>
   arrows?: Arrow[]
+  // Stockfish's evaluation of the position, for the bar beside the board; none (no bar) while it is unknown or
+  // must stay hidden (a training game in progress).
+  evaluation?: string | null
   // Shown above and below the board (player rows, navigation controls, notices). The board takes the
   // largest square that fits beside them, so the area never scrolls.
   above?: ReactNode
@@ -54,6 +58,7 @@ export default function ChessBoardView({
   lastMove,
   squareStyles,
   arrows,
+  evaluation,
   above,
   below
 }: ChessBoardViewProps) {
@@ -86,6 +91,7 @@ export default function ChessBoardView({
     <div className="board-area" ref={ref} style={size ? ({ '--board-size': `${size}px` } as CSSProperties) : undefined}>
       {above}
       <div className="board-wrap" data-fit>
+        {evaluation && <EvalBar evaluation={evaluation} fen={position} orientation={orientation} />}
         <div className="rank-labels">{ranks.map(rank => <span key={rank}>{rank}</span>)}</div>
         <div className="chessboard-container">
           <Chessboard

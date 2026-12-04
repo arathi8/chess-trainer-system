@@ -543,7 +543,8 @@ export const en: Messages = {
     walked_into_tactic: 'walked into a tactic'
   },
   evaluation: {
-    mate: 'Mate in {{moves}}'
+    mate: 'Mate in {{moves}}',
+    bar: 'Stockfish evaluation: {{value}}'
   },
   material: {
     ahead: 'Material edge: +{{points}}'

@@ -195,3 +195,16 @@ export function navigate(tree: MoveTree, id: string, action: Navigation): string
       return lineEnd(tree, id)
   }
 }
+
+// Stockfish's evaluation of the position at `id` (the starting position at the root), as the engine writes it:
+// from the analysis of the move that led there or, without one, of a move played from there (its "before" is the
+// same position). null when the engine has not looked at the position.
+export function evaluationAt(tree: MoveTree, id: string): string | null {
+  const analysis = id === ROOT ? undefined : tree.nodes[id]?.analysis
+  if (analysis) return analysis.after_move_analysis.evaluation
+  for (const childId of tree.children[id] ?? []) {
+    const childAnalysis = tree.nodes[childId].analysis
+    if (childAnalysis) return childAnalysis.before_move_analysis.evaluation
+  }
+  return null
+}

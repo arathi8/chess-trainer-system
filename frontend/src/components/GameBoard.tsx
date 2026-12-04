@@ -34,7 +34,7 @@ import { isPlyOf } from '../chess/utils'
 import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
-import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, nodeAtPath, pathOf, setAnalysis } from '../moveTree'
+import { ROOT, addMove, evaluationAt, fenAt, lineEnd, mainline, moveNumberLabel, nodeAtPath, pathOf, setAnalysis } from '../moveTree'
 import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
@@ -592,6 +592,9 @@ export default function GameBoard({
   const selectedNode = cursorId !== ROOT ? tree.nodes[cursorId] : undefined
 
   const displayFen = fenAt(tree, cursorId)
+  // The bar beside the board: Stockfish's evaluation of the position shown, once the game is over (hidden while
+  // training, like every other feedback) and only where the engine has looked at it.
+  const evaluation = gameFinished ? evaluationAt(tree, cursorId) : null
 
 
   // The pieces the user may move: during the game their own (even while the engine thinks, to move once it
@@ -807,6 +810,7 @@ export default function GameBoard({
             movable={movable}
             onMove={onDrop}
             lastMove={selectedNode}
+            evaluation={evaluation}
             above={
               <PlayerRow
                 color={opponentColor}

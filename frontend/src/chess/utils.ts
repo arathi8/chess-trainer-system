@@ -82,3 +82,36 @@ export function materialBalance(fen: string): Record<Color, MaterialSide> {
   black.advantage = Math.max(0, -score)
   return { white, black }
 }
+
+// --- Evaluation bar ---
+
+// An engine evaluation as the bar shows it: White's share of the bar (0-100, the Win% of the move
+// classification), who is better and a short label ("0.4", "M3", "#" on a finished mate).
+export interface EvaluationBar {
+  white: number
+  winner: Color | null
+  label: string
+}
+
+// Same curve as engine_service.cp_to_win_percent, so the bar agrees with the classifications.
+const WIN_PERCENT_K = 0.00368208
+const winPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-WIN_PERCENT_K * cp)) - 1)
+
+// Reads the engine's evaluation ("+0.35 pawns", "Mate in -3 moves": always from White's point of view) of the
+// position `fen`; null when it is not in that format. "Mate in 0" is a finished mate: the side to move is mated.
+export function evaluationBar(evaluation: string, fen: string): EvaluationBar | null {
+  const mate = /^Mate in (-?\d+) moves?$/.exec(evaluation)
+  if (mate) {
+    const moves = Number(mate[1])
+    const whiteWins = moves === 0 ? fen.split(' ')[1] === 'b' : moves > 0
+    return { white: whiteWins ? 100 : 0, winner: whiteWins ? 'white' : 'black', label: moves === 0 ? '#' : `M${Math.abs(moves)}` }
+  }
+  const pawns = /^([+-]?\d+(?:\.\d+)?) pawns?$/.exec(evaluation)
+  if (!pawns) return null
+  const value = Number(pawns[1])
+  return {
+    white: winPercent(value * 100),
+    winner: value > 0 ? 'white' : value < 0 ? 'black' : null,
+    label: Math.abs(value).toFixed(1)
+  }
+}

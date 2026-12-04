@@ -48,7 +48,7 @@ stateDiagram-v2
 
 ### Fase 1 — Backend: catálogo e árvore ✅
 
-Ver [01-features.md F15](01-features.md) e a tabela da API em [02-arquitetura.md](02-arquitetura.md). Arquivos: `backend/app/services/repertoire_service.py`, `backend/app/services/openings_service.py` (índice com `lines`), rotas em `chess_trainer_system_server.py`, `backend/tests/test_repertoire.py`.
+Ver [01-features.md F15](01-features.md) e a tabela da API em [02-architecture.md](02-architecture.md). Arquivos: `backend/app/services/repertoire_service.py`, `backend/app/services/openings_service.py` (índice com `lines`), rotas em `chess_trainer_system_server.py`, `backend/tests/test_repertoire.py`.
 
 Diferenças em relação ao plano original: a lógica ficou num módulo próprio (`repertoire_service`) em vez de dentro do `openings_service`; a árvore é `GET /api/repertoire/tree?name=` sem `color` (a cor não muda a árvore, e o frontend decide o lado).
 

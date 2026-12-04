@@ -33,16 +33,16 @@ flowchart LR
 | Documento | Conteúdo |
 |---|---|
 | [01-features.md](01-features.md) | Catálogo de funcionalidades extraídas do código, com regras e parâmetros |
-| [02-arquitetura.md](02-arquitetura.md) | Visão de contexto, containers, componentes, contratos da API e modelo de dados |
-| [03-fluxos.md](03-fluxos.md) | Diagramas de sequência e de estados dos fluxos principais |
+| [02-architecture.md](02-architecture.md) | Visão de contexto, containers, componentes, contratos da API e modelo de dados |
+| [03-flows.md](03-flows.md) | Diagramas de sequência e de estados dos fluxos principais |
 | [04-design-patterns.md](04-design-patterns.md) | Padrões de projeto e arquiteturais identificados (backend e frontend) |
-| [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md) | Débitos técnicos, inconsistências e pontos de atenção antes de evoluir |
-| [arquitetura.html](arquitetura.html) | Versão visual (abre no navegador) com todos os diagramas renderizados |
-| [06-guia-para-ia.md](06-guia-para-ia.md) | Contexto condensado, invariantes e convenções para assistentes de IA trabalharem no projeto |
-| [07-modo-repertorio.md](07-modo-repertorio.md) | Plano, decisões e implementação do modo "Aprender repertório" |
+| [05-technical-notes.md](05-technical-notes.md) | Débitos técnicos, inconsistências e pontos de atenção antes de evoluir |
+| [architecture.html](architecture.html) | Versão visual (abre no navegador) com todos os diagramas renderizados |
+| [06-ai-guide.md](06-ai-guide.md) | Contexto condensado, invariantes e convenções para assistentes de IA trabalharem no projeto |
+| [07-repertoire-mode.md](07-repertoire-mode.md) | Plano, decisões e implementação do modo "Aprender repertório" |
 | [CHANGELOG.md](CHANGELOG.md) | Registro de cada sincronização da documentação com o código |
 
-Os diagramas estão em [Mermaid](https://mermaid.js.org/): renderizam no GitHub, no VS Code (extensão *Markdown Preview Mermaid Support*) e no [arquitetura.html](arquitetura.html).
+Os diagramas estão em [Mermaid](https://mermaid.js.org/): renderizam no GitHub, no VS Code (extensão *Markdown Preview Mermaid Support*) e no [architecture.html](architecture.html).
 
 ## Resumo em uma página
 

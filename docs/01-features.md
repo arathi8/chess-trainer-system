@@ -63,7 +63,7 @@ mindmap
 ## F1. Tela inicial
 
 - Três caminhos: **Novo jogo**, **Carregar PGN** e **Aprender repertório** ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx)), além de **Entrar** (ou o atalho para o perfil, com login).
-- Navegação entre telas controlada por um estado `screen` em [App.tsx](../frontend/src/App.tsx) (ver [03-fluxos.md](03-fluxos.md), 3.1).
+- Navegação entre telas controlada por um estado `screen` em [App.tsx](../frontend/src/App.tsx) (ver [03-flows.md](03-flows.md), 3.1).
 
 ## F2. Escolha de cor
 
@@ -202,7 +202,7 @@ Indexar `openings.tsv` leva ~5 s. Desde `5ceeb35`, o servidor faz isso em uma *t
 
 ## F15. Aprender repertório
 
-Novo modo de jogo para estudar uma abertura ou defesa do catálogo Lichess: drill das linhas teóricas no tabuleiro e, ao fim da linha (ou se o jogador confirmar que quer sair da teoria), partida contra o Stockfish a partir da posição. Plano completo e status por fase em [07-modo-repertorio.md](07-modo-repertorio.md).
+Novo modo de jogo para estudar uma abertura ou defesa do catálogo Lichess: drill das linhas teóricas no tabuleiro e, ao fim da linha (ou se o jogador confirmar que quer sair da teoria), partida contra o Stockfish a partir da posição. Plano completo e status por fase em [07-repertoire-mode.md](07-repertoire-mode.md).
 
 Fluxo completo:
 
@@ -216,7 +216,7 @@ Fluxo completo:
 8. **Progresso por variante**: porcentagem geral e por variante/subvariante, lista de linhas concluídas e pendentes, e um clique para treinar uma linha específica. Com login, as linhas concluídas ficam salvas no perfil (`d353fba`) e voltam ao abrir a abertura de novo, em qualquer dispositivo; sem login, valem até fechar a página.
 9. **Resumo da sessão** (botão "Resumo da sessão" na barra superior): não encerra nada; dá para voltar de onde parou.
 
-Detalhes de implementação em [07-modo-repertorio.md](07-modo-repertorio.md).
+Detalhes de implementação em [07-repertoire-mode.md](07-repertoire-mode.md).
 
 Como nos outros modos, o treinador do repertório recebe a análise do Stockfish pronta: o frontend pede `/api/engine/position` (apresentação) ou `/api/engine/analysis` (lance) e depois `/api/coach/opening-intro` ou `/api/coach/theory-move` (`4694e18`). Os lances que o treinador cita em PGN viram links (F17).
 

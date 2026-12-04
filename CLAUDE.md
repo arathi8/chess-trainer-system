@@ -4,10 +4,10 @@ Treinador de xadrez web (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/
 
 ## Antes de começar
 
-1. Leia [docs/06-guia-para-ia.md](docs/06-guia-para-ia.md): contexto, invariantes, mapa de onde mexer, como rodar e testar, armadilhas.
+1. Leia [docs/06-ai-guide.md](docs/06-ai-guide.md): contexto, invariantes, mapa de onde mexer, como rodar e testar, armadilhas.
 2. Confira se a documentação está em dia: o último commit coberto está em [docs/README.md](docs/README.md). Rode `git log --oneline <commit>..HEAD`; se houver commits novos, leve isso em conta e, se a tarefa envolver a documentação, atualize `docs/` seguindo a seção 6.7 do guia.
-3. Modo **Aprender repertório**: decisões e implementação em [docs/07-modo-repertorio.md](docs/07-modo-repertorio.md).
-4. Para detalhes: [features](docs/01-features.md), [arquitetura e API](docs/02-arquitetura.md), [fluxos](docs/03-fluxos.md), [design patterns](docs/04-design-patterns.md), [débitos técnicos](docs/05-observacoes-tecnicas.md).
+3. Modo **Aprender repertório**: decisões e implementação em [docs/07-repertoire-mode.md](docs/07-repertoire-mode.md).
+4. Para detalhes: [features](docs/01-features.md), [arquitetura e API](docs/02-architecture.md), [fluxos](docs/03-flows.md), [design patterns](docs/04-design-patterns.md), [débitos técnicos](docs/05-technical-notes.md).
 
 ## Regras essenciais
 

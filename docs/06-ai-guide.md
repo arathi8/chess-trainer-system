@@ -7,7 +7,7 @@ Contexto condensado para uma sessão nova (Claude ou outra IA generativa) começ
 ## 6.1 O que é o projeto (em 5 linhas)
 
 - Treinador de xadrez web para a disciplina MC857A (UNICAMP, 2026/2). Frontend React + TypeScript, backend FastAPI + Python, Stockfish local via UCI, LLM via API compatível com OpenAI com chave do próprio usuário (BYOK).
-- Três pontos de entrada: **Novo jogo** (partida de treino contra o Stockfish), **Carregar PGN** (análise de partida importada) e **Aprender repertório** (drill de linhas teóricas do catálogo Lichess + partida a partir da posição + explicações da LLM; detalhes em [07-modo-repertorio.md](07-modo-repertorio.md)).
+- Três pontos de entrada: **Novo jogo** (partida de treino contra o Stockfish), **Carregar PGN** (análise de partida importada) e **Aprender repertório** (drill de linhas teóricas do catálogo Lichess + partida a partir da posição + explicações da LLM; detalhes em [07-repertoire-mode.md](07-repertoire-mode.md)).
 - Ao fim, o jogador recebe estatísticas determinísticas (precisão, classificação dos lances, fases, temas táticos, abertura, momentos-chave) e um relatório escrito pela LLM; pode também pedir a explicação de qualquer lance, seu ou do oponente.
 - Conta opcional (perfil, histórico de partidas, progresso no repertório, amigos, configuração de LLM salva), guardada num banco SQL via SQLAlchemy (SQLite por padrão).
 - Aplicação em português e inglês (seletor PT | EN; o idioma vai em cada requisição como `Accept-Language` e fica salvo no perfil); código, comentários e mensagens de commit em inglês.
@@ -111,7 +111,7 @@ Stockfish: `STOCKFISH_PATH`, ou binário em `backend/stockfish/`, ou no `PATH`. 
 - O relatório exige pelo menos 3 lances do usuário analisados (`MIN_MOVES_FOR_REPORT`).
 - Cada chamada ao motor abre um processo do Stockfish (profundidade 20, ~1–2 s). Evite multiplicar chamadas.
 - Os dados do motor dentro dos prompts (`+0.30 pawns`, `Mate in 1 moves`, `e2e4 (e4)`) ficam em formato fixo (o prompt é em inglês); a interface os formata com `evaluationLabel` ([i18n/labels.ts](../frontend/src/i18n/labels.ts)).
-- Lista completa de débitos: [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md).
+- Lista completa de débitos: [05-technical-notes.md](05-technical-notes.md).
 
 ## 6.7 Como manter esta documentação atualizada
 
@@ -120,13 +120,13 @@ Ao sincronizar com novos commits:
 1. `git log --oneline <último commit coberto>..HEAD` e `git diff <último commit coberto> HEAD` para ver o que mudou.
 2. Atualize os arquivos afetados:
    - nova feature ou mudança de comportamento → [01-features.md](01-features.md)
-   - endpoint, DTO, módulo, dependência → [02-arquitetura.md](02-arquitetura.md)
-   - sequência de chamadas ou estados → [03-fluxos.md](03-fluxos.md)
+   - endpoint, DTO, módulo, dependência → [02-architecture.md](02-architecture.md)
+   - sequência de chamadas ou estados → [03-flows.md](03-flows.md)
    - padrão novo ou removido → [04-design-patterns.md](04-design-patterns.md)
-   - débito resolvido ou novo → [05-observacoes-tecnicas.md](05-observacoes-tecnicas.md)
+   - débito resolvido ou novo → [05-technical-notes.md](05-technical-notes.md)
    - mapa, invariantes, armadilhas → este arquivo
-   - diagramas → também em [arquitetura.html](arquitetura.html) (os blocos Mermaid estão duplicados em `<script type="text/plain">`)
-3. Atualize o quadro de sincronização em [README.md](README.md) e o cabeçalho de [arquitetura.html](arquitetura.html). Se mudar alguma regra essencial ou convenção, ajuste também o [CLAUDE.md](../CLAUDE.md) da raiz.
+   - diagramas → também em [architecture.html](architecture.html) (os blocos Mermaid estão duplicados em `<script type="text/plain">`)
+3. Atualize o quadro de sincronização em [README.md](README.md) e o cabeçalho de [architecture.html](architecture.html). Se mudar alguma regra essencial ou convenção, ajuste também o [CLAUDE.md](../CLAUDE.md) da raiz.
 4. Registre a sincronização em [CHANGELOG.md](CHANGELOG.md).
 
 Escreva sempre a partir do código, não de suposições; cite o commit quando o comportamento mudou.

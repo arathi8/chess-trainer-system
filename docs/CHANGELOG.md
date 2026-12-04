@@ -109,7 +109,7 @@ Também: 05 (A5) registra que o provedor Ollama foi removido de propósito e est
 
 Também nesta sincronização:
 
-- Criado [07-modo-repertorio.md](07-modo-repertorio.md) com o plano aprovado do novo modo e a tabela de status por fase.
+- Criado [07-repertoire-mode.md](07-repertoire-mode.md) com o plano aprovado do novo modo e a tabela de status por fase.
 - Corrigida a menção ao provedor Ollama: a alteração local nunca foi commitada e não está mais no código (05, A5).
 - [CLAUDE.md](../CLAUDE.md) passa a apontar para o trabalho em andamento.
 
@@ -123,7 +123,7 @@ Commits cobertos: `5ceeb35`, `2247f0c`, `2ab6da0`.
 | `2247f0c` feat: analyse the engine's moves during training games | Lances do motor são classificados em segundo plano assim que jogados (`analyseInBackground`); no fim, `analyseMoves` só reprocessa falhas; `requestEngineAnalysis(move)` deriva ply/cor do `Move` (corrige *closure* desatualizada) | 01 (F3, F4), 02, 03 (3.2, 3.3, 3.4), 04, 05 (P1, P2, P4), HTML |
 | `2ab6da0` feat: split the game report into stats and the coach's narrative | Novo `POST /api/game-stats` (determinístico); `POST /api/game-report` recebe `stats` e devolve só `report`, com erros HTTP 400/502/500 (antes: `report_error` em HTTP 200); frontend com estados `stats` e `coach: CoachReport` e `ReportContext` para reenviar só a narrativa | 01 (F6, F14), 02 (API, modelo de dados), 03 (3.2, 3.4, 3.5), 04, 05 (C6, C9), HTML |
 
-Também nesta sincronização: criados [06-guia-para-ia.md](06-guia-para-ia.md) e este changelog; quadro de sincronização adicionado ao [README.md](README.md); criado o [CLAUDE.md](../CLAUDE.md) na raiz, que aponta para o guia e é carregado automaticamente pelo Claude Code.
+Também nesta sincronização: criados [06-ai-guide.md](06-ai-guide.md) e este changelog; quadro de sincronização adicionado ao [README.md](README.md); criado o [CLAUDE.md](../CLAUDE.md) na raiz, que aponta para o guia e é carregado automaticamente pelo Claude Code.
 
 ## 2026-11-11 — versão inicial, até `3d0bcf8`
 

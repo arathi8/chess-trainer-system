@@ -135,4 +135,4 @@ The rule "Stockfish decides, the LLM explains" is built into the routes: only `/
 | `POST /api/coach/translate` | A coach text already on screen, translated into the request's language (`{text}`) |
 | `GET /api/repertoire/catalog`, `/api/repertoire/tree?name=` | Openings to study and their theory tree |
 
-Full contracts in [docs/02-arquitetura.md](docs/02-arquitetura.md) and in the Swagger UI at `/docs`.
+Full contracts in [docs/02-architecture.md](docs/02-architecture.md) and in the Swagger UI at `/docs`.

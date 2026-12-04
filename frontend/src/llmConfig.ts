@@ -6,6 +6,9 @@ export interface LLMConfig {
   base_url: string
 }
 
+// The provider that calls no LLM: the coach's answer is the prompt it would have sent (backend llm_service).
+export const PROMPT_ONLY_PROVIDER = 'prompt'
+
 const STORAGE_KEY = 'chesstrainer.llm-config'
 
 // sessionStorage keeps the API key off the disk: it survives a reload, not closing the tab.

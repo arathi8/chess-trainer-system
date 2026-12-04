@@ -16,6 +16,8 @@ interface CoachTextViewProps {
   onConfigureLLM: () => void
   playable: PgnPlayable
   onPlayMove: (move: PgnMoveRef) => void
+  // The text's sections open and close (the report).
+  sections?: boolean
 }
 
 // One text of the coach: its progress, the text (moves it cites in PGN are links), or the error with a way
@@ -29,7 +31,8 @@ export default function CoachTextView({
   onRetry,
   onConfigureLLM,
   playable,
-  onPlayMove
+  onPlayMove,
+  sections = false
 }: CoachTextViewProps) {
   const { t } = useTranslation()
   const view = texts.view(textKey)
@@ -47,7 +50,7 @@ export default function CoachTextView({
       {view.translating && <p className="message system">{t('coach.translating')}</p>}
       {view.text && !view.loading && (
         <div className="message markdown-body">
-          <CoachMarkdown text={view.text} playable={playable} onPlayMove={onPlayMove} />
+          <CoachMarkdown text={view.text} playable={playable} onPlayMove={onPlayMove} sections={sections} />
         </div>
       )}
       {view.error && !view.loading && !view.translating && (

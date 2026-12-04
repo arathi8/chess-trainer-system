@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Optional
 
@@ -7,9 +8,24 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.database import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
+from app.database import (
+    Assessment,
+    FriendRequest,
+    Game,
+    GameReview,
+    LearningPathSettings,
+    PathSkip,
+    PlayerRating,
+    RepertoireProgress,
+    User,
+    UserLLMSettings,
+    UserPhoto,
+    UserPreferences,
+)
 from app.routers.errors import ApiError
 from app.schemas import (
+    AssessmentOut,
+    AssessmentRequest,
     Color,
     FriendAddRequest,
     FriendOut,
@@ -17,27 +33,38 @@ from app.schemas import (
     FriendRequestsOut,
     GameCreateRequest,
     GameOut,
+    LearningPathOut,
     LLMSettingsOut,
     LLMSettingsRequest,
+    PathSettings,
     ProfileUpdateRequest,
     RepertoireLineRequest,
     RepertoireLinesOut,
     RepertoireProgressOut,
+    RatingOut,
+    ReportedRatingRequest,
+    ReviewRequest,
+    SkipStageRequest,
     UserProfile,
     UserPublic,
 )
 from app.services import crypto_service, presence_service
+from app.services.analysis_service import analysed_game_ids
 from app.services.auth_service import get_current_user
 from app.services.game_service import InvalidPGNError, read_headers, validate_pgn
 from app.services.llm_service import get_provider_options
 from app.services.photo_service import MAX_PHOTO_BYTES, detect_image_type
+from app.services import learning_path_service, rating_service
+from app.services.famous_games_service import famous_game
 from app.services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
 
 router = APIRouter(prefix="/api/users/me", tags=["users"])
 
 
-def _game_out(game: Game) -> GameOut:
-    return GameOut(id=game.id, pgn=game.pgn, created_at=game.created_at, **read_headers(game.pgn))
+def _game_out(game: Game, has_analysis: bool = False) -> GameOut:
+    return GameOut(
+        id=game.id, pgn=game.pgn, created_at=game.created_at, has_analysis=has_analysis, **read_headers(game.pgn)
+    )
 
 
 def _get_own_game(db: Session, user: User, game_id: int) -> Game:
@@ -104,7 +131,8 @@ def list_games(
         .limit(limit)
         .offset(offset)
     )
-    return [_game_out(game) for game in games]
+    analysed = analysed_game_ids(db, user)
+    return [_game_out(game, game.id in analysed) for game in games]
 
 
 @router.post("/games", response_model=GameOut, status_code=201)
@@ -126,7 +154,7 @@ def add_game(
 
 @router.get("/games/{game_id}", response_model=GameOut)
 def get_game(game_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return _game_out(_get_own_game(db, user, game_id))
+    return _game_out(_get_own_game(db, user, game_id), game_id in analysed_game_ids(db, user))
 
 
 @router.delete("/games/{game_id}", status_code=204)
@@ -221,6 +249,130 @@ def complete_line(payload: RepertoireLineRequest, user: User = Depends(get_curre
         except IntegrityError:
             db.rollback()  # the same line, recorded by another request in the meantime
     return Response(status_code=204)
+
+
+# --- Rating and assessments ---
+
+
+def _rating_row(db: Session, user: User) -> PlayerRating:
+    if user.rating is None:
+        user.rating = PlayerRating(assessments=0)
+        db.flush()
+    return user.rating
+
+
+def _rating_out(row: Optional[PlayerRating]) -> RatingOut:
+    if row is None:
+        return RatingOut(rating=None, category=None, assessments=0)
+    return RatingOut(
+        rating=row.rating,
+        category=rating_service.category(row.rating),
+        assessments=row.assessments,
+        reported_platform=row.reported_platform,
+        reported_rating=row.reported_rating,
+    )
+
+
+@router.get("/rating", response_model=RatingOut)
+def get_rating(user: User = Depends(get_current_user)):
+    """The user's estimated rating (FIDE-like scale) and its category."""
+    return _rating_out(user.rating)
+
+
+@router.put("/rating", response_model=RatingOut)
+def report_rating(payload: ReportedRatingRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records a rating the user has on another platform. Before any assessment it becomes the estimate (on the
+    FIDE-like scale); afterwards the assessments lead, and it is only kept for reference."""
+    row = _rating_row(db, user)
+    row.reported_platform, row.reported_rating = payload.platform, payload.rating
+    if row.assessments == 0:
+        row.rating = rating_service.reported_to_fide(payload.platform, payload.rating)
+    db.commit()
+    return _rating_out(row)
+
+
+@router.post("/assessments", response_model=AssessmentOut, status_code=201)
+def add_assessment(payload: AssessmentRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records an assessment game from its statistics (/api/report/stats) and updates the rating."""
+    stats = payload.stats
+    try:
+        accuracy = float(stats["accuracy"])
+        analysed = int(stats["analysed_moves"])
+        blunders = int(stats["classification_counts"].get("Blunder", 0))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise ApiError(400, "invalid_game_stats", "Invalid game stats: accuracy, analysed_moves and classification_counts are needed.")
+    if analysed < rating_service.MIN_ASSESSMENT_MOVES:
+        raise ApiError(
+            400, "assessment_too_short", "Too few analysed moves for an assessment.",
+            minimum=rating_service.MIN_ASSESSMENT_MOVES,
+        )
+    row = _rating_row(db, user)
+    performance = rating_service.performance_rating(accuracy, analysed, blunders)
+    before = row.rating
+    row.rating = rating_service.updated_rating(before, performance, row.assessments)
+    row.assessments += 1
+    assessment = Assessment(
+        user_id=user.id, accuracy=accuracy, analysed_moves=analysed, blunders=blunders,
+        performance=performance, rating_before=before, rating_after=row.rating, color=payload.color,
+        opening_to_study=learning_path_service.opening_to_study(stats, payload.color),
+    )
+    db.add(assessment)
+    db.commit()
+    return AssessmentOut.model_validate(assessment, from_attributes=True)
+
+
+@router.get("/assessments", response_model=list[AssessmentOut])
+def list_assessments(user: User = Depends(get_current_user)):
+    """The user's assessments, oldest first: the rating's history."""
+    return [AssessmentOut.model_validate(a, from_attributes=True) for a in user.assessments]
+
+
+# --- Learning path ---
+
+
+@router.get("/learning-path", response_model=LearningPathOut)
+def get_learning_path(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The user's training cycle: stages, progress, recommendations and the next step."""
+    return learning_path_service.learning_path(user, db)
+
+
+@router.post("/reviews", status_code=204)
+def add_review(payload: ReviewRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records a game the user analysed, for the path's analysis stage."""
+    if payload.source == "own":
+        if not payload.ref.isdigit():
+            raise ApiError(404, "game_not_found", "Game not found.")
+        _get_own_game(db, user, int(payload.ref))
+    elif famous_game(payload.ref) is None:
+        raise ApiError(404, "unknown_famous_game", "Unknown famous game.")
+    db.add(GameReview(user_id=user.id, source=payload.source, ref=payload.ref))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.put("/learning-path/settings", response_model=LearningPathOut)
+def set_learning_path_settings(payload: PathSettings, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Customises the path: the openings to focus on (an empty list goes back to the recommended ones) and
+    the coached game's default comment mode."""
+    for opening in payload.focus_openings:
+        _opening_lines(opening.name)
+    if user.path_settings is None:
+        user.path_settings = LearningPathSettings()
+    user.path_settings.focus_openings = json.dumps([o.model_dump() for o in payload.focus_openings])
+    user.path_settings.comment_mode = payload.comment_mode
+    db.commit()
+    return learning_path_service.learning_path(user, db)
+
+
+@router.post("/learning-path/skip", response_model=LearningPathOut)
+def skip_path_stage(payload: SkipStageRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Skips a stage of the current cycle (until the next assessment)."""
+    if not user.assessments:
+        raise ApiError(409, "assessment_needed", "Take the assessment before skipping a stage.")
+    db.add(PathSkip(user_id=user.id, stage=payload.stage))
+    db.commit()
+    db.refresh(user)
+    return learning_path_service.learning_path(user, db)
 
 
 # --- Friends ---

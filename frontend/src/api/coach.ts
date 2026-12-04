@@ -29,9 +29,16 @@ type CoachLLM = LLMConfig | null
 const coachText = (path: string, body: object, llm: CoachLLM): Promise<string> =>
   apiPost<{ text: string }>(`/coach/${path}`, { ...body, ...llm }).then(data => data.text)
 
-// A move of a game, from its analysis; `mover` says whose move it is.
-export const fetchCoachMove = (move_analysis: MoveAnalysis, mover: 'user' | 'opponent', llm: CoachLLM) =>
-  coachText('move', { move_analysis, mover }, llm)
+// The players of a game the user studies without having played it (a famous game, another player's game): the
+// coach speaks of them by name (or colour, when the PGN has no name) instead of to the user as one of them.
+export interface StudiedGame {
+  white: string | null
+  black: string | null
+}
+
+// A move of a game, from its analysis; `mover` says whose move it is (`study`: a game the user did not play).
+export const fetchCoachMove = (move_analysis: MoveAnalysis, mover: 'user' | 'opponent', llm: CoachLLM, study?: StudiedGame) =>
+  coachText('move', { move_analysis, mover, study }, llm)
 
 // What /api/coach/report needs besides the LLM settings: the stats of /api/report/stats and the result.
 export interface ReportContext {
@@ -41,6 +48,10 @@ export interface ReportContext {
   pgn: string
   lenient_plies: number[]
   imported: boolean
+  // A game the user studies: the report is a neutral one on the game, from both sides' stats (the other side's in
+  // opponent_stats).
+  study?: StudiedGame
+  opponent_stats?: GameStats
 }
 
 export const fetchCoachReport = (context: ReportContext, llm: CoachLLM) => coachText('report', context, llm)
@@ -64,6 +75,13 @@ export async function fetchCoachTheoryMove(name: string, color: Color, moves: st
   moves.slice(0, -1).forEach(uci => before.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }))
   const move_analysis = await orNull(fetchMoveAnalysis(before.fen(), moves[moves.length - 1]))
   return coachText('theory-move', { name, color, moves, move_analysis }, llm)
+}
+
+// A position of a coached game, right after the opponent's `lastMove` (SAN): the coach comments its strategic
+// concepts and never suggests a move. Only Stockfish's evaluation of the position reaches the coach.
+export async function fetchCoachPosition(fen: string, color: Color, lastMove: string, llm: CoachLLM) {
+  const position_analysis = await orNull(fetchPositionAnalysis(fen))
+  return coachText('position', { fen, color, last_move: lastMove, position_analysis }, llm)
 }
 
 // A text the coach already wrote, translated into the interface's language (sent as Accept-Language).

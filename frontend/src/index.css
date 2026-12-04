@@ -135,12 +135,46 @@ button {
 .players small.thinking{color:#d0af68}
 .players b{display:block;font-size:12px;font-weight:600}
 .players small{display:block;color:#767e74;font-size:10px;margin-top:3px}
+/* The material edge beside a player's name (PlayerRow): the opponent's pieces they have more of, and the points. */
+.players .material{display:flex;align-items:center;gap:5px;margin-left:4px;color:#9ca59a}
+.material-pieces{display:flex;font-size:15px;line-height:1;letter-spacing:-3px}
+.material-points{font-size:11px;font-weight:600;color:#c1c5bd}
 
 /* The opponent, the board, the player and the controls, centred in the room left; the board is
    the largest square that fits (--board-size, from useFitSquare), so the centre never scrolls. */
 .board-area{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .board-area>*{width:var(--board-size,100%);flex-shrink:0}
 .board-wrap{position:relative;padding-left:20px;padding-bottom:20px}
+/* The evaluation bar (EvalBar), left of the coordinates, outside the board's square so it never resizes it. */
+.eval-bar{position:absolute;left:-18px;top:0;bottom:20px;width:14px;background:#3a3a36;border-radius:3px;overflow:hidden;box-shadow:0 6px 18px #0006}
+.eval-bar-white{position:absolute;left:0;right:0;bottom:0;background:#ecece4;transition:height .35s ease}
+.eval-bar.flipped .eval-bar-white{bottom:auto;top:0}
+.eval-bar-label{position:absolute;left:0;right:0;text-align:center;font-size:8px;font-weight:700;letter-spacing:-.3px}
+.eval-bar-label.bottom{bottom:3px}
+.eval-bar-label.top{top:3px}
+.eval-bar-label.on-white{color:#2a2a26}
+.eval-bar-label.on-black{color:#ecece4}
+/* The report's evaluation graph (EvalGraph), as on lichess: White's chances as a light area over a dark one. */
+.eval-graph{margin:4px 0 18px}
+.eval-graph-plot{position:relative;margin-top:8px;border-radius:5px;outline:none;cursor:pointer}
+.eval-graph-plot:focus-visible{box-shadow:0 0 0 2px #b8955780}
+.eval-graph-plot svg{display:block;width:100%;height:auto;touch-action:none}
+.eval-graph-black{fill:#2c2f2b}
+.eval-graph-white{fill:#d9d9cf}
+.eval-graph-line{fill:none;stroke:#b89557;stroke-width:1.5;stroke-linejoin:round}
+.eval-graph-grid{stroke:#767e74;stroke-width:.5;stroke-opacity:.35}
+.eval-graph-mid{stroke:#767e74;stroke-width:.8;stroke-dasharray:3 3}
+.eval-graph-axis{fill:#767e74;font-size:8px}
+.eval-graph-current{stroke:#b89557;stroke-width:1.2;stroke-opacity:.8}
+.eval-graph-cross{stroke:#c1c5bd;stroke-width:1;stroke-opacity:.7}
+.eval-graph-dot{stroke:#1b1e1b;stroke-width:1.5}
+.eval-graph-dot.inaccuracy{fill:#e9bd5a}
+.eval-graph-dot.mistake{fill:#e8913a}
+.eval-graph-dot.blunder{fill:#e0524f}
+.eval-graph-tip{position:absolute;top:4px;transform:translateX(8px);pointer-events:none;background:#161916f0;border:1px solid #30372f;border-radius:5px;padding:5px 8px;white-space:nowrap;font-size:11px;color:#8b9487}
+.eval-graph-tip.left{transform:translateX(calc(-100% - 8px))}
+.eval-graph-tip b{display:block;color:#ecece4;font-size:12px}
+.eval-graph-note{display:block;margin-top:6px;color:#767e74;font-size:10px}
 .chessboard-container{box-shadow:0 14px 35px #0008;border:7px solid #28281f;}
 .rank-labels{position:absolute;left:3px;top:7px;bottom:27px;display:flex;flex-direction:column;justify-content:space-around;color:#8b7044;font-size:10px}
 .file-labels{position:absolute;bottom:1px;left:26px;right:7px;display:flex;justify-content:space-around;color:#8b7044;font-size:10px}
@@ -170,11 +204,42 @@ button {
 .report-counts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:14px;font-size:11px;color:#aeb3a9}
 .report-counts>div{display:flex;align-items:center;gap:8px}
 .report-counts .tag{font-size:10px;min-width:20px;text-align:center}
+.report-comparison th:not(:first-child),.report-comparison td:not(:first-child){text-align:right}
+.report-comparison th{color:#c1c5bd}
+.report-comparison .tag{display:inline-block;width:8px;height:8px;padding:0;border-radius:2px;vertical-align:middle;margin-right:4px}
+.report-moment-player{font-weight:400;color:#8b9487}
 .report-phases{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;color:#c1c5bd}
 .report-phases th{text-align:left;font-weight:500;color:#767e74;font-size:10px;padding:4px 4px 6px;border-bottom:1px solid #2a2e2a}
 .report-phases td{padding:6px 4px;border-bottom:1px solid #222621}
 .report-moments{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
-.report-moments .eyebrow{margin-bottom:4px}
+/* The report's sections that open and close (GameReport's ReportSection, a native <details>). */
+.report-section{border-top:1px solid #2a2e2a}
+.report-section:last-child{border-bottom:1px solid #2a2e2a}
+.report-section>summary{display:flex;align-items:center;gap:8px;padding:11px 2px;cursor:pointer;list-style:none;font-size:12px;font-weight:600;color:#d7d7cc;user-select:none}
+.report-section>summary::-webkit-details-marker{display:none}
+.report-section>summary:hover{color:#ecece4}
+.report-section>summary:focus-visible{outline:2px solid #b8955780;outline-offset:2px;border-radius:4px}
+.report-section>summary small{background:#2a2e2a;color:#9ca59a;border-radius:9px;padding:1px 7px;font-size:10px;font-weight:600}
+.report-section>summary svg{margin-left:auto;color:#767e74;transition:transform .2s ease}
+.report-section[open]>summary svg{transform:rotate(180deg)}
+.report-section-body{padding:2px 2px 14px}
+/* The coach report's own sections (CoachMarkdown with `sections`), nested in the report's: lighter, indented. */
+.coach-section{border-left:2px solid #30372f;margin:6px 0;padding-left:10px}
+.coach-section[open]{border-left-color:#b8955799}
+.coach-section>summary{display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer;list-style:none;font-size:12px;font-weight:600;font-style:normal;color:#c9c9be;user-select:none}
+.coach-section>summary::-webkit-details-marker{display:none}
+.coach-section>summary:hover{color:#ecece4}
+.coach-section>summary:focus-visible{outline:2px solid #b8955780;outline-offset:2px;border-radius:4px}
+.coach-section>summary svg{margin-left:auto;color:#767e74;transition:transform .2s ease}
+.coach-section[open]>summary svg{transform:rotate(180deg)}
+.coach-section-body>:first-child{margin-top:2px}
+.coach-section-body>:last-child{margin-bottom:6px}
+/* A move's explanation in its panel (MoveCoachPanel with `expandable`): the report's section style, unframed. */
+.move-coach .coach-panel-text{margin-top:8px}
+.move-coach .coach-panel-text:last-child{border-bottom:0}
+.move-coach .coach-panel-text>.report-section-body .message{margin-top:0}
+.report-section-body .eval-graph{margin:0}
+.report-section-body .report-phases,.report-section-body .report-moments{margin-bottom:0}
 .report-moments button{text-align:left;background:#202520;border:1px solid #30372e;border-radius:5px;padding:9px 11px;color:#c1c5bd;display:flex;flex-direction:column;gap:3px;cursor:pointer}
 .report-moments button:hover{border-color:#5a4c33}
 .report-moments b{font-size:12px;font-weight:600}
@@ -205,6 +270,8 @@ button {
 .loader-card>p{color:#929990;font-size:13px;line-height:1.6;margin:0 auto 27px;max-width:390px}
 .loader-card textarea{width:100%;height:180px;background:#1a1e1a;border:1px solid #394139;border-radius:7px;color:#d7d7cc;padding:16px;resize:vertical;outline:0;font-size:12px;line-height:1.55}
 .loader-card textarea:focus{border-color:#ae8b4e}
+.loader-card.saved-analyses{margin:44px auto 60px;text-align:left}
+.loader-card.saved-analyses>p{margin:8px 0 14px;max-width:none}
 .full{width:100%;padding:15px}
 .back-link{margin-top:20px;background:none;border:0;color:#8b9487;font-size:11px;display:inline-flex;align-items:center;gap:6px}
 
@@ -259,7 +326,7 @@ button {
 .repertoire-offbook p{margin:4px 0}
 .repertoire-offbook b{color:var(--gold-light)}
 .repertoire-intro{background:#202520;border:1px solid #30372e;border-radius:6px;padding:9px 12px;margin-bottom:12px}
-.repertoire-intro summary{cursor:pointer;font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase}
+.repertoire-intro>summary{cursor:pointer;font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase}
 .repertoire-intro .message{margin:10px 0 0}
 .repertoire-progress{margin-top:22px;padding-top:14px;border-top:1px solid #2a2e2a}
 .repertoire-progress summary{cursor:pointer;display:flex;flex-direction:column;gap:7px;font-size:11px;color:var(--gold);letter-spacing:.5px;list-style:none}
@@ -461,3 +528,49 @@ button:disabled{opacity:.6;cursor:default}
 .language-switcher button{background:none;border:0;border-radius:999px;padding:6px 11px;color:#abb0a8;font-size:11px;font-weight:800;letter-spacing:.6px;cursor:pointer}
 .language-switcher button:hover{color:#e5e4db}
 .language-switcher button.active{background:var(--gold-light);color:#1d211a}
+/* Coached game: when the coach comments (every move / on demand). */
+.comment-mode{display:flex;gap:6px;margin:8px 0 4px}
+.comment-mode button{flex:1;border:1px solid #30372e;background:none;color:#8b9487;border-radius:5px;padding:6px 8px;font-size:11px;cursor:pointer}
+.comment-mode button.active{border-color:var(--gold);color:var(--gold-light);background:#b8955714}
+
+/* Learning path: the next step under each tool's report, the assessment invite and the training plan. */
+.link-btn{background:none;border:0;color:var(--gold);font-size:12px;padding:6px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.next-step{display:flex;flex-direction:column;gap:8px;margin:16px 0;padding:14px;background:#1f241e;border:1px solid #4a3f28;border-radius:8px}
+.next-step p{margin:0;font-size:12px;line-height:1.5;color:#c1c5bd}
+.next-step-rating{font-size:13px;color:#e5e4db;font-weight:600}
+.next-step .primary-action{padding:12px}
+.next-step .link-btn{align-self:flex-start}
+.assessment-result b{font:400 28px Georgia,serif;color:#f4f0e5}
+.invite-reported{margin-top:16px;text-align:left;font-size:12px;color:#abb0a8}
+.invite-reported summary{cursor:pointer;margin-bottom:12px}
+.reported-rating-fields{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.path-stages{list-style:none;margin:20px 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+.path-stages li{display:flex;align-items:center;gap:12px;background:#1a1e1a;border:1px solid #2a2e2a;border-radius:8px;padding:10px 14px;font-size:13px;color:#d7d7cc}
+.path-stages li.current{border-color:var(--gold)}
+.path-stages li.done{opacity:.7}
+.path-stages .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.path-stages small{color:#7f897d;font-size:11px}
+.path-stages .outline-btn{padding:8px 12px;font-size:12px}
+.focus-form{flex-direction:row;align-items:center;margin-top:10px}
+.focus-form input{flex:2}
+.focus-form select{flex:1}
+.focus-form .outline-btn{padding:11px 14px;font-size:12px}
+.home-path{max-width:460px;margin-bottom:28px}
+.next-step.home{margin:0;padding:18px;background:#1c211c;box-shadow:0 12px 40px #00000040}
+.tools-menu{display:flex;flex-direction:column;gap:10px}
+.tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px}
+.tool-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:#1d221d;border:1px solid #323a31;border-radius:8px;padding:13px 15px;color:#e5e4db;cursor:pointer}
+.tool-card:hover{border-color:#ae8b4e}
+.tool-card svg{color:var(--gold)}
+.tool-card b{font-size:13px}
+.tool-card small{font-size:11px;color:#8b9487;line-height:1.4}
+.plan-btn{padding:10px 15px;box-shadow:none}
+.profile-rating{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* The home screen holds the path and the tools: the copy column grows, the decorative board shrinks. */
+.landing .hero-copy{flex:1 1 600px;max-width:640px}
+.landing .hero-board{flex:0 1 460px;min-width:300px}
+.landing .hero h1{font-size:clamp(46px,5vw,76px);margin:10px 0 18px}
+.landing .hero p{margin-bottom:24px}
+.home-path{max-width:none}
+@media (max-width:900px){.landing .hero-board{display:none}}
+.landing .next-step p{margin:0;font-size:12px;max-width:none}

@@ -2,6 +2,43 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-04 — synced up to `a2b40f5` (branch `feat/saved-game-analysis`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `422c791` | Saved game analyses: `game_analyses` and `game_analysis_texts` tables, `/users/me/analyses`, `analysis_service`; own, imported and famous games reopen with their engine analyses, stats and coach texts, and whatever is missing shows as not computed with a way to compute it (`useGameArchive`, `SavedAnalyses`, `has_analysis` in the history) | 01 (F16, F21), 02 (modules, API, data model), 03 (3.5b), 05 (C11), 06 (invariant 4, map, contracts), `CLAUDE.md` |
+| `a318fa3`, `97f7600` | The material edge beside each player's name in every game (`PlayerRow`); an evaluation bar beside the board when Stockfish's evaluation of the position is known and may show (`EvalBar`, `evaluationAt`) | 01 (F8), 02 (modules), 06 (map) |
+| `e0c7699` | The evaluation graph at the top of the report (`EvalGraph`), from the moves' analyses | 01 (F6), 02 (modules) |
+| `b85c076`, `96e2d4d` | The report in sections that open and close (`ReportSection`), and each section of the coach's report too (`splitCoachSections`) | 01 (F6), 02 (modules) |
+| `a2b40f5` | Move explanations and "why this move?" written in short titled sections (`SHORT_SECTIONS`), shown as a "Coach's analysis" part that opens and closes with its sections inside; the opening's presentation in sections too | 01 (F7), 02 (modules) |
+
+## 2026-12-04 — synced up to `af5307a` (branch `feat/learning-path`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `cb8b3e2` | "Prompt only": every coach panel shows only the prompt; texts are asked again on a language change instead of translated, and failed ones again when the LLM settings change | 01 (F10), 02 (`useCoachTexts`) — in the same commit |
+| `302bd87` | A loaded game opens on its starting position; the user's side is read from the PGN headers (`recognisedSide`); a study mode for games the user did not play, always used for famous games (`StudiedGame`, `study` in `/coach/move` and `/coach/report`) | 01 (F2, F5, F7, F20), 02 (API, modules), 03 (3.5, 3.6), 04, 06, README; HTML |
+| `af5307a` | A neutral report on a studied game: both sides' stats (`opponent_stats`), `generate_study_report_prompt`, both players side by side on the report screen | 01 (F5), 02 (API), 03 (3.5), 06, README; HTML |
+
+## 2026-12-04 — synced up to `dee785b` (branch `feat/learning-path`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `a210f78` | `rating_service`: a FIDE-like rating from assessment games, seeded by a reported rating; `player_ratings` and `assessments` tables; `/users/me/rating` and `/users/me/assessments` | 01 (F20), 02 (modules, API, data model), 05 (D6), 06 |
+| `9a178ea` | The coach's language follows the player's category (`LEVEL_GUIDANCE`, `closing_lines`, `level` in `LLMRequest`) | 01 (F20), 02 (API), 04, 06 |
+| `777e4a2` | Ten famous games bundled in `app/resources/famous_games.pgn`; `GET /repertoire/famous-games` | 01 (F20), 02, 06 |
+| `c6e4066` | `learning_path_service`: the cycle derived on each request, deterministic recommendations, reviews, skips and settings (`game_reviews`, `path_skips`, `learning_path_settings`) | 01 (F20), 02, 03 (3.7c), 04, 05 (C11), 06, `CLAUDE.md`; HTML |
+| `d333dcb` | The interface: the assessment invite, the "Training plan" screen and the next-step card in every tool's report | 01 (F20), 02 (components), 03 (3.1, 3.7c), 04, 06; HTML |
+| `dee785b` | The home screen centred on the plan, with the tools beside it and renamed; "Back to the plan"; handlers named by action | 01 (F1), 02, 03 (3.1), 04, 06, `CLAUDE.md`, README; HTML |
+
+## 2026-12-04 — synced up to `452f731` (branch `feat/coached-game`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `85d5068` | `position_service`: a position's strategic facts and the moves a text names | 01 (F19), 02, 04, 06 |
+| `896b5fe` | `POST /api/coach/position`: the comment without suggesting moves, with a deterministic guard | 01 (F19), 02 (API), 03 (3.7b), 04, 06, `CLAUDE.md`; HTML |
+| `452f731` | The coached game mode in `GameBoard` (every move / on demand), its home entry and history Event | 01 (F19), 02, 03, README |
+
 ## 2026-12-03 — synced up to `b568288` (branch `integration-layout`)
 
 | Commit(s) | Change in the code | Documents updated |

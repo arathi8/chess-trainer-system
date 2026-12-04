@@ -46,3 +46,72 @@ export function formatMoves(sans: string[], firstPly = 0): string {
     })
     .join(' ')
 }
+
+// --- Material ---
+
+// The usual piece values (pawn = 1), as chess sites count material.
+const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 } as const
+export type MaterialPiece = keyof typeof PIECE_VALUES
+const MATERIAL_ORDER: MaterialPiece[] = ['p', 'n', 'b', 'r', 'q']
+
+// What one side has on the board beyond the other: the extra pieces (as the other side's captured pieces are
+// shown, lowest value first) and the points ahead (0 when not ahead).
+export interface MaterialSide {
+  pieces: MaterialPiece[]
+  advantage: number
+}
+
+// Each side's material edge in a position. Read from the board, not from the captures, so traded pieces cancel
+// out and a promoted pawn counts as the piece it became.
+export function materialBalance(fen: string): Record<Color, MaterialSide> {
+  const counts = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } }
+  for (const char of fen.split(' ')[0]) {
+    const piece = char.toLowerCase()
+    if (piece in PIECE_VALUES) counts[char === piece ? 'b' : 'w'][piece as MaterialPiece] += 1
+  }
+  const white: MaterialSide = { pieces: [], advantage: 0 }
+  const black: MaterialSide = { pieces: [], advantage: 0 }
+  let score = 0
+  for (const piece of MATERIAL_ORDER) {
+    const diff = counts.w[piece] - counts.b[piece]
+    score += diff * PIECE_VALUES[piece]
+    const ahead = diff > 0 ? white : black
+    for (let i = 0; i < Math.abs(diff); i++) ahead.pieces.push(piece)
+  }
+  white.advantage = Math.max(0, score)
+  black.advantage = Math.max(0, -score)
+  return { white, black }
+}
+
+// --- Evaluation bar ---
+
+// An engine evaluation as the bar shows it: White's share of the bar (0-100, the Win% of the move
+// classification), who is better and a short label ("0.4", "M3", "#" on a finished mate).
+export interface EvaluationBar {
+  white: number
+  winner: Color | null
+  label: string
+}
+
+// Same curve as engine_service.cp_to_win_percent, so the bar agrees with the classifications.
+const WIN_PERCENT_K = 0.00368208
+export const winPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-WIN_PERCENT_K * cp)) - 1)
+
+// Reads the engine's evaluation ("+0.35 pawns", "Mate in -3 moves": always from White's point of view) of the
+// position `fen`; null when it is not in that format. "Mate in 0" is a finished mate: the side to move is mated.
+export function evaluationBar(evaluation: string, fen: string): EvaluationBar | null {
+  const mate = /^Mate in (-?\d+) moves?$/.exec(evaluation)
+  if (mate) {
+    const moves = Number(mate[1])
+    const whiteWins = moves === 0 ? fen.split(' ')[1] === 'b' : moves > 0
+    return { white: whiteWins ? 100 : 0, winner: whiteWins ? 'white' : 'black', label: moves === 0 ? '#' : `M${Math.abs(moves)}` }
+  }
+  const pawns = /^([+-]?\d+(?:\.\d+)?) pawns?$/.exec(evaluation)
+  if (!pawns) return null
+  const value = Number(pawns[1])
+  return {
+    white: winPercent(value * 100),
+    winner: value > 0 ? 'white' : value < 0 ? 'black' : null,
+    label: Math.abs(value).toFixed(1)
+  }
+}

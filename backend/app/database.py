@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Iterator, Optional
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -149,6 +150,18 @@ class User(Base):
     repertoire_progress: Mapped[list["RepertoireProgress"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    rating: Mapped[Optional["PlayerRating"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    assessments: Mapped[list["Assessment"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", order_by=lambda: Assessment.id
+    )
+    reviews: Mapped[list["GameReview"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    path_settings: Mapped[Optional["LearningPathSettings"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    path_skips: Mapped[list["PathSkip"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    analyses: Mapped[list["GameAnalysis"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     @property
     def has_photo(self) -> bool:
@@ -274,3 +287,150 @@ class RepertoireProgress(Base):
     completed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="repertoire_progress")
+
+
+class PlayerRating(Base):
+    """The user's estimated rating on a FIDE-like scale (rating_service), and the rating they reported from
+    another platform, which seeds it."""
+
+    __tablename__ = "player_ratings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # None until an assessment or a reported rating gives one.
+    rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    assessments: Mapped[int] = mapped_column(Integer, default=0)
+    reported_platform: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    reported_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="rating")
+
+
+class Assessment(Base):
+    """An assessment game: how the user played and how it moved their rating."""
+
+    __tablename__ = "assessments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    accuracy: Mapped[float] = mapped_column()
+    analysed_moves: Mapped[int] = mapped_column(Integer)
+    blunders: Mapped[int] = mapped_column(Integer)
+    performance: Mapped[int] = mapped_column(Integer)
+    rating_before: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rating_after: Mapped[int] = mapped_column(Integer)
+    # The side the user played, and the opening family to study when they left its theory early (the
+    # learning path recommends it); None when they stayed in book or the game left no named opening.
+    color: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+    opening_to_study: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="assessments")
+
+
+class GameReview(Base):
+    """A game the user analysed in the review mode: one of their own games or a famous one."""
+
+    __tablename__ = "game_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # "own" (ref: the id of the game in the history) or "famous" (ref: the famous game's id).
+    source: Mapped[str] = mapped_column(String(10))
+    ref: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="reviews")
+
+
+class LearningPathSettings(Base):
+    """How the user customised their learning path: the openings they want to focus on (instead of the
+    recommended ones) and the coached game's default comment mode."""
+
+    __tablename__ = "learning_path_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # JSON list of {"name": opening, "color": "white" | "black"}.
+    focus_openings: Mapped[str] = mapped_column(Text, default="[]")
+    comment_mode: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="path_settings")
+
+
+class PathSkip(Base):
+    """A stage of the learning path the user chose to skip; it counts until their next assessment."""
+
+    __tablename__ = "path_skips"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    stage: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="path_skips")
+
+
+
+class GameAnalysis(Base):
+    """What was worked out on a game the user analysed, so that opening it again shows it without asking Stockfish
+    or the LLM again: each move's engine analysis (the game's and the variations the user explored), the report's
+    stats and what the report was written from. Its coach texts are in GameAnalysisText.
+
+    `source` says which game it is: "own" (ref: the id of the game in the history, also kept in game_id so deleting
+    the game deletes its analysis), "famous" (ref: the famous game's id) or "imported" (ref: a hash of the PGN's
+    moves and headers, so loading the same PGN again finds it). The point of view is part of the key: the same game
+    seen from the other side, or studied instead of played, has stats and texts of its own.
+    """
+
+    __tablename__ = "game_analyses"
+    __table_args__ = (
+        UniqueConstraint("user_id", "source", "ref", "user_color", "study", name="uq_game_analyses_game"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(10))
+    ref: Mapped[str] = mapped_column(String(64))
+    game_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    user_color: Mapped[str] = mapped_column(String(5))
+    study: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The game analysed: the moves' paths are read against it.
+    pgn: Mapped[str] = mapped_column(Text)
+    # JSON list of {"path": UCI moves from the start, space-separated, "analysis": MoveAnalysis}.
+    moves: Mapped[str] = mapped_column(Text, default="[]")
+    # JSON of /api/report/stats for user_color's side (and, in a studied game, the other side), and of what the
+    # report needs besides them (result, termination, lenient plies, imported). None until worked out.
+    stats: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    opponent_stats: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    report_context: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="analyses")
+    texts: Mapped[list["GameAnalysisText"]] = relationship(
+        back_populates="analysis", cascade="all, delete-orphan", order_by=lambda: GameAnalysisText.id
+    )
+
+
+class GameAnalysisText(Base):
+    """A text the coach wrote on an analysed game, in one language: the report, a move's explanation or the
+    comment on a position of a coached game. `target` is the move's path (UCI moves from the start), "" for the
+    report."""
+
+    __tablename__ = "game_analysis_texts"
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "kind", "target", "language", name="uq_game_analysis_texts_text"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("game_analyses.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    target: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(5))
+    text: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    analysis: Mapped[GameAnalysis] = relationship(back_populates="texts")

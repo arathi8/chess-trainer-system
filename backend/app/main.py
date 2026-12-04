@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import auth, coach, engine, report, repertoire, users
+from app.routers import analyses, auth, coach, engine, report, repertoire, users
 from app.routers.errors import register_error_handlers
 from app.services.openings_service import load_openings
 
@@ -32,7 +32,7 @@ app.add_middleware(
 
 # /api/engine runs Stockfish, /api/coach calls the LLM with the engine's results, /api/report and
 # /api/repertoire serve deterministic data, and /api/auth and /api/users/me the user accounts.
-for module in (engine, coach, report, repertoire, auth, users):
+for module in (engine, coach, report, repertoire, auth, users, analyses):
     app.include_router(module.router)
 
 # Errors carry a code the frontend translates (see routers/errors.py).

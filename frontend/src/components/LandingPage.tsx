@@ -1,22 +1,26 @@
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
+import type { ReactNode } from 'react'
 import type { UserProfile } from '../api/account'
 import { Trans, useTranslation } from 'react-i18next'
 import Avatar from './Avatar'
-import { ArrowRight, Book, Plus, Upload } from './icons'
 import LanguageSwitcher from './LanguageSwitcher'
+import PlanButton from './PlanButton'
 
 interface LandingPageProps {
   user: UserProfile | null
   photoUrl: string | null
-  onNewGame: () => void
-  onLoadPGN: () => void
-  onLearnRepertoire: () => void
+  // The learning path's card (where the user is and the next step, or the invitation to sign in).
+  path: ReactNode
+  // The tools, for direct use.
+  tools: ReactNode
+  onOpenPlan: () => void
   onLogin: () => void
   onProfile: () => void
 }
 
-export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLearnRepertoire, onLogin, onProfile }: LandingPageProps) {
+// The home screen: the training plan first, and the tools beside it for whoever just wants to play or study.
+export default function LandingPage({ user, photoUrl, path, tools, onOpenPlan, onLogin, onProfile }: LandingPageProps) {
   const { t } = useTranslation()
   return (
     <main className="landing">
@@ -30,6 +34,7 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
         <div className="header-actions">
           <LanguageSwitcher />
           <span className="beta">BETA</span>
+          {user && <PlanButton onOpen={onOpenPlan} />}
           {user ? (
             <button className="user-chip" onClick={onProfile}>
               <Avatar username={user.username} photoUrl={photoUrl} />
@@ -46,21 +51,12 @@ export default function LandingPage({ user, photoUrl, onNewGame, onLoadPGN, onLe
         <div className="hero-copy">
           <h1><Trans i18nKey="landing.title" components={{ br: <br />, em: <em /> }} /></h1>
           <p>{t('landing.subtitle')}</p>
-          <div className="hero-actions">
-            <button className="primary-action" onClick={onNewGame}>
-              <Plus /> {t('landing.newGame')} <ArrowRight />
-            </button>
-            <button className="secondary-action" onClick={onLoadPGN}>
-              <Upload /> {t('landing.loadPgn')}
-            </button>
-            <button className="secondary-action" onClick={onLearnRepertoire}>
-              <Book /> {t('landing.learnRepertoire')}
-            </button>
-          </div>
+          <div className="home-path">{path}</div>
+          {tools}
         </div>
         <div className="hero-board">
           <div className="board-glow" />
-          <div style={{ 
+          <div style={{
             position: 'relative',
             width: '100%',
             aspectRatio: '1',

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Close, FileUp } from './icons'
@@ -6,12 +7,14 @@ import LanguageSwitcher from './LanguageSwitcher'
 
 interface LoadPGNPageProps {
   onPGNLoaded: (pgn: string) => void
+  // Signed in: the games analysed before, to open them again with what was worked out.
+  savedAnalyses?: ReactNode
   onBack: () => void
 }
 
 type LoadError = 'readError' | 'empty' | 'invalid'
 
-export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
+export default function LoadPGNPage({ onPGNLoaded, savedAnalyses, onBack }: LoadPGNPageProps) {
   const { t } = useTranslation()
   const [pgnText, setPgnText] = useState('')
   const [error, setError] = useState<LoadError | null>(null)
@@ -124,6 +127,13 @@ export default function LoadPGNPage({ onPGNLoaded, onBack }: LoadPGNPageProps) {
           <ArrowLeft size={15} /> {t('common.backHome')}
         </button>
       </section>
+      {savedAnalyses && (
+        <section className="loader-card saved-analyses">
+          <span className="eyebrow small">{t('savedAnalyses.eyebrow')}</span>
+          <p>{t('savedAnalyses.description')}</p>
+          {savedAnalyses}
+        </section>
+      )}
     </main>
   )
 }

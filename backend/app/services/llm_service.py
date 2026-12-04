@@ -4,13 +4,16 @@ from openai import OpenAI, APIError as OpenAIAPIError
 
 from app.prompts import (
     DEFAULT_LANGUAGE,
+    POSITION_COMMENT_RETRY,
     generate_opening_intro_prompt,
+    generate_position_comment_prompt,
     generate_prompt,
     generate_report_prompt,
     generate_theory_move_prompt,
     generate_translation_prompt,
     system_prompt,
 )
+from app.services.position_service import move_mentions, without_move_mentions
 
 TIMEOUT = 60.0
 
@@ -144,18 +147,21 @@ def generate_move_evaluation(
     move_analysis: Dict[str, Any],
     mover: str = "user",
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
-    """Evaluates the user's move from its engine analysis, as returned by get_move_analysis.
+    """Evaluates a move from its engine analysis, as returned by get_move_analysis (`study`: the players of a game
+    the user studies rather than played).
 
     Instantiates the LLM service on demand using user-provided credentials or defaults.
     With the prompt-only provider, returns the generated prompt without calling any LLM.
     """
-    return complete_prompt(generate_prompt(move_analysis, mover, language), language, provider, api_key, model, base_url)
+    return complete_prompt(generate_prompt(move_analysis, mover, language, level, study), language, provider, api_key, model, base_url)
 
 
 def generate_game_report(
@@ -166,6 +172,9 @@ def generate_game_report(
     lenient_plies: Optional[List[int]] = None,
     imported: bool = False,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
+    study: Optional[Dict[str, Any]] = None,
+    opponent_stats: Optional[Dict[str, Any]] = None,
     # BYOK parameters forwarded from API/Frontend request
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
@@ -185,6 +194,9 @@ def generate_game_report(
         lenient_plies=lenient_plies,
         imported=imported,
         language=language,
+        level=level,
+        study=study,
+        opponent_stats=opponent_stats,
     )
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
@@ -195,13 +207,14 @@ def generate_opening_intro(
     color: str,
     position_analysis: Optional[Dict[str, Any]] = None,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
     """The coach's presentation of an opening. With the prompt-only provider, returns the prompt."""
-    prompt = generate_opening_intro_prompt(overview, color, position_analysis, language)
+    prompt = generate_opening_intro_prompt(overview, color, position_analysis, language, level)
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
 
@@ -211,13 +224,14 @@ def generate_theory_move_explanation(
     context: Dict[str, Any],
     move_analysis: Optional[Dict[str, Any]] = None,
     language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
     provider: str = DEFAULT_PROVIDER,
     api_key: Optional[str] = None,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
 ) -> str:
     """Why theory plays a move. With the prompt-only provider, returns the prompt."""
-    prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis, language)
+    prompt = generate_theory_move_prompt(opening_name, color, context, move_analysis, language, level)
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
 
 
@@ -233,3 +247,34 @@ def generate_translation(
     a different answer when switching languages. With the prompt-only provider, returns the prompt."""
     prompt = generate_translation_prompt(text, language)
     return complete_prompt(prompt, language, provider, api_key, model, base_url)
+
+
+# --- the coached game ---
+
+def generate_position_comment(
+    fen: str,
+    features: Dict[str, Any],
+    last_move: Optional[str] = None,
+    evaluation: Optional[str] = None,
+    language: str = DEFAULT_LANGUAGE,
+    level: Optional[str] = None,
+    provider: str = DEFAULT_PROVIDER,
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    base_url: Optional[str] = None,
+) -> str:
+    """The coach's comment on a position of a coached game, which never names a move the user could play.
+
+    The prompt forbids it; the answer is still checked against the user's legal moves (move_mentions). If it
+    names one, the coach is asked once more, and if the second answer does too, the sentences that name
+    those moves are removed. With the prompt-only provider, returns the prompt."""
+    prompt = generate_position_comment_prompt(features, last_move, evaluation, language, level)
+    text = complete_prompt(prompt, language, provider, api_key, model, base_url)
+    if provider.lower() == PROMPT_ONLY_PROVIDER:
+        return text
+    allowed = {last_move} if last_move else set()
+    if move_mentions(text, fen, allowed):
+        text = complete_prompt(prompt + "\n\n" + POSITION_COMMENT_RETRY, language, provider, api_key, model, base_url)
+        if move_mentions(text, fen, allowed):
+            text = without_move_mentions(text, fen, allowed)
+    return text

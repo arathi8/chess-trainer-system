@@ -1,6 +1,6 @@
-// /api/repertoire: the theory of the openings (Lichess dataset).
+// /api/repertoire: the study material, the theory of the openings (Lichess dataset) and the famous games.
 import { apiGet } from './client'
-import type { Color } from './types'
+import type { Category, Color } from './types'
 
 // Mirrors RepertoireOpening / RepertoireFamily in backend/app/schemas.py.
 export interface RepertoireOpening {
@@ -43,3 +43,20 @@ export async function fetchRepertoireCatalog(): Promise<RepertoireFamily[]> {
 export function fetchRepertoireTree(name: string): Promise<RepertoireTree> {
   return apiGet<RepertoireTree>(`/repertoire/tree?name=${encodeURIComponent(name)}`)
 }
+
+// Mirrors FamousGame: a game of the bundled collection, for the player category it suits.
+export interface FamousGame {
+  id: string
+  name: string
+  white: string
+  black: string
+  event: string
+  year: number | null
+  result: string
+  level: Category
+  theme: string
+  pgn: string
+}
+
+export const fetchFamousGames = () =>
+  apiGet<{ games: FamousGame[] }>('/repertoire/famous-games').then(data => data.games)

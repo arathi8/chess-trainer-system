@@ -16,6 +16,7 @@ type IconProps = { size?: number }
 export const ArrowLeft = ({ size = 15 }: IconProps) => <Icon size={size}><path d="M19 12H5M12 19l-7-7 7-7" /></Icon>
 export const ArrowRight = ({ size = 17 }: IconProps) => <Icon size={size}><path d="M5 12h14M12 5l7 7-7 7" /></Icon>
 export const Close = ({ size = 19 }: IconProps) => <Icon size={size}><path d="M18 6 6 18M6 6l12 12" /></Icon>
+export const ChevronDown = ({ size = 15 }: IconProps) => <Icon size={size}><path d="m6 9 6 6 6-6" /></Icon>
 export const Plus = ({ size = 19 }: IconProps) => <Icon size={size}><path d="M12 5v14M5 12h14" /></Icon>
 export const Upload = ({ size = 18 }: IconProps) => (
   <Icon size={size}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></Icon>

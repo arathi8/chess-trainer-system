@@ -5,8 +5,13 @@
 ```mermaid
 stateDiagram-v2
     [*] --> home
-    home --> color_selection: New game
-    home --> pgn_loader: Load PGN
+    home --> training_plan: Training plan (signed in)
+    training_plan --> home: Home
+    training_plan --> color_selection: assessment / coached game / free game
+    training_plan --> repertoire: train a recommended opening
+    training_plan --> game_review: analyse an own or a famous game
+    home --> color_selection: Free game / Coached game
+    home --> pgn_loader: Analyse a game
     pgn_loader --> home: Back
     pgn_loader --> color_selection: valid PGN
     color_selection --> home: Cancel
@@ -16,7 +21,7 @@ stateDiagram-v2
     game_review --> color_selection: New game
     game_training --> home: logo
     game_review --> home: logo
-    home --> repertoire_picker: Learn repertoire
+    home --> repertoire_picker: Repertoire
     repertoire_picker --> home: close
     repertoire_picker --> repertoire: Start training (opening + colour)
     repertoire --> repertoire_picker: Change opening
@@ -30,7 +35,7 @@ stateDiagram-v2
     state "game (mode=review)" as game_review
 ```
 
-"Sign in" opens the `AuthModal` over the home screen; signed in, the friends bar shows on every screen.
+"Sign in" opens the `AuthModal` over the home screen; signed in, the friends bar shows on every screen, and so does the header's "Training plan". Every tool's report ends with the plan's next step, whose button opens the next tool (any arrow out of `training_plan` above, from any screen). A screen opened from the plan (`fromPath`) shows "Back to the plan" and its back action returns there instead of home. The game modes are `training` (free and assessment games), `coached` and `review`.
 
 ## 3.2 Life cycle of a training game
 
@@ -165,21 +170,59 @@ sequenceDiagram
     U->>LP: pastes text or uploads a file
     LP->>LP: chess.js loadPgn (validation)
     LP->>App: onPGNLoaded(pgn)
-    App->>CS: "Which pieces did you play?"
-    U->>CS: picks a side
-    CS->>App: onSelectColor
-    App->>App: loads the PGN into a Chess
-    App->>GB: mode=review (GameBoard builds the tree with treeFromGame)
-    loop user's moves (queue, 2 workers)
+    App->>App: loads the PGN into a Chess<br/>recognisedSide(headers, username)
+    alt the headers tell the user's side
+        App->>GB: mode=review, userColor = that side
+    else they do not
+        App->>CS: "Which pieces did you play?" (with the players' names)
+        alt picks a side
+            CS->>App: onSelectColor
+            App->>GB: mode=review, userColor = that side
+        else "I did not play this game"
+            CS->>App: onStudy
+            App->>GB: mode=review, study, userColor = the winner's side
+        end
+    end
+    Note over GB: opens on the starting position
+    loop moves of userColor (in a study: all the moves; queue, 2 workers)
         GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
-        GB-->>U: "Analysing your moves: X of Y"
+        GB-->>U: "Analysing your moves: X of Y" (in a study: the player's)
     end
-    GB-)API: opponent's moves in the background
-    GB->>API: POST /report/stats {user's moves, pgn}
+    GB-)API: the other side's moves in the background
+    GB->>API: POST /report/stats {moves of userColor, pgn} (in a study: also the other side's)
     API-->>GB: {stats}
-    GB->>API: POST /coach/report {stats, imported:true, result from the header}
+    GB->>API: POST /coach/report {stats, imported:true, result from the header, study?, opponent_stats?}
     API-->>GB: {text}
+```
+
+## 3.5b Opening a game again (saved analysis)
+
+Signed in, every analysed game has a record in `game_analyses` (F21). A finished training game gets it as soon as it is saved to the history; an imported, famous or history game, when it is opened.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (review)
+    participant GA as useGameArchive
+    participant API as FastAPI
+
+    U->>GB: opens a game (history, PGN, famous, saved analyses)
+    GB->>GA: open({source, ref | pgn, user_color, study})
+    GA->>API: POST /users/me/analyses
+    API-->>GA: moves, stats, opponent_stats, report_context, texts
+    GB->>GB: nodeAtPath for each saved move (setAnalysis)<br/>useCoachTexts.seed(texts)
+    loop moves without a saved analysis only
+        GB->>API: POST /engine/analysis
+    end
+    alt no report-relevant move was newly analysed and stats are saved
+        GB-->>U: the saved stats and report
+    else
+        GB->>API: POST /report/stats, then /coach/report
+    end
+    GB-)GA: saveEngine (debounced) / saveText on each new coach text
+    GA-)API: PUT /users/me/analyses/{id}/engine, PUT …/texts
 ```
 
 ## 3.6 Explaining a move
@@ -197,9 +240,9 @@ sequenceDiagram
     GB->>GB: highlights the squares; coach panel above the report
     U->>GB: "Evaluate selected move"
     GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
-    GB->>API: POST /coach/move {move_analysis, mover, LLM}
+    GB->>API: POST /coach/move {move_analysis, mover, study?, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover)
+    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover, or names the player in a study)
     LS->>LLM: chat.completions
     LLM-->>LS: explanation
     API-->>GB: {text}
@@ -293,6 +336,76 @@ sequenceDiagram
 ```
 
 The opening's presentation takes the same path: `POST /engine/position` on the final position of the reference line, then `POST /coach/opening-intro`.
+
+## 3.7b Coached game: a comment after the opponent's move
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (coached)
+    participant API as FastAPI
+    participant PS as position_service
+    participant LS as llm_service
+    participant LLM as LLM provider
+
+    U->>GB: plays a move
+    GB->>API: POST /engine/move
+    API-->>GB: the engine's move (onEngineMove)
+    alt comment every move
+        GB->>API: POST /engine/position {fen}
+        API-->>GB: PositionAnalysis
+        GB->>API: POST /coach/position {fen, color, last_move, position_analysis}
+        API->>PS: strategic_features(fen, color)
+        API->>LS: generate_position_comment (facts + evaluation only, no best move)
+        LS->>LLM: chat.completions
+        LLM-->>LS: comment
+        LS->>PS: move_mentions(comment, fen)
+        alt names a move of the user
+            LS->>LLM: asked again, without moves
+            LS->>PS: still? the sentences that name moves are removed
+        end
+        API-->>GB: {text}
+        GB-->>U: comment in the panel (kept for that move)
+    else when the player asks
+        U->>GB: "Comment on this position"
+        GB->>API: same requests
+    end
+```
+
+## 3.7c Training plan: from the assessment to the next step
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant App as App
+    participant GB as GameBoard (training, assessment)
+    participant NS as NextStepCard
+    participant API as FastAPI
+    participant LP as learning_path_service
+
+    U->>App: logs in
+    App->>API: GET /users/me/learning-path
+    API-->>App: assessments = 0
+    App-->>U: AssessmentInvite (optional rating from Lichess, Chess.com, FIDE → PUT /users/me/rating)
+    U->>App: "Take the test now" → colour
+    App->>GB: purpose = assessment
+    Note over GB: an ordinary training game, feedback hidden
+    GB->>API: POST /users/me/games (Event "Chess Trainer: assessment")
+    GB->>API: POST /report/stats
+    API-->>GB: stats
+    GB->>API: POST /users/me/assessments {stats, color}
+    API-->>GB: performance, rating before and after
+    GB->>NS: refreshKey (the game is recorded)
+    NS->>API: GET /users/me/learning-path
+    API->>LP: stages since the last assessment, recommendations, next
+    API-->>NS: e.g. repertoire 0/4, train the Caro-Kann (black)
+    U->>NS: clicks the next step
+    NS->>App: runPathAction → RepertoireTrainer with the opening and colour (fromPath)
+```
+
+The same card closes every tool: a line completed in the repertoire (saved, then the card refreshes), a coached game saved to the history, a review recorded with `POST /users/me/reviews` once its stats are in. Nothing about the path is stored but what happened (lines, games, assessments, reviews, skips): each `GET /learning-path` works the stages out again, so using a tool directly counts as much as following the plan.
 
 ## 3.8 Choosing the engine's move
 

@@ -14,23 +14,19 @@ export const pt = {
   landing: {
     login: 'Entrar',
     title: 'Jogue melhor.<br/><em>Entenda</em> mais.',
-    subtitle: 'Treine xadrez com feedback em tempo real. Cada lance é uma oportunidade de aprender.',
-    newGame: 'Novo jogo',
-    loadPgn: 'Carregar PGN',
-    learnRepertoire: 'Aprender repertório',
+    subtitle: 'Um plano de treino que acompanha a sua evolução: avaliação do seu nível, aberturas, partidas comentadas e análise.',
     liveAnalysis: 'Análise ao vivo',
     withEngines: 'com Stockfish e LLM'
   },
   pgnLoader: {
     eyebrow: 'ANALISAR PARTIDA',
-    title: 'Carregue seu PGN',
-    description: 'Cole a notação da sua partida abaixo ou faça upload de um arquivo para analisar seus lances.',
+    title: 'Carregue um PGN',
+    description: 'Cole a notação de uma partida abaixo ou faça upload de um arquivo: uma partida sua, para analisar seus lances, ou de outros jogadores, para estudá-la.',
     placeholder: '[Event "Minha partida"]\n[White "Você"]\n[Black "Oponente"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
     submit: 'Carregar e analisar',
     readError: 'Erro ao ler o arquivo.',
     empty: 'Por favor, insira um PGN válido.',
-    invalid: 'PGN inválido. Verifique o formato e tente novamente.',
-    invalidStartingNew: 'PGN inválido. Iniciando um jogo novo.'
+    invalid: 'PGN inválido. Verifique o formato e tente novamente.'
   },
   colorSelector: {
     newGameEyebrow: 'NOVO JOGO',
@@ -38,7 +34,9 @@ export const pt = {
     newGameDescription: 'Selecione com qual cor você deseja jogar nesta partida.',
     importedEyebrow: 'PARTIDA IMPORTADA',
     importedTitle: 'Com quais peças você jogou?',
-    importedDescription: 'Selecione o seu lado na partida: apenas os seus lances serão analisados.',
+    importedDescription: 'Selecione o seu lado na partida: os seus lances entram nas estatísticas. Se a partida não é sua, estude-a como uma partida de outros jogadores.',
+    notMine: 'Não joguei esta partida',
+    notMineHint: 'Estudar a partida de outros jogadores: o treinador fala deles, não de você',
     playWhite: 'Jogar com Brancas',
     playBlack: 'Jogar com Pretas'
   },
@@ -105,7 +103,10 @@ export const pt = {
     history: 'Histórico do jogo',
     reviewEyebrow: 'MODO DE REVISÃO',
     finishedEyebrow: 'PARTIDA ENCERRADA',
-    trainingEyebrow: 'PARTIDA DE TREINO',
+    trainingEyebrow: 'PARTIDA LIVRE',
+    coachedEyebrow: 'PARTIDA COMENTADA',
+    studyEyebrow: 'ESTUDO DE PARTIDA',
+    studyNotice: 'Você está estudando a partida entre {{white}} e {{black}}: o treinador comenta os lances dos dois jogadores, e o relatório descreve a partida, sem avaliar o desempenho de ninguém.',
     reviewing: 'Revendo posição',
     yourTurn: 'Sua vez',
     opponent: 'Oponente',
@@ -114,11 +115,22 @@ export const pt = {
     you: 'Você',
     player: 'Jogador',
     coachTitle: 'Treinador',
-    trainingTitle: 'Partida de treino',
+    trainingTitle: 'Partida livre',
+    coachedTitle: 'Partida comentada',
+    coachedSubtitle: 'O treinador comenta as posições, sem dar lances',
+    coachedNotice: 'Partida comentada: depois de cada lance do oponente, o treinador explica os conceitos estratégicos da posição. Ele nunca diz qual lance jogar: a decisão é sua. A precisão e o relatório aparecem no fim.',
+    positionEyebrow: 'TREINADOR · A POSIÇÃO',
+    positionAfter: 'Depois de',
+    commentPosition: 'Comentar esta posição',
+    commenting: 'O treinador está analisando a posição...',
+    commentModeLabel: 'Quando comentar',
+    commentEveryMove: 'A cada lance',
+    commentOnDemand: 'Quando eu pedir',
     coachSubtitle: 'Relatório e análise por lance',
     hiddenFeedback: 'Feedback oculto até o fim da partida',
-    trainingNotice: 'Partida de treino em andamento. Jogue normalmente: o sistema está avaliando seu nível. Os lances, a precisão e as recomendações aparecerão ao final da partida (ou ao clicar em "Encerrar partida").',
+    trainingNotice: 'Partida livre em andamento. Jogue normalmente: os lances, a precisão e as recomendações aparecerão ao final da partida (ou ao clicar em "Encerrar partida").',
     analysingImport: '🔍 Analisando seus lances: {{done}} de {{total}}...',
+    analysingStudy: '🔍 Analisando os lances da partida: {{done}} de {{total}}...',
     moveCoachEyebrow: 'ANÁLISE POR LANCE',
     analysedMove: 'Lance analisado',
     selectedMove: 'Lance selecionado',
@@ -129,19 +141,165 @@ export const pt = {
     classifyingOpponent: 'Classificando os lances do oponente...',
     statsFailed: 'Não foi possível calcular as estatísticas no momento.',
     notEnoughMoves: 'Lances insuficientes para avaliar: são necessários pelo menos {{count}} lances analisados.',
+    assessmentEyebrow: 'PARTIDA DE AVALIAÇÃO',
+    assessmentTitle: 'Partida de avaliação',
+    assessmentNotice: 'Partida de avaliação: jogue como numa partida normal, sem pressa. A precisão dos seus lances estima o seu rating e monta o seu plano de treino. O feedback fica oculto até o fim.',
+    assessmentResult: 'SEU RATING ESTIMADO',
+    assessmentFirst: 'Desempenho nesta partida: {{performance}}. É a sua primeira estimativa; as próximas avaliações a refinam.',
+    assessmentUpdate: 'Desempenho nesta partida: {{performance}} (o rating era {{before}}).',
+    recordFailed: 'Não foi possível registrar esta partida no seu plano de treino.',
+    savedAnalysisLoaded_one: '📂 Análise salva carregada: 1 lance já calculado foi recuperado; só o que falta é calculado.',
+    savedAnalysisLoaded_other: '📂 Análise salva carregada: {{count}} lances já calculados foram recuperados; só o que falta é calculado.',
+    analysisSaveFailed: 'Não foi possível salvar esta análise agora. Ela continua aqui; o que não foi salvo será calculado de novo da próxima vez.',
+    moveNotAnalysed: 'Este lance ainda não foi analisado pelo Stockfish.',
+    moveAnalysing: 'O Stockfish está analisando este lance...',
+    analyseMove: 'Analisar lance',
+    statsOutdated: 'Há lances analisados depois destas estatísticas.',
+    updateStats: 'Atualizar estatísticas e relatório',
+    retryStats: 'Calcular novamente',
     resignEyebrow: 'ENCERRAR PARTIDA',
     resignTitle: 'Encerrar a partida?',
     resignDescription: 'A partida será encerrada como abandono, e o relatório com a análise dos seus lances será gerado.',
     resignConfirm: 'Encerrar e ver o relatório'
   },
+  tools: {
+    eyebrow: 'OU VÁ DIRETO',
+    freeGame: 'Partida livre',
+    freeGameHint: 'Contra o Stockfish, com o relatório no fim',
+    coachedGame: 'Partida comentada',
+    coachedGameHint: 'O treinador explica cada posição, sem dar lances',
+    repertoire: 'Repertório',
+    repertoireHint: 'Treine as linhas de qualquer abertura',
+    analyseGame: 'Analisar partida',
+    analyseGameHint: 'Cole ou envie um PGN para análise'
+  },
+  path: {
+    homeEyebrow: 'SUA TRILHA',
+    planButton: 'Plano de treino',
+    backToPath: 'Voltar à trilha',
+    nextStep: 'PRÓXIMO PASSO',
+    signInForPlan: 'Entre para ter um plano de treino: uma avaliação do seu nível e os próximos passos para evoluir.',
+    openPlan: 'Ver plano de treino',
+    ratingLine: 'Rating {{rating}} · {{category}}',
+    category: {
+      beginner: 'Iniciante',
+      intermediate: 'Intermediário',
+      advanced: 'Avançado',
+      expert: 'Especialista'
+    },
+    stage: {
+      assessment: 'Avaliação',
+      repertoire: 'Repertório',
+      coached: 'Partidas comentadas',
+      analysis: 'Análise de partidas',
+      reassessment: 'Reavaliação'
+    },
+    progress: {
+      assessment: 'Seu plano começa com uma partida de avaliação contra o Stockfish, que mede o seu nível.',
+      repertoire: 'Etapa de repertório: {{progress}} de {{target}} linhas de abertura treinadas.',
+      coached: 'Etapa de partidas comentadas: {{progress}} de {{target}} jogadas.',
+      analysis: 'Etapa de análise: {{progress}} de {{target}} partidas analisadas (uma sua e uma famosa).',
+      reassessment: 'Ciclo concluído: hora de uma nova avaliação para medir a sua evolução.'
+    },
+    next: {
+      assessment: 'Fazer a avaliação',
+      reassessment: 'Fazer a reavaliação',
+      repertoire: 'Treinar {{opening}} ({{color}})',
+      repertoireCatalog: 'Escolher uma abertura para treinar',
+      coached: 'Jogar uma partida comentada',
+      reviewOwn: 'Analisar sua última partida',
+      reviewFamous: 'Estudar {{name}}',
+      play: 'Jogar uma partida livre'
+    },
+    reason: {
+      focus: 'sua escolha',
+      assessment: 'você saiu da teoria dela na avaliação',
+      curated: 'indicada para o seu nível'
+    },
+    theme: {
+      tactics: 'tática',
+      development: 'desenvolvimento',
+      king_attack: 'ataque ao rei',
+      sacrifice: 'sacrifício',
+      positional: 'jogo posicional'
+    },
+    platform: {
+      fide: 'FIDE',
+      lichess: 'Lichess',
+      chesscom_rapid: 'Chess.com (rápidas)',
+      chesscom_blitz: 'Chess.com (blitz)'
+    },
+    reported: {
+      platform: 'Plataforma',
+      rating: 'Rating',
+      save: 'Salvar rating',
+      saved: 'Rating salvo.',
+      hint: 'Antes da primeira avaliação, ele serve de estimativa inicial; depois, as avaliações decidem.'
+    },
+    invite: {
+      eyebrow: 'PLANO DE TREINO',
+      title: 'Vamos medir seu nível?',
+      description: 'Uma partida de avaliação contra o Stockfish estima o seu rating e monta o seu plano de treino: aberturas, partidas comentadas e análises no seu nível.',
+      start: 'Fazer o teste agora',
+      haveRating: 'Já tem rating no Lichess, no Chess.com ou na FIDE?'
+    },
+    plan: {
+      levelEyebrow: 'SEU NÍVEL',
+      level_one: '{{category}} · {{count}} avaliação',
+      level_other: '{{category}} · {{count}} avaliações',
+      noLevel: 'Ainda sem rating: faça a avaliação ou informe o seu rating em outra plataforma.',
+      cycleEyebrow: 'CICLO {{cycle}}',
+      title: 'Seu plano de treino',
+      stageProgress: '{{progress}} de {{target}}',
+      done: 'Concluída',
+      skipped: 'Pulada',
+      skip: 'Pular por agora',
+      reassessNow: 'Fazer uma reavaliação agora',
+      recommendationsEyebrow: 'RECOMENDAÇÕES',
+      recommendationsTitle: 'Para treinar agora',
+      openings: 'Aberturas',
+      noOpenings: 'Você já treinou todas as linhas das aberturas recomendadas. Escolha outra no repertório.',
+      linesDone: '{{completed}} de {{total}} linhas',
+      ownGame: 'Uma partida sua',
+      noOwnGame: 'Você ainda não tem partidas para analisar: jogue uma e ela aparece aqui.',
+      famousGame: 'Uma partida famosa',
+      noFamousGame: 'Você já estudou todas as partidas famosas da coleção.',
+      study: 'Estudar',
+      historyEyebrow: 'EVOLUÇÃO',
+      historyTitle: 'Histórico de avaliações',
+      noHistory: 'Nenhuma avaliação ainda.',
+      historyRating: 'Rating {{rating}}',
+      historyDetails: 'desempenho {{performance}} · precisão {{accuracy}}%',
+      settingsEyebrow: 'PERSONALIZAR',
+      settingsTitle: 'Do seu jeito',
+      focusOpenings: 'Aberturas de foco',
+      focusHint: 'Escolha as aberturas que quer treinar no lugar das recomendadas.',
+      focusPlaceholder: 'Nome da abertura',
+      add: 'Adicionar',
+      remove: 'Remover'
+    }
+  },
   report: {
+    evalGraphLabel: 'Gráfico da avaliação do Stockfish lance a lance; use as setas para percorrer e Enter para ver a posição',
+    evalGraphStart: 'Posição inicial',
+    evalGraphMissing: 'Sem avaliação',
+    evalGraphHint: 'Área clara: vantagem das brancas. Clique num ponto para ver a posição.',
+    evalGraphGaps: 'Área clara: vantagem das brancas. Os trechos em branco são lances ainda sem análise do Stockfish.',
     eyebrow: 'RELATÓRIO DA PARTIDA',
     calculating: '🤔 Calculando as estatísticas da partida...',
     accuracy: 'Precisão',
     analysed: '{{analysed}} de {{total}} lances analisados',
     phase: 'Fase',
     moves: 'Lances',
-    keyMoments: 'MOMENTOS-CHAVE',
+    // The report's sections that open and close (GameReport).
+    sections: {
+      graph: 'Avaliação ao longo da partida',
+      comparison: 'Comparação entre os jogadores',
+      classifications: 'Lances por classificação',
+      phases: 'Desempenho por fase',
+      keyMoments: 'Momentos-chave',
+      coach: 'Análise do treinador'
+    },
     keyMomentTitle: 'Ver a posição antes do lance',
     keyMomentLoss: '−{{loss}}% · melhor: {{best}}',
     generating: '🤔 Gerando relatório do treinador...',
@@ -149,7 +307,8 @@ export const pt = {
     neverLeftTheory: 'A partida não saiu da teoria conhecida.',
     theoryEnds: 'A teoria conhecida termina em {{move}}.',
     userLeft: 'Você saiu da teoria em {{move}} (teoria: {{theory}}).',
-    opponentLeft: 'O oponente saiu da teoria em {{move}} (teoria: {{theory}}).'
+    opponentLeft: 'O oponente saiu da teoria em {{move}} (teoria: {{theory}}).',
+    playerLeft: '{{name}} saiu da teoria em {{move}} (teoria: {{theory}}).'
   },
   picker: {
     eyebrow: 'APRENDER REPERTÓRIO',
@@ -324,7 +483,26 @@ export const pt = {
     repertoireGame: 'Repertório: {{eco}} {{name}}',
     review: 'Revisar',
     deleteGame: 'Excluir',
+    analysisSaved: 'análise salva',
     confirmDeleteGame: 'Excluir esta partida do histórico?'
+  },
+  savedAnalyses: {
+    eyebrow: 'ANÁLISES SALVAS',
+    title: 'Partidas importadas e históricas',
+    description: 'Partidas que você já analisou: abra de novo com tudo o que foi calculado.',
+    empty: 'As partidas que você importar ou estudar aparecem aqui, com a análise salva.',
+    famous: 'Partida histórica',
+    imported: 'PGN importado',
+    studied: 'estudada',
+    moves_one: '{{count}} lance analisado',
+    moves_other: '{{count}} lances analisados',
+    withStats: 'estatísticas calculadas',
+    withoutStats: 'sem estatísticas',
+    withReport: 'relatório salvo',
+    withoutReport: 'sem relatório',
+    open: 'Abrir',
+    delete: 'Excluir',
+    confirmDelete: 'Excluir esta análise? A partida pode ser analisada de novo depois.',
   },
   friends: {
     title: 'Amigos',
@@ -379,7 +557,13 @@ export const pt = {
     walked_into_tactic: 'caiu em tática'
   },
   evaluation: {
-    mate: 'Mate em {{moves}}'
+    mate: 'Mate em {{moves}}',
+    // The bar beside the board (EvalBar).
+    bar: 'Avaliação do Stockfish: {{value}}'
+  },
+  // The material edge beside each player's name (PlayerRow).
+  material: {
+    ahead: 'Vantagem material: +{{points}}'
   },
   // How a game ended (chess/outcome.ts).
   outcome: {
@@ -399,6 +583,8 @@ export const pt = {
   },
   coach: {
     translating: 'Traduzindo o texto do treinador...',
+    // The title of a move's explanation once written, a part that opens and closes (MoveCoachPanel).
+    analysisTitle: 'Análise do treinador',
     tryAgain: 'Tentar de novo'
   },
   // Codes the backend answers errors with (backend/app/routers/errors.py), plus the client's own.
@@ -413,6 +599,9 @@ export const pt = {
     no_analysed_moves: 'Não há lances analisados para o relatório.',
     invalid_move_data: 'Os dados dos lances analisados são inválidos.',
     invalid_game_stats: 'As estatísticas da partida estão incompletas.',
+    assessment_too_short: 'A partida foi curta demais para medir seu nível: são precisos pelo menos {{minimum}} lances seus analisados.',
+    unknown_famous_game: 'Partida famosa desconhecida.',
+    assessment_needed: 'Faça a avaliação antes de pular uma etapa.',
     unknown_opening: 'Abertura desconhecida: {{name}}.',
     not_in_theory: 'Esse lance não faz parte da teoria desta abertura.',
     not_a_line: 'Essa sequência não é uma linha da teoria desta abertura.',
@@ -426,6 +615,7 @@ export const pt = {
     not_authenticated: 'Sua sessão expirou. Entre novamente.',
     null_fields: 'Os campos enviados não podem ficar vazios.',
     game_not_found: 'Partida não encontrada.',
+    analysis_not_found: 'Análise não encontrada.',
     invalid_pgn: 'PGN inválido.',
     user_not_found: 'Usuário não encontrado.',
     friend_not_found: 'Amigo não encontrado.',

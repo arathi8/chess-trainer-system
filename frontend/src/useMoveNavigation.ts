@@ -5,11 +5,12 @@ import type { MoveTree, Navigation } from './moveTree'
 // The move shown on the board, in a tree of moves. It follows the tip (the latest move of the game) as
 // moves are played, until the user goes elsewhere (controls, arrow keys, the move list, a link in the
 // coach's text); going back to the tip follows it again. The tip is the end of the main line, unless the
-// game is still going on while the user opens lines from it: then the caller tells where it is.
-export function useMoveNavigation(tree: MoveTree, tip?: string) {
+// game is still going on while the user opens lines from it: then the caller tells where it is. `start`: the move
+// shown first, instead of the tip (ROOT for a loaded game, which opens on its starting position).
+export function useMoveNavigation(tree: MoveTree, tip?: string, start?: string) {
   // null: following the tip. Mirrored in a ref, so a navigation can tell at once where it led.
-  const [picked, setPickedState] = useState<string | null>(null)
-  const pickedRef = useRef<string | null>(null)
+  const [picked, setPickedState] = useState<string | null>(start ?? null)
+  const pickedRef = useRef<string | null>(start ?? null)
   const setPicked = useCallback((id: string | null) => {
     pickedRef.current = id
     setPickedState(id)

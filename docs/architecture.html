@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Technical documentation</span>
   <h1>Chess Trainer System — Architecture</h1>
-  <p class="lead">A visual view of the project's current state (branch <code>integration-layout</code>, synced with commit <code>b568288</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
+  <p class="lead">A visual view of the project's current state (branch <code>feat/coached-game</code>, synced with commit <code>452f731</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
   <nav>
     <a href="#principle">Principle</a>
     <a href="#context">Context</a>
@@ -135,6 +135,8 @@
     <div class="card"><h4>repertoire_service</h4><p>Repertoire mode: catalog family → variation with the suggested colour, theory tree (both built once and cached), the theory context used in the LLM prompts and the lines the progress counts.</p></div>
     <div class="card"><h4>llm_service</h4><p>BYOK catalog, OpenAI-compatible client (Gemini by default), prompt-only mode and the coach's prompts.</p></div>
     <div class="card"><h4>app/routers/</h4><p>One router per group: <code>/engine</code> (the only one that runs Stockfish), <code>/coach</code> (the only one that calls the LLM, with the analysis ready), <code>/report</code>, <code>/repertoire</code>, <code>/auth</code>, <code>/users/me</code>. Contracts in <code>schemas.py</code>; file paths in <code>paths.py</code>.</p></div>
+    <div class="card"><h4>rating_service · learning_path_service</h4><p>Deterministic: a FIDE-like rating from assessment games (or seeded by a Lichess, Chess.com or FIDE rating) and its category; the training cycle worked out on each request from what the user did, with its recommendations (openings, an own game, a famous game) and next step.</p></div>
+    <div class="card"><h4>Training plan</h4><p>The main path: the invite to the assessment after the login, the <code>TrainingPlan</code> screen, and the <code>NextStepCard</code> at the end of every tool's report; the tools (free game, coached game, repertoire, analysis) stay directly at hand.</p></div>
     <div class="card"><h4>Account and profile</h4><p>SQL database (SQLAlchemy), login by token, game history, repertoire progress, friends and presence, saved LLM settings with the key encrypted.</p></div>
     <div class="card"><h4>GameBoard.tsx</h4><p>Training and PGN analysis: variations, the PGN analysis queue, report and per-move coach.</p></div>
     <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Repertoire mode: presentation, drill, leaving theory, game against Stockfish and summary.</p></div>
@@ -160,10 +162,12 @@
       <tr><td><code>POST /api/coach/report</code></td><td>stats, result, termination, pgn, lenient_plies, imported, LLM</td><td>text (Markdown); errors 400/502</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/opening-intro</code></td><td>name, colour, position_analysis, LLM</td><td>text: the opening's presentation</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/theory-move</code></td><td>name, colour, moves (UCI), move_analysis, LLM</td><td>text: why theory plays the move</td><td>1 LLM call</td></tr>
+      <tr><td><code>POST /api/coach/position</code></td><td>fen, colour, the opponent's last move, position_analysis, LLM</td><td>text: the position's concepts, never a move (checked)</td><td>1 LLM call</td></tr>
       <tr><td><code>POST /api/coach/translate</code></td><td>text (a coach text), LLM</td><td>text in the <code>Accept-Language</code> language</td><td>1 LLM call</td></tr>
       <tr><td><code>GET /api/repertoire/catalog</code></td><td>—</td><td>families → variations, ECO, reference line, suggested colour</td><td>built once, then from memory</td></tr>
       <tr><td><code>GET /api/repertoire/tree?name=</code></td><td>the opening's name</td><td>theory tree (recursive nodes); 404 if it does not exist</td><td>built once per opening, then from memory</td></tr>
-      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>Bearer token</td><td>account, profile (with language), games (with the play-outs' opening), repertoire progress, photo, friends, presence, saved LLM</td><td>database</td></tr>
+      <tr><td><code>GET /api/repertoire/famous-games</code></td><td>—</td><td>the bundled famous games, by category, with their PGN</td><td>read once, then from memory</td></tr>
+      <tr><td><code>/api/auth/*</code>, <code>/api/users/me/*</code></td><td>Bearer token</td><td>account, profile (with language), games (with the play-outs' opening), repertoire progress, rating and assessments, reviews, the learning path and its settings, photo, friends, presence, saved LLM</td><td>database</td></tr>
       <tr><td colspan="4">Every coach answer comes in the <code>Accept-Language</code> language; every visible error answers <code>{code, params, detail}</code>.</td></tr>
     </tbody>
   </table>
@@ -192,6 +196,14 @@
 
   <h3>The repertoire coach: the engine first, the LLM after</h3>
   <figure><div class="diagram" data-src="d-repertoire-coach"></div></figure>
+
+  <h3>Coached game: a comment after the opponent's move</h3>
+  <p>The coach gets the position's facts and Stockfish's evaluation only; its answer is checked against the player's legal moves.</p>
+  <figure><div class="diagram" data-src="d-coached"></div></figure>
+
+  <h3>Training plan: from the assessment to the next step</h3>
+  <p>The path is not stored: each request works the stages out from what the user did since the last assessment, so the tools used directly count too.</p>
+  <figure><div class="diagram" data-src="d-path"></div></figure>
 
   <h3>Which LLM settings the coach uses</h3>
   <figure><div class="diagram" data-src="d-llm-config"></div></figure>
@@ -353,8 +365,13 @@ flowchart LR
 <script type="text/plain" id="d-screens">
 stateDiagram-v2
     [*] --> home
-    home --> color_selection: New game
-    home --> pgn_loader: Load PGN
+    home --> training_plan: Training plan (signed in)
+    training_plan --> home: Home
+    training_plan --> color_selection: assessment / coached game / free game
+    training_plan --> repertoire: train a recommended opening
+    training_plan --> game_review: analyse an own or a famous game
+    home --> color_selection: Free game / Coached game
+    home --> pgn_loader: Analyse a game
     pgn_loader --> home: Back
     pgn_loader --> color_selection: valid PGN
     color_selection --> home: Cancel
@@ -364,7 +381,7 @@ stateDiagram-v2
     game_review --> color_selection: New game
     game_training --> home: logo
     game_review --> home: logo
-    home --> repertoire_picker: Learn repertoire
+    home --> repertoire_picker: Repertoire
     repertoire_picker --> home: close
     repertoire_picker --> repertoire: Start training (opening + colour)
     repertoire --> repertoire_picker: Change opening
@@ -475,20 +492,29 @@ sequenceDiagram
     U->>LP: pastes text or uploads a file
     LP->>LP: chess.js loadPgn (validation)
     LP->>App: onPGNLoaded(pgn)
-    App->>CS: "Which pieces did you play?"
-    U->>CS: picks a side
-    CS->>App: onSelectColor
-    App->>App: loads the PGN into a Chess
-    App->>GB: mode=review (GameBoard builds the tree with treeFromGame)
-    loop user's moves (queue, 2 workers)
+    App->>App: loads the PGN into a Chess<br/>recognisedSide(headers, username)
+    alt the headers tell the user's side
+        App->>GB: mode=review, userColor = that side
+    else they do not
+        App->>CS: "Which pieces did you play?" (with the players' names)
+        alt picks a side
+            CS->>App: onSelectColor
+            App->>GB: mode=review, userColor = that side
+        else "I did not play this game"
+            CS->>App: onStudy
+            App->>GB: mode=review, study, userColor = the winner's side
+        end
+    end
+    Note over GB: opens on the starting position
+    loop moves of userColor (in a study: all the moves; queue, 2 workers)
         GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
-        GB-->>U: "Analysing your moves: X of Y"
+        GB-->>U: "Analysing your moves: X of Y" (in a study: the player's)
     end
-    GB-)API: opponent's moves in the background
-    GB->>API: POST /report/stats {user's moves, pgn}
+    GB-)API: the other side's moves in the background
+    GB->>API: POST /report/stats {moves of userColor, pgn} (in a study: also the other side's)
     API-->>GB: {stats}
-    GB->>API: POST /coach/report {stats, imported:true, result from the header}
+    GB->>API: POST /coach/report {stats, imported:true, result from the header, study?, opponent_stats?}
     API-->>GB: {text}
 </script>
 
@@ -505,9 +531,9 @@ sequenceDiagram
     GB->>GB: highlights the squares; coach panel above the report
     U->>GB: "Evaluate selected move"
     GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
-    GB->>API: POST /coach/move {move_analysis, mover, LLM}
+    GB->>API: POST /coach/move {move_analysis, mover, study?, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover)
+    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover, or names the player in a study)
     LS->>LLM: chat.completions
     LLM-->>LS: explanation
     API-->>GB: {text}
@@ -620,6 +646,70 @@ sequenceDiagram
         LLM-->>API: text in EN
         API-->>T: {text}
         T-->>V: keeps it in EN and shows it
+    end
+</script>
+
+<script type="text/plain" id="d-path">
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant App as App
+    participant GB as GameBoard (training, assessment)
+    participant NS as NextStepCard
+    participant API as FastAPI
+    participant LP as learning_path_service
+
+    U->>App: logs in
+    App->>API: GET /users/me/learning-path
+    API-->>App: assessments = 0
+    App-->>U: AssessmentInvite (optional rating from Lichess, Chess.com, FIDE → PUT /users/me/rating)
+    U->>App: "Take the test now" → colour
+    App->>GB: purpose = assessment
+    Note over GB: an ordinary training game, feedback hidden
+    GB->>API: POST /users/me/games (Event "Chess Trainer: assessment")
+    GB->>API: POST /report/stats
+    API-->>GB: stats
+    GB->>API: POST /users/me/assessments {stats, color}
+    API-->>GB: performance, rating before and after
+    GB->>NS: refreshKey (the game is recorded)
+    NS->>API: GET /users/me/learning-path
+    API->>LP: stages since the last assessment, recommendations, next
+    API-->>NS: e.g. repertoire 0/4, train the Caro-Kann (black)
+    U->>NS: clicks the next step
+    NS->>App: runPathAction → RepertoireTrainer with the opening and colour (fromPath)
+</script>
+
+<script type="text/plain" id="d-coached">
+sequenceDiagram
+    autonumber
+    actor U as Player
+    participant GB as GameBoard (coached)
+    participant API as FastAPI
+    participant PS as position_service
+    participant LS as llm_service
+    participant LLM as LLM provider
+
+    U->>GB: plays a move
+    GB->>API: POST /engine/move
+    API-->>GB: the engine's move (onEngineMove)
+    alt comment every move
+        GB->>API: POST /engine/position {fen}
+        API-->>GB: PositionAnalysis
+        GB->>API: POST /coach/position {fen, color, last_move, position_analysis}
+        API->>PS: strategic_features(fen, color)
+        API->>LS: generate_position_comment (facts + evaluation only, no best move)
+        LS->>LLM: chat.completions
+        LLM-->>LS: comment
+        LS->>PS: move_mentions(comment, fen)
+        alt names a move of the user
+            LS->>LLM: asked again, without moves
+            LS->>PS: still? the sentences that name moves are removed
+        end
+        API-->>GB: {text}
+        GB-->>U: comment in the panel (kept for that move)
+    else when the player asks
+        U->>GB: "Comment on this position"
+        GB->>API: same requests
     end
 </script>
 

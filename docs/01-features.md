@@ -7,7 +7,14 @@ Features found by reading the code. Each item says where it is implemented and w
 ```mermaid
 mindmap
   root((Chess Trainer))
-    New game
+    Training plan
+      Assessment game and FIDE-like rating
+      Rating reported from Lichess, Chess.com, FIDE
+      Cycle: repertoire, coached games, analysis, reassessment
+      Deterministic recommendations
+      Next step in every report
+      Coach language matched to the level
+    Free game
       Colour choice
       Training game vs Stockfish
         Lenient opening
@@ -15,7 +22,7 @@ mindmap
       Both sides analysed during the game
       Feedback hidden until the end
       End game
-    Load PGN
+    Analyse a game
       Paste text or upload
       Side played
       Batch analysis
@@ -35,7 +42,10 @@ mindmap
       Opponent move explanation
       Cited moves become links
       Prompt-only mode
-    Learn repertoire
+    Coached game
+      Comment after the opponent's move
+      Strategic concepts, never a move
+    Repertoire
       Lichess catalog
       Theory tree
       Drill and game from the position
@@ -63,13 +73,13 @@ mindmap
 
 ## F1. Home screen
 
-- Three paths: **New game**, **Load PGN** and **Learn repertoire** ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx)), plus **Sign in** (or the shortcut to the profile, when signed in).
+- The **training plan** first (F20: the user's rating and the next step, or, signed out, the invitation to sign in to get one), and beside it the **tools** for direct use ([LandingPage.tsx](../frontend/src/components/LandingPage.tsx), [ToolsMenu.tsx](../frontend/src/components/ToolsMenu.tsx)): **Free game** (it was "New game"), **Coached game**, **Repertoire** ("Learn repertoire") and **Analyse a game** ("Load PGN"); plus **Sign in** (or the "Training plan" button and the shortcut to the profile, when signed in). The plan recommends, the tools are always at hand.
 - Screen navigation is driven by a `screen` state in [App.tsx](../frontend/src/App.tsx) (see [03-flows.md](03-flows.md), 3.1).
 
 ## F2. Colour choice
 
 - A modal reused by both flows ([ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx)).
-- In **New game**: "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report.
+- In a **free game** (and the coached and assessment games): "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report. It is only asked when the headers do not tell (F5); it names the players beside each side and offers **"I did not play this game"**, which opens the game as a study (F5).
 - The board is oriented according to the chosen colour.
 
 ## F3. Training game against Stockfish
@@ -117,12 +127,19 @@ The classifications of both sides colour the moves in the history (with the clas
 [LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx), [App.tsx](../frontend/src/App.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (`review` mode).
 
 - PGN pasted as text or loaded from a `.pgn`/`.txt` file; validated with `chess.js` before going on.
-- The history is rebuilt move by move; the players' names come from the `White`/`Black` headers.
+- The history is rebuilt move by move; the players' names come from the `White`/`Black` headers. The board opens on the **starting position**, to be followed from the first move.
+- **The user's side is recognised** from the headers when it can be (`recognisedSide` in [gameHistory.ts](../frontend/src/gameHistory.ts)): the signed-in user's name (any case), or, in a game of this platform (its `Event`, as the history writes it), the side that is not Stockfish. Then no colour is asked; games opened from the history use the same rule.
+- **Studying other players' games** (`302bd87`): a thin layer over the same analysis, for a game the user did not play: chosen with "I did not play this game", and always used for the platform's famous games. The board is oriented to the winner's side (White on a draw), and the coach requests carry the players' names (`study` in `/coach/move` and `/coach/report`): the prompts speak of the players by name or colour, never as if the user had played. The board, the per-move coach and a notice name the players too.
+- **A neutral report on a studied game** (`af5307a`): both sides' moves are analysed first and the stats are asked for each side (`opponent_stats` in `/coach/report`). The prompt (`generate_study_report_prompt`) describes the game — in brief, the opening, each side's plans, the turning points of both players in move order, lessons for the user — and forbids grading the players. The screen shows both players side by side (accuracy and classifications) and both players' key moments, each with its player.
 - The game starts as "finished": all the user's moves are analysed automatically with **concurrency 2** and a progress bar ("Analysing your moves: X of Y"), then the report is generated (`imported: true`), and the opponent's moves are classified alongside.
 
 ## F6. Post-game report
 
 Computed in [report_service.py](../backend/app/services/report_service.py) and [openings_service.py](../backend/app/services/openings_service.py); shown in [GameReport.tsx](../frontend/src/components/GameReport.tsx).
+
+**Sections that open and close** (`ReportSection`, a native `<details>`): only the summary stays in view (result, accuracy, opening); the evaluation graph, the players' comparison (in a study) and the coach's analysis start open, and the moves by classification, the performance by phase and the key moments (with their count) start closed, a click away. Inside the coach's analysis, each section the prompt asks for ("**Title**:", `SECTION_TITLES`) opens and closes too, the first one open ([coachSections.ts](../frontend/src/coachSections.ts)); a text without at least two sections, or the prompt-only provider's prompt, shows whole.
+
+**Evaluation graph** at the top of the report ([EvalGraph.tsx](../frontend/src/components/EvalGraph.tsx)), as on lichess: Stockfish's evaluation of the position after each move (x: move number; y: White's winning chances on the classification's Win% curve, labelled in pawns), White's edge as a light area, the inaccuracies, mistakes and blunders as dots, a crosshair with the move and its evaluation, the board's position marked, and a click (or the arrows and Enter) showing the position. It comes from the moves' analyses only (no request of its own), shows as soon as two positions are evaluated, and leaves a gap where a move is not analysed.
 
 It needs at least 3 analysed user moves. Since commit `2ab6da0` it is split into **two sequential requests**, so the statistics show without waiting for the LLM:
 
@@ -154,10 +171,12 @@ Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([prompts.py](../ba
 
 - Available after the game ends. Selecting a classified move (clicking it in the history or navigating to it) shows the coach panel above the report (`5cdcc58`, `9395507`) with **Evaluate selected move**.
 - It works for any move, the user's or the opponent's, including one in a variation created during analysis.
+- **In short sections** (up to 150 words, `SHORT_SECTIONS`): the move played, the best move and what to take away (the opponent's idea, compared with the best move and what it means for the user, for an opponent's move; the player's idea, compared with the best move and what it meant for the other, in a study). Once written, the text is a part that opens and closes ("Coach's analysis"), and each section opens and closes inside it; the repertoire's "why this move?" (the idea, why theory plays it, the alternatives or how to reply) and the opening's presentation (its five sections) show the same way.
 - The prompt includes the FEN before/after, best move, evaluation, depth, main line, classification and delta.
 - It changes with who played the move (`mover`):
   - `user`: compares the move played with the best move.
   - `opponent`: explains the opponent's idea and tells the user how to punish the mistake or defend against the threat.
+  - In a studied game (F5), the player who moved is named from the position, and the other one is told how to answer it.
 
 ## F8. Navigation and variations
 
@@ -168,6 +187,8 @@ Since `enhance-board-navigation` (PR #5), in [GameBoard.tsx](../frontend/src/com
 - The squares of the move shown are highlighted (`4a18800`); the board takes the largest size that fits the central column without scrolling (`f2441f9`, `useFitSquare`).
 - During training, navigation only shows earlier positions; moves are played on the current position only.
 - Since the shared components phase (`68c49ae`, `d3242e7`), the board (`ChessBoardView`), the move list and the navigation (`useMoveNavigation`) are the same in the three modes, the repertoire included.
+- **Material edge** beside each player's name, in every game (training, coached, imported, the repertoire): the opponent's pieces the player has more of in the position shown (traded pieces cancel out; read from the board, so a promotion counts as its new piece) and the points ahead (1/3/3/5/9) ([PlayerRow.tsx](../frontend/src/components/PlayerRow.tsx), `materialBalance`).
+- **Evaluation bar** beside the board, as on lichess and chess.com: Stockfish's evaluation of the position shown (not the move's delta), filled by White's winning chances (the classification's Win% curve), with the value or `M<n>` at the better side's end ([EvalBar.tsx](../frontend/src/components/EvalBar.tsx), `evaluationBar`, `evaluationAt`). It shows only where the engine has looked at the position and the feedback may show: after a game, in an imported game, and after the repertoire's game against Stockfish; never during a training game.
 
 ## F9. LLM settings (BYOK — *bring your own key*)
 
@@ -184,6 +205,8 @@ Since `enhance-board-navigation` (PR #5), in [GameBoard.tsx](../frontend/src/com
 ## F10. "Prompt only" mode
 
 Provider `prompt`: no LLM is called and the answer is the full prompt (system + user) in a code block. Useful for debugging and tuning the prompts and for using the app without a key.
+
+Every coach panel shows only the prompt in this mode: the move explanation, the report, the coached game's position comment, the opening's presentation and "why this move?". Switching the language asks for the prompt again in the new language instead of translating it (a translation would show the translation prompt wrapped around the old one), and configuring this provider (or any other) after the coach said none was set asks again for the texts that failed (`useCoachTexts`, with `coach.promptOnly` from `useCoachSettings`).
 
 ## F11. Analysis CLI
 
@@ -254,6 +277,7 @@ Since PR #7 (`7532b78`, `83861b9`): [AuthModal.tsx](../frontend/src/components/A
 - **Repertoire** (`b0f4bdd`): the openings trained, per colour, with each one's completed lines and the date of the last training, and a button that opens their training.
 - **Friends**: a request by player name; the friendship only exists once the other user accepts. The friends bar, in the bottom left corner, shows who is online (app open in the last 90 s) and the pending requests.
 - **Saved LLM settings** (F9).
+- **Saved analyses** (F21): a game in the history is tagged when its analysis is saved; the other games analysed are listed too.
 
 ## F17. Cited moves become links
 
@@ -273,3 +297,36 @@ Since the i18n phase (`bbe934a` … `f4a4098`):
 - **Errors:** the backend answers with a stable code (`ApiError`), and the frontend shows the message in the interface's language; validation errors say which fields are wrong.
 - **Switching mid-use:** the game's result and the messages that become text are kept as codes and translated when shown, so they change with the language.
 - **Coach texts already generated** (`2cc6e01`, `402e676`): when the language changes, the ones on screen are translated by the LLM (`POST /api/coach/translate`), once each, keeping the Markdown and the PGN moves (the links still work). Each text is kept in both languages, so going back to the previous one makes no new request. While translating, the old text shows with "Translating..."; if it fails, it stays, with "Try again".
+
+## F19. Coached game
+
+A game against Stockfish in which the coach comments on the position after each opponent move (`85d5068`, `896b5fe`, `452f731`). It is the training game (`GameBoard`, `mode: 'coached'`, same engine, classifications hidden, report at the end) plus a comment panel.
+
+- **What the coach gets**: the position's strategic facts, computed with `python-chess` by [position_service.py](../backend/app/services/position_service.py) (`strategic_features`: material and bishop pair, pawn structure, open files, king safety, development, centre, mobility, space) and Stockfish's **evaluation only**: never its best move nor its line, so it has no move to give away.
+- **It never suggests a move**: the prompt forbids naming or hinting at any move the user could play (the opponent's last move may be named). The answer is still checked: `move_mentions` looks for the user's legal moves in it; if one is named, the coach is asked once more, and if it insists, those sentences are removed. Plain pawn pushes (`e4`) are also square names, so they only count with a move number.
+- **When it comments**: the player chooses, in the panel, between "every move" and "when I ask" (a button), kept in the browser. Each comment belongs to its move: navigating back shows the comment of that moment, and it is translated when the language changes (`useCoachTexts`, key `position:<id>`).
+- Signed in, the game goes to the history with `Event "Chess Trainer: coached"`.
+
+## F20. Training plan (learning path) and rating
+
+The training plan is the main path through the app (`a210f78` … this sync): the tools (free game, coached game, repertoire, analysis) orbit it. It never blocks them: using a tool directly counts as much as following the plan.
+
+- **Rating on a FIDE-like scale** ([rating_service.py](../backend/app/services/rating_service.py)), deterministic. An **assessment game** (a training game marked as such) gives a performance rating from its accuracy, with a penalty per blunder per move (at least 10 analysed moves). Each assessment moves the rating like an Elo update, with a weight that falls from 0.5 to 0.2 over the first five (as FIDE's K-factor). A rating the user has on **Lichess, Chess.com (rapid or blitz) or FIDE** can seed it, converted by approximate offsets. The rating falls in a **category**: beginner (< 1200), intermediate (< 1600), advanced (< 2000), expert. Every constant is an approximation to calibrate, in one place (see [05](05-technical-notes.md), D6).
+- **The coach's language follows the level** (`9a178ea`): every coach prompt ends with a level guidance line (`LEVEL_GUIDANCE` in [prompts.py](../backend/app/prompts.py)): few concepts and no jargon for beginners, structures and long-term plans for experts. The level comes from the request or, signed in, from the profile's category.
+- **The cycle** ([learning_path_service.py](../backend/app/services/learning_path_service.py)): assessment → **repertoire** (3/4/5/6 opening lines by category) → **coached games** (2) → **analysis** (one of the user's own games and one famous game) → **reassessment**, which starts the next cycle. It is not stored: it is worked out on each request from what the user did since the last assessment (lines completed, games in the history with the coached `Event`, reviews recorded). The repertoire, coached and analysis stages can be skipped.
+- **Recommendations**, deterministic: the opening family the user left early in the assessment (`stats.opening.deviation`), then a curated list per category and colour (checked against the catalog by a test), or the user's own **focus openings**; the latest own game not yet analysed; the famous game closest to the user's category not yet analysed.
+- **Famous games** (`777e4a2`): ten public-domain classics in [famous_games.pgn](../backend/app/resources/famous_games.pgn), each with an `Id`, the `Level` it suits and its `Theme`; `GET /api/repertoire/famous-games`. Opened at once as a study (F5), from the winner's side.
+- **Three touchpoints** in the interface:
+  1. After the login, a user with no assessment is **invited to take it** ([AssessmentInvite.tsx](../frontend/src/components/AssessmentInvite.tsx)), optionally entering a rating from another platform; put off, it waits for the next session.
+  2. The **"Training plan" screen** ([TrainingPlan.tsx](../frontend/src/components/TrainingPlan.tsx)), from every screen's header and the home: rating and category, the cycle's stages with the next action and "skip for now", the recommendations as buttons, the assessment history, and the customisation (focus openings, the coached game's default comment mode).
+  3. **"Next step" in every tool's report** ([NextStepCard.tsx](../frontend/src/components/NextStepCard.tsx)): free, coached and assessment games, the analysis of a game, the repertoire's line end, summary and play-out. It fetches the plan once the activity is recorded and offers one button to go on. Signed out, it invites the user to sign in.
+- A screen opened from the plan shows **"Back to the plan"** in its header and returns there.
+- Signed in, assessment games go to the history with `Event "Chess Trainer: assessment"`.
+
+## F21. Saved game analyses
+
+[useGameArchive.ts](../frontend/src/useGameArchive.ts), [SavedAnalyses.tsx](../frontend/src/components/SavedAnalyses.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx); backend in [routers/analyses.py](../backend/app/routers/analyses.py) and [analysis_service.py](../backend/app/services/analysis_service.py).
+
+- Signed in, **what is worked out on a game is saved** with it: each move's Stockfish analysis, the stats (both sides' in a study) and the coach's texts (the report, "Evaluate move", "Why this move?"), per language. Opening the game again shows them without recomputing; nothing is saved with the "Prompt only" provider.
+- **Every game analysed is kept**: the user's own (from the history, deleted with it), the **imported PGNs** (recognised again by their headers and moves, so loading the same PGN reopens its analysis) and the **famous games**. The imported and famous ones are listed under "Load PGN" and in the profile, each saying what is saved, to open again or delete.
+- **Nothing missing is hidden**: moves without a saved analysis are analysed on opening; a selected move that is not analysed says so and offers "Analyse move"; stats that failed or are older than the moves analysed offer "Try again" / "Update stats"; a missing report is asked for, and a move without an explanation keeps its "Evaluate move" button.

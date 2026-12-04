@@ -92,13 +92,14 @@ yarn dev
 ## 🎮 How to Use the Application
 
 1. Open the application in your browser (`http://localhost:5173`).
-2. Pick **EN** or **PT** in the header (the interface and the coach follow it). Click **New game** to start a game. Then click **Set up the LLM** in the top bar and enter your provider and API key, which the coach feedback requires. A blank model or base URL uses the provider's default, and the settings last until the browser tab is closed.
+2. Pick **EN** or **PT** in the header (the interface and the coach follow it). Click **Free game** to start a game. Then click **Set up the LLM** in the top bar and enter your provider and API key, which the coach feedback requires. A blank model or base URL uses the provider's default, and the settings last until the browser tab is closed.
 3. Drag pieces, or click a piece and then a square, on the central board.
 4. Each move is validated at once and recorded in the move list on the left. Use the buttons under the board or the arrow keys (← →, ↑/Home, ↓/End) to look at earlier positions.
 5. Every move, yours and the engine's, is classified in the background, but the feedback stays hidden until the game ends: then the moves take the colour of their classification (e.g. `??` for Blunder), the statistics appear, and the coach writes the report.
 6. After the game, pick any classified move and click **"Explain the selected move"** for the coach's explanation. Moves the coach cites (e.g. `14. Nxe5`) are links that show their position; playing a different move on an earlier position creates a variation.
-7. **Load PGN** analyses an imported game the same way, and **Learn a repertoire** drills the lines of an opening from the Lichess catalogue, with the coach presenting the opening and explaining why theory plays each move.
+7. **Coached game** is a free game in which the coach explains each position after the engine's move, without ever giving a move. **Analyse a game** analyses an imported game the same way, and **Repertoire** drills the lines of an opening from the Lichess catalogue, with the coach presenting the opening and explaining why theory plays each move.
 8. Click **Log in** on the home page to create an account or log in. While logged in, every game you finish against the engine (including the repertoire's play-outs) is saved to your history, and the repertoire lines you complete are kept. Click your name to open your profile, where you can edit your data, send friend requests by player name (a friendship only starts when the other user accepts), answer the requests you received, and remove friends, see your repertoire progress and train an opening again, and review or delete saved games.
+9. Logged in, you are invited to an **assessment game**: it estimates your rating on a FIDE-like scale (a Lichess, Chess.com or FIDE rating can seed it) and builds your **training plan**: opening lines, coached games, the analysis of one of your games and of a famous game, then a reassessment. The coach adapts its language to your level. Open the plan from the header or the home page; every report ends with a **next step** button, and the tools stay available directly.
 
 ### Account API
 

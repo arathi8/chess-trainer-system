@@ -61,3 +61,62 @@ def test_translation_keeps_the_text_and_targets_the_request_language(api):
     assert "into Brazilian Portuguese" in portuguese
 
     assert api.post("/api/coach/translate", json={"text": "", "provider": "prompt"}).status_code == 422
+
+
+# --- the coached game: commenting a position without hinting at moves ---
+
+ITALIAN = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+ITALIAN_ANALYSIS = {
+    "fen": ITALIAN, "best_move": "c2c3 (c3)", "evaluation": "+0.35 pawns", "depth": 20,
+    "line": "4. c3 Nf6 5. d4 exd4",
+}
+
+
+def test_position_prompt_has_the_facts_but_no_engine_move(api):
+    body = {"fen": ITALIAN, "color": "white", "last_move": "Bc5", "position_analysis": ITALIAN_ANALYSIS, "provider": "prompt"}
+    response = api.post("/api/coach/position", json=body, headers={"Accept-Language": "en"})
+    assert response.status_code == 200
+    prompt = response.json()["text"]
+    assert "has just played Bc5" in prompt and "Never tell the user which move to play" in prompt
+    assert "minor pieces still on their starting squares: b1, c1" in prompt
+    assert "Stockfish's evaluation for White: +0.35 pawns" in prompt
+    # Stockfish's best move and line never reach the coach.
+    assert "c3" not in prompt and "Nf6" not in prompt
+    assert prompt.rstrip("`\n").endswith("whatever the language of the answer.")
+    assert "write your whole answer in English" in prompt
+
+
+def test_position_with_an_invalid_fen(api):
+    response = api.post("/api/coach/position", json={"fen": "nope", "color": "white", "provider": "prompt"})
+    assert (response.status_code, response.json()["code"]) == (400, "invalid_position")
+
+
+def test_a_comment_that_names_the_users_moves_is_asked_again_then_cleaned(monkeypatch):
+    from app.services import llm_service
+    from app.services.position_service import strategic_features
+
+    answers = iter([
+        "The bishop on c5 eyes f2. You should play Nc3.",       # names a move: asked again
+        "Develop with Nc3. The centre is balanced.",            # still names it: the sentence goes
+    ])
+    calls = []
+
+    def fake_complete(prompt, language, provider, *args):
+        calls.append(prompt)
+        return next(answers)
+
+    monkeypatch.setattr(llm_service, "complete_prompt", fake_complete)
+    features = strategic_features(ITALIAN, "white")
+    text = llm_service.generate_position_comment(ITALIAN, features, "Bc5", provider="gemini", api_key="k")
+    assert text == "The centre is balanced."
+    assert len(calls) == 2 and "Your previous answer named a move" in calls[1]
+
+
+def test_a_clean_comment_is_kept_and_the_opponents_move_may_be_named(monkeypatch):
+    from app.services import llm_service
+    from app.services.position_service import strategic_features
+
+    monkeypatch.setattr(llm_service, "complete_prompt", lambda *args: "After Bc5 Black's bishop pressures f2.")
+    features = strategic_features(ITALIAN, "white")
+    text = llm_service.generate_position_comment(ITALIAN, features, "Bc5", provider="gemini", api_key="k")
+    assert text == "After Bc5 Black's bishop pressures f2."

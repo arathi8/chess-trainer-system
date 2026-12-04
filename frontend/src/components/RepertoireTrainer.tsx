@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import type { Arrow } from 'react-chessboard'
 import ChessBoardView from './ChessBoardView'
+import PlayerRow from './PlayerRow'
 import BoardControls from './BoardControls'
 import MoveList from './MoveList'
 import CoachTextView from './CoachTextView'
 import { useEngineGame } from '../useEngineGame'
 import { useMoveNavigation } from '../useMoveNavigation'
-import { ROOT, addMove, fenAt, keepLine, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
+import { ROOT, addMove, evaluationAt, fenAt, keepLine, lineEnd, lineTo, moveUci, treeFromGame } from '../moveTree'
 import type { MoveTree, Navigation } from '../moveTree'
 import { movesTo, theoryMoveTree, theoryNodes } from '../repertoire/theoryTree'
 import MoveCoachPanel from './MoveCoachPanel'
@@ -130,7 +131,12 @@ interface RepertoireTrainerProps {
   onLLMConfigChange: (config: LLMConfig | null) => void
   // A play-out that ended with moves out of theory, for the game history.
   onPlayoutFinished?: (game: FinishedGame) => void
+  // The learning path's next step, after a line, in the summary and after a play-out; refreshKey changes
+  // each time a completed line is saved.
+  nextStep?: (refreshKey: number) => ReactNode
   onChangeOpening: () => void
+  // The header's way to the training plan (signed in only).
+  planButton?: ReactNode
   onBackHome: () => void
 }
 
@@ -141,7 +147,9 @@ export default function RepertoireTrainer({
   signedIn,
   onLLMConfigChange,
   onPlayoutFinished,
+  nextStep,
   onChangeOpening,
+  planButton,
   onBackHome
 }: RepertoireTrainerProps) {
   const { t } = useTranslation()
@@ -154,7 +162,7 @@ export default function RepertoireTrainer({
 
   const [phase, setPhase] = useState<Phase>('intro')
   // The coach's texts: the opening's presentation (intro) and each "why this move?" (theory:<moves>), per language.
-  const coachTexts = useCoachTexts(llmConfig)
+  const coachTexts = useCoachTexts(llmConfig, coach.promptOnly)
   const intro = coachTexts.view('intro')
   const introIdle = !intro.text && !intro.loading && !intro.error
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
@@ -166,6 +174,8 @@ export default function RepertoireTrainer({
   // Wrong answers (or hints asked) at the current position: 1 highlights the piece, 2+ draws the arrow.
   const [attempts, setAttempts] = useState(0)
   const [completed, setCompleted] = useState<Set<string>>(() => new Set())
+  // Lines saved in the profile this session: the learning path counts them.
+  const [savedLines, setSavedLines] = useState(0)
   // When repeating a line, the opponent replays these moves.
   const [forcedLine, setForcedLine] = useState<string[] | null>(null)
   const [pending, setPending] = useState<PendingOffBook | null>(null)
@@ -201,7 +211,7 @@ export default function RepertoireTrainer({
   // Coach (LLM) presentation of the opening. Asked automatically when the screen opens with a LLM
   // configured, or right after one is configured in the settings dialog.
   const requestIntro = (config: LLMConfig | null = llmConfig) => {
-    coachTexts.request('intro', () => fetchCoachOpeningIntro(opening.name, color, referenceFen, config))
+    coachTexts.request('intro', llm => fetchCoachOpeningIntro(opening.name, color, referenceFen, llm), config)
   }
 
   // Runs once per screen (App remounts it for another opening or colour). The `active` flag drops the
@@ -247,7 +257,7 @@ export default function RepertoireTrainer({
 
   const requestExplanation = () => {
     if (!explainedUcis || !explanationKey) return
-    coachTexts.request(explanationKey, () => fetchCoachTheoryMove(opening.name, color, explainedUcis, llmConfig))
+    coachTexts.request(explanationKey, llm => fetchCoachTheoryMove(opening.name, color, explainedUcis, llm))
   }
 
   const node = path[path.length - 1] as RepertoireNode | undefined
@@ -299,7 +309,11 @@ export default function RepertoireTrainer({
     if (isLineEnd(child)) {
       const leaf = pathKey(ucisOf(nextPath))
       setCompleted(prev => new Set(prev).add(leaf))
-      if (signedIn) saveCompletedLine(opening.name, color, leaf).catch(err => console.error('Could not save the line:', err))
+      if (signedIn) {
+        saveCompletedLine(opening.name, color, leaf)
+          .then(() => setSavedLines(n => n + 1))
+          .catch(err => console.error('Could not save the line:', err))
+      }
       setStats(prev => ({ ...prev, linesCompleted: prev.linesCompleted + 1 }))
       setPhase('line-complete')
     }
@@ -625,6 +639,10 @@ export default function RepertoireTrainer({
   // A move awaiting confirmation (off theory) is shown on the board, not yet in the tree.
   const boardFen = pending ? pending.game.fen() : fenAt(shownTree, cursorId)
   const lastMove = pending ? pending.move : cursorId !== ROOT ? shownTree.nodes[cursorId] : undefined
+  // The evaluation bar: only on the game against Stockfish once it is over (its moves are analysed while it is
+  // played, but feedback stays hidden until the end, as in training).
+  const evaluation = playout?.finished && !pending ? evaluationAt(shownTree, cursorId) : null
+  const opponentColor = color === 'white' ? 'black' : 'white'
 
   const whyPanel = tree && phase !== 'intro' && (
     !explained ? (
@@ -646,6 +664,7 @@ export default function RepertoireTrainer({
           />
         }
         askLabel={t('repertoire.why.ask')}
+        expandable={t('coach.analysisTitle')}
         thinkingLabel={t('repertoire.why.thinking')}
         texts={coachTexts}
         textKey={explanationKey as string}
@@ -712,6 +731,7 @@ export default function RepertoireTrainer({
             <button className="primary-action full" onClick={() => startLine(null)}>{t('repertoire.playout.backToLines')}</button>
             <button className="outline-btn full" onClick={openSummary}>{t('repertoire.playout.seeSummary')}</button>
           </div>
+          {nextStep?.(savedLines)}
         </>
       )}
     </div>
@@ -726,6 +746,7 @@ export default function RepertoireTrainer({
         </button>
         <div className="top-actions">
           <LanguageSwitcher />
+          {planButton}
           {phase !== 'summary' && phase !== 'intro' && tree && (
             <button className="outline-btn" onClick={openSummary}>{t('repertoire.sessionSummary')}</button>
           )}
@@ -769,8 +790,19 @@ export default function RepertoireTrainer({
             lastMove={lastMove}
             squareStyles={squareStyles}
             arrows={arrows}
+            evaluation={evaluation}
+            above={
+              <PlayerRow
+                color={opponentColor}
+                name={playout ? 'Stockfish' : t('game.opponent')}
+                detail={playout && playoutGame.engineThinking && atTip ? t('game.engineThinking') : t(`common.${opponentColor}`)}
+                thinking={Boolean(playout && playoutGame.engineThinking && atTip)}
+                fen={boardFen}
+              />
+            }
             below={
               <>
+                <PlayerRow color={color} name={t('game.you')} detail={t(`common.${color}`)} fen={boardFen} bottom />
                 <BoardControls
                   canGoBack={cursorId !== ROOT}
                   canGoForward={cursorId !== lineEnd(shownTree, cursorId)}
@@ -841,6 +873,7 @@ export default function RepertoireTrainer({
                 <CoachTextView
                   texts={coachTexts}
                   textKey="intro"
+                  sections
                   loadingLabel={t('repertoire.intro.preparing')}
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
@@ -861,6 +894,7 @@ export default function RepertoireTrainer({
                 <CoachTextView
                   texts={coachTexts}
                   textKey="intro"
+                  sections
                   onRetry={() => requestIntro()}
                   onConfigureLLM={() => setLlmSettingsOpen(true)}
                   playable={pgnPlayable()}
@@ -921,6 +955,7 @@ export default function RepertoireTrainer({
                     : t('repertoire.lineComplete.seen', { seen: linesSeen, total: totalLines })}
                 </p>
                 <p className="message system">{t('repertoire.lineComplete.chooseBelow')}</p>
+                {nextStep?.(savedLines)}
               </div>
             )}
 
@@ -991,6 +1026,7 @@ export default function RepertoireTrainer({
                   </button>
                   <button className="outline-btn full" onClick={onChangeOpening}>{t('repertoire.changeOpening')}</button>
                 </div>
+                {nextStep?.(savedLines)}
               </div>
             )}
 

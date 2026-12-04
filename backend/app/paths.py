@@ -16,6 +16,8 @@ ENCRYPTION_KEY_FILE = DATA_DIR / "encryption.key"
 RESOURCES_DIR = APP_DIR / "resources"
 # The Lichess openings dataset (CC0).
 OPENINGS_FILE = RESOURCES_DIR / "openings.tsv"
+# Famous games (public domain) the learning path suggests studying, with their category and theme.
+FAMOUS_GAMES_FILE = RESOURCES_DIR / "famous_games.pgn"
 
 # Where a Stockfish binary bundled with the project goes (git-ignored); STOCKFISH_PATH or a system install
 # work too.

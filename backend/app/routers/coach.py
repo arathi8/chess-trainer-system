@@ -9,6 +9,7 @@ from app.routers.errors import ApiError
 from app.schemas import (
     CoachMoveRequest,
     CoachOpeningIntroRequest,
+    CoachPositionRequest,
     CoachReportRequest,
     CoachResponse,
     CoachTheoryMoveRequest,
@@ -23,12 +24,15 @@ from app.services.llm_service import (
     generate_game_report,
     generate_move_evaluation,
     generate_opening_intro,
+    generate_position_comment,
     generate_theory_move_explanation,
     generate_translation,
     get_provider_options,
 )
 from app.services.llm_settings_service import resolve_llm_settings
 from app.prompts import DEFAULT_LANGUAGE, LANGUAGES
+from app.services import rating_service
+from app.services.position_service import strategic_features
 from app.services.repertoire_service import (
     NotInTheoryError,
     UnknownOpeningError,
@@ -49,6 +53,19 @@ def request_language(accept_language: Optional[str] = Header(None)) -> str:
 
 
 RequestLanguage = Annotated[str, Depends(request_language)]
+
+
+def player_level(payload: LLMRequest, user: OptionalUser) -> Optional[str]:
+    """How deep the coach goes: the request's level or, without one, the logged-in user's category (from their
+    estimated rating). None for an anonymous request without a level."""
+    if payload.level:
+        return payload.level
+    return rating_service.category(user.rating.rating) if user is not None and user.rating is not None else None
+
+
+def studied(payload: CoachMoveRequest | CoachReportRequest) -> Optional[dict]:
+    """The players of a game the user studies rather than played; None for the user's own game."""
+    return payload.study.model_dump() if payload.study else None
 
 
 def answer(payload: LLMRequest, user: OptionalUser, write: Callable[..., str]) -> CoachResponse:
@@ -73,15 +90,18 @@ def providers():
 
 @router.post("/move", response_model=CoachResponse)
 def move(payload: CoachMoveRequest, user: OptionalUser, language: RequestLanguage):
-    """Explains a move of a game from its analysis (/api/engine/analysis)."""
+    """Explains a move of a game from its analysis (/api/engine/analysis): the user's own game or, with `study`,
+    one the user studies."""
     return answer(payload, user, lambda **llm: generate_move_evaluation(
-        payload.move_analysis.model_dump(), mover=payload.mover, language=language, **llm,
+        payload.move_analysis.model_dump(), mover=payload.mover, language=language,
+        level=player_level(payload, user), study=studied(payload), **llm,
     ))
 
 
 @router.post("/report", response_model=CoachResponse)
 def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLanguage):
-    """The post-game report, written from the stats of /api/report/stats."""
+    """The post-game report, written from the stats of /api/report/stats: on the user's own game or, with `study`,
+    a neutral one on a game the user studies (both sides' stats)."""
     try:
         return answer(payload, user, lambda **llm: generate_game_report(
             payload.stats,
@@ -90,7 +110,10 @@ def report(payload: CoachReportRequest, user: OptionalUser, language: RequestLan
             pgn=payload.pgn,
             lenient_plies=payload.lenient_plies,
             imported=payload.imported,
+            study=studied(payload),
+            opponent_stats=payload.opponent_stats if payload.study else None,
             language=language,
+            level=player_level(payload, user),
             **llm,
         ))
     except KeyError as e:
@@ -105,7 +128,9 @@ def opening_intro(payload: CoachOpeningIntroRequest, user: OptionalUser, languag
     except UnknownOpeningError as e:
         raise ApiError(404, "unknown_opening", str(e), name=payload.name)
     analysis = payload.position_analysis.model_dump() if payload.position_analysis else None
-    return answer(payload, user, lambda **llm: generate_opening_intro(overview, payload.color, analysis, language=language, **llm))
+    return answer(payload, user, lambda **llm: generate_opening_intro(
+        overview, payload.color, analysis, language=language, level=player_level(payload, user), **llm,
+    ))
 
 
 @router.post("/theory-move", response_model=CoachResponse)
@@ -119,7 +144,22 @@ def theory_move(payload: CoachTheoryMoveRequest, user: OptionalUser, language: R
         raise ApiError(400, "not_in_theory", str(e))
     analysis = payload.move_analysis.model_dump() if payload.move_analysis else None
     return answer(payload, user, lambda **llm: generate_theory_move_explanation(
-        payload.name, payload.color, context, analysis, language=language, **llm,
+        payload.name, payload.color, context, analysis, language=language,
+        level=player_level(payload, user), **llm,
+    ))
+
+
+@router.post("/position", response_model=CoachResponse)
+def position(payload: CoachPositionRequest, user: OptionalUser, language: RequestLanguage):
+    """Comments a position of a coached game with its strategic concepts, never with a move to play."""
+    try:
+        features = strategic_features(payload.fen, payload.color)
+    except ValueError as e:
+        raise ApiError(400, "invalid_position", f"Invalid position: {e}")
+    evaluation = payload.position_analysis.evaluation if payload.position_analysis else None
+    return answer(payload, user, lambda **llm: generate_position_comment(
+        payload.fen, features, payload.last_move, evaluation, language=language,
+        level=player_level(payload, user), **llm,
     ))
 
 

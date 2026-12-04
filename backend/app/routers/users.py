@@ -49,6 +49,7 @@ from app.schemas import (
     UserPublic,
 )
 from app.services import crypto_service, presence_service
+from app.services.analysis_service import analysed_game_ids
 from app.services.auth_service import get_current_user
 from app.services.game_service import InvalidPGNError, read_headers, validate_pgn
 from app.services.llm_service import get_provider_options
@@ -60,8 +61,10 @@ from app.services.repertoire_service import UnknownOpeningError, line_keys, open
 router = APIRouter(prefix="/api/users/me", tags=["users"])
 
 
-def _game_out(game: Game) -> GameOut:
-    return GameOut(id=game.id, pgn=game.pgn, created_at=game.created_at, **read_headers(game.pgn))
+def _game_out(game: Game, has_analysis: bool = False) -> GameOut:
+    return GameOut(
+        id=game.id, pgn=game.pgn, created_at=game.created_at, has_analysis=has_analysis, **read_headers(game.pgn)
+    )
 
 
 def _get_own_game(db: Session, user: User, game_id: int) -> Game:
@@ -128,7 +131,8 @@ def list_games(
         .limit(limit)
         .offset(offset)
     )
-    return [_game_out(game) for game in games]
+    analysed = analysed_game_ids(db, user)
+    return [_game_out(game, game.id in analysed) for game in games]
 
 
 @router.post("/games", response_model=GameOut, status_code=201)
@@ -150,7 +154,7 @@ def add_game(
 
 @router.get("/games/{game_id}", response_model=GameOut)
 def get_game(game_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return _game_out(_get_own_game(db, user, game_id))
+    return _game_out(_get_own_game(db, user, game_id), game_id in analysed_game_ids(db, user))
 
 
 @router.delete("/games/{game_id}", status_code=204)

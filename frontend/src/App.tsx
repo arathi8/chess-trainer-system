@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Chess } from 'chess.js'
 import LandingPage from './components/LandingPage'
 import LoadPGNPage from './components/LoadPGNPage'
+import SavedAnalyses from './components/SavedAnalyses'
 import ColorSelector from './components/ColorSelector'
 import GameBoard from './components/GameBoard'
 import AuthModal from './components/AuthModal'
@@ -24,6 +25,7 @@ import type { ReviewRef } from './api/learningPath'
 import { historyPgn, importedPlayers, recognisedSide } from './gameHistory'
 import type { FinishedGame } from './gameHistory'
 import type { SavedGame, UserProfile } from './api/account'
+import type { AnalysisSummary, AnalysisTarget } from './api/analyses'
 import { errorText } from './api/client'
 import type { PathAction } from './learningPath'
 import { fromPathCommentMode, saveCommentMode } from './commentMode'
@@ -61,6 +63,8 @@ function App() {
   const [pendingAssessment, setPendingAssessment] = useState(false)
   const [assessing, setAssessing] = useState(false)
   const [review, setReview] = useState<ReviewRef | undefined>(undefined)
+  // Where the analysis of the game on the board is saved (signed in): an imported, own or famous game.
+  const [archive, setArchive] = useState<AnalysisTarget | undefined>(undefined)
   // Whether the imported game on the board is studied as another players' game rather than the user's own.
   const [studying, setStudying] = useState(false)
   // Bumped by each game opened, so a game opened from another game's report starts afresh.
@@ -153,13 +157,15 @@ function App() {
   }
 
   // Games against the engine (training, coached and assessment games, repertoire play-outs) go to the history of
-  // the logged-in user; the learning path counts them once saved.
-  const saveFinishedGame = async (game: FinishedGame) => {
-    if (!user) return
+  // the logged-in user; the learning path counts them once saved. Returns the game's id in the history, which its
+  // saved analysis refers to (null when nothing was saved).
+  const saveFinishedGame = async (game: FinishedGame): Promise<number | null> => {
+    if (!user) return null
     try {
-      await saveGame(historyPgn(game, user.username))
+      return (await saveGame(historyPgn(game, user.username))).id
     } catch (err) {
       console.error('Could not save the game:', err)
+      return null
     }
   }
 
@@ -190,7 +196,7 @@ function App() {
     next: Chess,
     color: Color,
     mode: GameMode,
-    options: { assessment?: boolean; review?: ReviewRef; study?: boolean } = {}
+    options: { assessment?: boolean; review?: ReviewRef; study?: boolean; archive?: AnalysisTarget } = {}
   ) => {
     setGame(next)
     setUserColor(color)
@@ -198,6 +204,7 @@ function App() {
     setAssessing(Boolean(options.assessment))
     setReview(options.review)
     setStudying(Boolean(options.study))
+    setArchive(options.archive)
     setGameKey(key => key + 1)
     setScreen('game')
   }
@@ -217,10 +224,30 @@ function App() {
   // A game to analyse, opened on its starting position: the user's own, from the side they played, or one they
   // study ('study': another players' game, from the winner's side, the coach speaking of its players). `ref`: a
   // game the learning path counts once analysed.
-  const analyseGame = (loaded: Chess, side: Color | 'study', ref?: ReviewRef) =>
-    side === 'study'
-      ? openGame(loaded, winnerSide(loaded.getHeaders().Result), 'review', { review: ref, study: true })
-      : openGame(loaded, side, 'review', { review: ref })
+  // Signed in, the analysis is saved: an own or famous game by its id, an imported one by its PGN.
+  const analyseGame = (loaded: Chess, side: Color | 'study', ref?: ReviewRef) => {
+    const study = side === 'study'
+    const color = study ? winnerSide(loaded.getHeaders().Result) : side
+    const archive: AnalysisTarget | undefined = !user
+      ? undefined
+      : ref
+        ? { source: ref.source, ref: ref.ref, user_color: color, study }
+        : { source: 'imported', pgn: loaded.pgn(), user_color: color, study }
+    openGame(loaded, color, 'review', { review: ref, study, archive })
+  }
+
+  // An analysis saved before (an imported or famous game, or one of the history's), opened as it was left: from
+  // the same point of view, so it is the same record. A famous game counts again for the learning path.
+  const revisitAnalysis = (saved: AnalysisSummary) => {
+    const loaded = parsePgn(saved.pgn)
+    if (!loaded) return
+    const review: ReviewRef | undefined =
+      saved.source === 'imported' ? undefined : { source: saved.source, ref: saved.ref }
+    const archive: AnalysisTarget = saved.source === 'imported'
+      ? { source: 'imported', pgn: saved.pgn, user_color: saved.user_color, study: saved.study }
+      : { source: saved.source, ref: saved.ref, user_color: saved.user_color, study: saved.study }
+    openGame(loaded, saved.user_color, 'review', { review, study: saved.study, archive })
+  }
 
   // A game of the user's history: its headers tell the side they played.
   const reviewOwnGame = (saved: SavedGame) => {
@@ -379,6 +406,7 @@ function App() {
           llmSettings={savedLLMSettings}
           onLLMSettingsChange={setSavedLLMSettings}
           onReviewGame={reviewOwnGame}
+          onRevisitAnalysis={revisitAnalysis}
           onTrainRepertoire={trainOpening}
           onOpenPlan={openTrainingPlan}
           onLogout={handleLogout}
@@ -420,8 +448,9 @@ function App() {
       )}
       
       {screen === 'pgn-loader' && (
-        <LoadPGNPage 
+        <LoadPGNPage
           onPGNLoaded={handlePGNLoaded}
+          savedAnalyses={user && <SavedAnalyses onOpen={revisitAnalysis} />}
           onBack={goBack}
         />
       )}
@@ -451,6 +480,8 @@ function App() {
           onGameFinished={(pgn, result) =>
             saveFinishedGame({ pgn, result, userColor, kind: assessing ? 'assessment' : gameMode === 'coached' ? 'coached' : 'training' })
           }
+          archive={archive}
+          saveAnalysis={user !== null}
           nextStep={nextStep}
           // Another game of the same kind.
           planButton={planButton}

@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 # Player name: letters, digits and underscore only, so it is safe to show and to look up.
 Username = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_]{3,20}$")]
@@ -77,6 +78,8 @@ class GameOut(BaseModel):
     # Set on the repertoire's play-outs: the opening studied.
     opening: Optional[str] = None
     eco: Optional[str] = None
+    # Whether an analysis of the game is saved (/users/me/analyses), so opening it shows what was worked out.
+    has_analysis: bool = False
 
 
 class FriendAddRequest(BaseModel):
@@ -512,3 +515,110 @@ class LearningPathOut(BaseModel):
     recommendations: PathRecommendations
     next: NextStep
     settings: PathSettings
+
+
+# --- Saved analyses (/api/users/me/analyses): what was worked out on a game, to open it again as it was ---
+
+AnalysisSource = Literal["own", "imported", "famous"]
+
+# A move of an analysed game, or of a variation explored on it: the UCI moves from the starting position,
+# space-separated (the format of a repertoire line's key).
+MOVE_PATH_PATTERN = r"^[a-h][1-8][a-h][1-8][qrbn]?( [a-h][1-8][a-h][1-8][qrbn]?)*$"
+MovePath = Annotated[str, StringConstraints(pattern=MOVE_PATH_PATTERN, max_length=6000)]
+
+# What the coach writes on a game: the report, a move's explanation, a comment on a position of a coached game.
+CoachTextKind = Literal["report", "move", "position"]
+
+
+class AnalysisOpenRequest(BaseModel):
+    """The game to open the analysis of; it is created, empty, if there is none yet. `ref` is the game's id in the
+    history ("own") or the famous game's id ("famous"); an imported game is told by its `pgn` instead."""
+
+    source: AnalysisSource
+    ref: Optional[str] = Field(None, min_length=1, max_length=64)
+    pgn: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]] = None
+    user_color: Color
+    study: bool = False
+
+
+class SavedMoveAnalysis(BaseModel):
+    path: MovePath
+    analysis: MoveAnalysis
+
+
+class ReportContextData(BaseModel):
+    """What /api/coach/report needs besides the stats, kept so the report can be written again as it was."""
+
+    result: str = Field(max_length=16)
+    termination: str = Field(max_length=64)
+    lenient_plies: list[int] = Field(default_factory=list, max_length=600)
+    imported: bool
+
+
+class AnalysisEngineRequest(BaseModel):
+    """Stockfish's part of an analysis. The moves are merged by path with those already saved; stats left out
+    (None) keep the saved ones."""
+
+    moves: list[SavedMoveAnalysis] = Field(default_factory=list, max_length=2000)
+    stats: Optional[dict[str, Any]] = None
+    opponent_stats: Optional[dict[str, Any]] = None
+    report_context: Optional[ReportContextData] = None
+
+
+class AnalysisTextRequest(BaseModel):
+    """One text of the coach, in one language. `target` is the move's path; the report has none."""
+
+    kind: CoachTextKind
+    target: str = Field("", max_length=6000)
+    language: Language
+    text: str = Field(min_length=1, max_length=50_000)
+
+    @model_validator(mode="after")
+    def target_matches_kind(self):
+        if self.kind == "report":
+            if self.target:
+                raise ValueError("the report has no target")
+        elif not re.match(MOVE_PATH_PATTERN, self.target):
+            raise ValueError("target must be a move path")
+        return self
+
+
+class AnalysisTextOut(BaseModel):
+    kind: CoachTextKind
+    target: str
+    language: Language
+    text: str
+
+
+class AnalysisSummaryOut(BaseModel):
+    """An analysed game, as listed: which game, from whose point of view, and how much of it is worked out."""
+
+    id: int
+    source: AnalysisSource
+    ref: str
+    game_id: Optional[int]
+    user_color: Color
+    study: bool
+    pgn: str
+    created_at: datetime
+    updated_at: datetime
+    # Read from the PGN headers; None when it does not have them.
+    event: Optional[str] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
+    result: Optional[str] = None
+    # A famous game's name.
+    name: Optional[str] = None
+    analysed_moves: int
+    has_stats: bool
+    has_report: bool
+
+
+class AnalysisOut(AnalysisSummaryOut):
+    """Everything saved on the game."""
+
+    moves: list[SavedMoveAnalysis]
+    stats: Optional[dict[str, Any]] = None
+    opponent_stats: Optional[dict[str, Any]] = None
+    report_context: Optional[ReportContextData] = None
+    texts: list[AnalysisTextOut]

@@ -14,6 +14,7 @@ import MoveCoachPanel from './MoveCoachPanel'
 import { useMoveNavigation } from '../useMoveNavigation'
 import { useEngineGame } from '../useEngineGame'
 import { useCoachTexts } from '../useCoachTexts'
+import { useGameArchive } from '../useGameArchive'
 import { useSlideOnShift } from '../useSlideOnShift'
 import { useExitTransition } from '../useExitTransition'
 import { fetchCoachMove, fetchCoachPosition, fetchCoachReport } from '../api/coach'
@@ -24,14 +25,16 @@ import { ApiError } from '../api/client'
 import { saveAssessment, saveReview } from '../api/learningPath'
 import type { Assessment, ReviewRef } from '../api/learningPath'
 import type { AnalysedMove, Color, MoveAnalysis } from '../api/types'
+import type { AnalysisTarget, CoachTextKind, SavedAnalysis, SavedMoveAnalysis } from '../api/analyses'
+import type { Language } from '../i18n'
 import { detectTermination, importedOutcome, outcomeOf, pgnResult } from '../chess/outcome'
 import type { Outcome, Termination } from '../chess/outcome'
 import { isPlyOf } from '../chess/utils'
 import { useTranslation } from 'react-i18next'
 import type { LLMConfig } from '../llmConfig'
 import type { CoachSettings } from '../useCoachSettings'
-import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel } from '../moveTree'
-import type { MoveNode, Navigation } from '../moveTree'
+import { ROOT, addMove, fenAt, lineEnd, mainline, moveNumberLabel, nodeAtPath, pathOf, setAnalysis } from '../moveTree'
+import type { MoveNode, MoveTree, Navigation } from '../moveTree'
 import { playableMoves, resolvePgnLine } from '../pgnLinks'
 import type { PgnMoveRef } from '../pgnLinks'
 import LanguageSwitcher from './LanguageSwitcher'
@@ -57,8 +60,12 @@ interface GameBoardProps {
   coach: CoachSettings
   onLLMConfigChange: (config: LLMConfig | null) => void
   // Called once when a game played against the engine ends, with its PGN and result (1-0, 0-1, 1/2-1/2); the
-  // next step is shown once the promise it may return (saving the game) settles.
-  onGameFinished?: (pgn: string, result: string) => Promise<void> | void
+  // next step is shown once the promise it may return (saving the game, with its id in the history) settles.
+  onGameFinished?: (pgn: string, result: string) => Promise<number | null> | void
+  // Signed in: what is worked out on the game is saved, so it opens again as it was. `archive` is the analysed
+  // game's record (an imported, own or famous game); a game against the engine gets one when it ends.
+  archive?: AnalysisTarget
+  saveAnalysis?: boolean
   // A training game played to assess the user's level: its stats go to /users/me/assessments.
   purpose?: 'assessment'
   // An imported game analysed for the learning path (the user's own or a famous one), recorded once its stats are in.
@@ -78,6 +85,50 @@ interface GameBoardProps {
 type AnalysedNode = MoveNode & { analysis: MoveAnalysis }
 
 const isAnalysed = (node: MoveNode): node is AnalysedNode => Boolean(node.analysis)
+
+// Where a coach text of the screen is saved: the report, or a move's text against the move's path.
+function savedTextTarget(tree: MoveTree, key: string): { kind: CoachTextKind; target: string } | null {
+  if (key === 'report') return { kind: 'report', target: '' }
+  const [kind, id] = key.split(':')
+  if ((kind !== 'move' && kind !== 'position') || !tree.nodes[id]) return null
+  return { kind, target: pathOf(tree, id) }
+}
+
+// The tree with a saved analysis put back: each saved move analysis on its move (re-adding the variations it was
+// on), and the coach's texts by the screen's keys. Moves that do not fit the game are skipped.
+function restoreSaved(tree: MoveTree, saved: SavedAnalysis) {
+  let next = tree
+  for (const { path, analysis } of saved.moves) {
+    const at = nodeAtPath(next, path)
+    if (at) next = setAnalysis(at.tree, at.id, analysis)
+  }
+  const texts: Record<string, Partial<Record<Language, string>>> = {}
+  for (const { kind, target, language, text } of saved.texts) {
+    let key = 'report'
+    if (kind !== 'report') {
+      const at = nodeAtPath(next, target)
+      if (!at) continue
+      next = at.tree
+      key = `${kind}:${at.id}`
+    }
+    texts[key] = { ...texts[key], [language]: text }
+  }
+  return { tree: next, texts }
+}
+
+// Every move analysed on the tree (the game's and its variations'), by path, as they are saved.
+const savedMoves = (tree: MoveTree): SavedMoveAnalysis[] =>
+  Object.values(tree.nodes)
+    .filter(isAnalysed)
+    .map(node => ({ path: pathOf(tree, node.id), analysis: node.analysis }))
+
+// What the report is written from besides the stats, kept to write it again (or regenerate it) as it was.
+interface ReportArgs {
+  result: string
+  termination: string
+  imported: boolean
+  lenientPlies: number[]
+}
 
 // The backend's message for a failed request; `fallback` when the failure is not the backend's answer.
 const failureText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback)
@@ -99,6 +150,8 @@ export default function GameBoard({
   coach,
   onLLMConfigChange,
   onGameFinished,
+  archive,
+  saveAnalysis = false,
   purpose,
   review,
   study = false,
@@ -149,6 +202,8 @@ export default function GameBoard({
   // it cites, which the coach keeps explaining until the user picks a move in the history.
   const [coachHoldId, setCoachHoldId] = useState<string | null>(null)
   const [reportMessage, setReportMessage] = useState<string | null>(null)
+  // What the report is written from besides its stats; set once the report is worked out (or restored).
+  const [reportArgs, setReportArgs] = useState<ReportArgs | null>(null)
   // The assessment this game made (its new rating), and whether the game was recorded where the learning
   // path counts it (history, assessments, reviews): the next step is fetched after that.
   const [assessment, setAssessment] = useState<Assessment | null>(null)
@@ -172,8 +227,19 @@ export default function GameBoard({
   const navigation = useMoveNavigation(tree, undefined, isReview ? ROOT : undefined)
   const { cursorId, goTo } = navigation
 
-  // The coach's texts: each move's explanation (move:<id>) and the report, kept per language.
-  const coachTexts = useCoachTexts(llmConfig, coach.promptOnly)
+  // The saved analysis of the game (signed in): what is worked out is saved as it comes.
+  const gameArchive = useGameArchive()
+  const archiving = Boolean(archive) || saveAnalysis
+  // How many move analyses this screen got back from a saved analysis (null: nothing was restored).
+  const [restored, setRestored] = useState<number | null>(null)
+
+  // The coach's texts: each move's explanation (move:<id>), each position's comment (position:<id>) and the
+  // report, kept per language; each one written is saved against the move's path, which outlives the node's id.
+  const coachTexts = useCoachTexts(llmConfig, coach.promptOnly, (key, language, text) => {
+    if (!archiving) return
+    const target = savedTextTarget(treeRef.current, key)
+    if (target) gameArchive.saveText({ ...target, language, text })
+  })
 
   // The moves of the game itself: the start of the mainline. After the game, moves played past its
   // end extend the mainline for analysis, but take no part in the report.
@@ -274,7 +340,21 @@ export default function GameBoard({
       .filter(isAnalysed)
       .map(node => ({ ply: node.ply, san: node.san, ...node.analysis }))
 
-  const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean): Promise<GameStats | null> => {
+  // The report's context, from its stats and what it is written from.
+  const reportContext = (finalGame: Chess, args: ReportArgs, gameStats: GameStats, otherStats: GameStats | null): ReportContext => ({
+    stats: gameStats,
+    result: args.result,
+    termination: args.termination,
+    pgn: finalGame.pgn(),
+    lenient_plies: args.lenientPlies,
+    imported: args.imported,
+    study: studied,
+    opponent_stats: otherStats ?? undefined
+  })
+
+  const submitReport = async (finalGame: Chess, args: ReportArgs): Promise<GameStats | null> => {
+    setReportArgs(args)
+    setReportMessage(null)
     const moves = sideMoves(userColor)
 
     if (moves.length < MIN_MOVES_FOR_REPORT) {
@@ -297,22 +377,27 @@ export default function GameBoard({
 
     setOpponentStats(otherStats)
     setStats(gameStats)
-    reportContextRef.current = {
-      stats: gameStats,
-      result,
-      termination,
-      pgn: finalGame.pgn(),
-      lenient_plies: engineGame.lenientPlies.current,
-      imported,
-      study: studied,
-      opponent_stats: otherStats ?? undefined
-    }
+    reportContextRef.current = reportContext(finalGame, args, gameStats, otherStats)
     requestCoachReport()
     return gameStats
   }
 
+  // "Calculate again" when the stats could not be worked out: the moves still without analysis are analysed
+  // again, then the stats and the report. The learning path records the game now, as it could not before.
+  const retryReport = async () => {
+    const args = reportArgs
+    if (!args) return
+    // With stats already in, the game was recorded then: recording it again would count it twice.
+    const recorded = stats !== null
+    setReportMessage(null)
+    setStatsLoading(true)
+    await analyseMoves(studied ? 'both' : 'user')
+    const gameStats = await submitReport(gameRef.current, args)
+    if (!recorded) await recordForPath(gameStats)
+  }
+
   // Records what the learning path counts from this game, then lets the next step show.
-  const recordForPath = async (gameStats: GameStats | null, saved?: Promise<void> | void) => {
+  const recordForPath = async (gameStats: GameStats | null, saved?: Promise<unknown> | void) => {
     await saved
     try {
       if (isAssessment && gameStats) setAssessment(await saveAssessment(gameStats, userColor))
@@ -373,30 +458,100 @@ export default function GameBoard({
     await analyseMoves('user')
 
     analyseOpponentMoves()
-    await recordForPath(await submitReport(finalGame, result, termination, false), saved)
+    const args = { result, termination, imported: false, lenientPlies: engineGame.lenientPlies.current }
+    await recordForPath(await submitReport(finalGame, args), saved)
+
+    // Signed in, the game is in the history now: what was worked out on it is saved with it (the texts written
+    // meanwhile, such as the coached game's comments, were waiting for this record).
+    const gameId = saveAnalysis ? await saved : null
+    if (typeof gameId === 'number') {
+      await gameArchive.open({ source: 'own', ref: String(gameId), user_color: userColor, study: false })
+    }
   }
 
-  // Analyses every user move of an imported PGN, then builds the same report as a training game.
-  const analyseImportedGame = async () => {
+  // The moves the report is about: the user's, or both sides' in a studied game.
+  const reportMoves = () => gameMoves().filter(node => studied || isUserPly(node.ply))
+
+  // Analyses every move of an imported PGN the report needs and has no analysis yet (a saved analysis brings the
+  // others), then builds the same report as a training game. The saved stats and report are kept when no move
+  // they rest on was analysed now; otherwise they are worked out again from the complete analyses.
+  const analyseImportedGame = async (saved: SavedAnalysis | null) => {
     const importedGame = gameRef.current
     setReportMessage(null)
+    const analysedBefore = reportMoves().filter(isAnalysed).length
 
     // The user's moves first: the report needs them. The opponent's follow, while the report is generated.
     // A studied game's report covers both players: all its moves first.
-    await analyseMoves(studied ? 'both' : 'user', (done, total) => setImportProgress({ done, total }))
+    // The progress counts the moves already analysed (restored from a saved analysis), so only what is missing
+    // is seen being worked out, not the whole game again.
+    await analyseMoves(studied ? 'both' : 'user', (done, total) =>
+      setImportProgress(total > 0 ? { done: analysedBefore + done, total: analysedBefore + total } : null)
+    )
     setImportProgress(null)
 
     if (!studied) analyseOpponentMoves()
-    const termination = importedGame.isGameOver() ? detectTermination(importedGame) : 'imported game'
-    await recordForPath(await submitReport(importedGame, importedGame.getHeaders().Result ?? '*', termination, true))
+    const savedContext = saved?.report_context
+    const args: ReportArgs = savedContext
+      ? { ...savedContext, lenientPlies: savedContext.lenient_plies }
+      : {
+          result: importedGame.getHeaders().Result ?? '*',
+          termination: importedGame.isGameOver() ? detectTermination(importedGame) : 'imported game',
+          imported: true,
+          lenientPlies: []
+        }
+
+    const unchanged = reportMoves().filter(isAnalysed).length === analysedBefore
+    if (saved?.stats && unchanged) {
+      setReportArgs(args)
+      setStats(saved.stats)
+      setOpponentStats(saved.opponent_stats)
+      setStatsLoading(false)
+      reportContextRef.current = reportContext(importedGame, args, saved.stats, saved.opponent_stats)
+      // A report saved in any language is shown (translated if need be); without one it is written now.
+      if (!saved.texts.some(text => text.kind === 'report')) requestCoachReport()
+      await recordForPath(saved.stats)
+      return
+    }
+    await recordForPath(await submitReport(importedGame, args))
   }
 
-  // A loaded game goes straight to analysis and the report.
+  // A loaded game goes straight to analysis and the report, from what was saved on it if anything was.
+  const openReview = async () => {
+    setStatsLoading(true)
+    const saved = archive ? await gameArchive.open(archive) : null
+    if (saved) {
+      const { tree: restoredTree, texts } = restoreSaved(treeRef.current, saved)
+      updateTree(() => restoredTree)
+      coachTexts.seed(texts)
+      const restoredMoves = Object.values(restoredTree.nodes).filter(isAnalysed).length
+      if (restoredMoves > 0 || saved.stats !== null || saved.texts.length > 0) setRestored(restoredMoves)
+    }
+    await analyseImportedGame(saved)
+  }
+
   useEffect(() => {
     if (!isReview || autoAnalysisStartedRef.current) return
     autoAnalysisStartedRef.current = true
-    analyseImportedGame()
+    void openReview()
   }, [])
+
+  // Once the game has its record, Stockfish's results are saved as they come: each move analysed (the opponent's
+  // after the report, the variations the user explores), the stats and what the report is written from.
+  const { attached: archiveAttached, saveEngine } = gameArchive
+  useEffect(() => {
+    if (!archiveAttached) return
+    saveEngine({
+      moves: savedMoves(tree),
+      stats,
+      opponent_stats: opponentStats,
+      report_context: reportArgs && {
+        result: reportArgs.result,
+        termination: reportArgs.termination,
+        lenient_plies: reportArgs.lenientPlies,
+        imported: reportArgs.imported
+      }
+    })
+  }, [archiveAttached, saveEngine, tree, stats, opponentStats, reportArgs])
 
   const confirmResign = () => {
     setResignOpen(false)
@@ -442,6 +597,7 @@ export default function GameBoard({
   const selectedNode = cursorId !== ROOT ? tree.nodes[cursorId] : undefined
 
   const displayFen = fenAt(tree, cursorId)
+
 
   // The pieces the user may move: during the game their own (even while the engine thinks, to move once it
   // has replied) and only on the current position; after it, the side to move in any position shown.
@@ -512,6 +668,52 @@ export default function GameBoard({
         playPgnMove(move, coachNode.id)
       }}
     />
+  )
+
+  // A move picked after the game that Stockfish has not analysed (its analysis failed, or it is still waiting in
+  // the queue): said so instead of hiding the coach, with a way to analyse it now.
+  const unanalysedNode = gameFinished && movePicked && !heldNode && selectedNode && !selectedNode.analysis ? selectedNode : undefined
+  const unanalysedWaiting = unanalysedNode && (
+    engineGame.analysingIds.has(unanalysedNode.id) ||
+    importProgress !== null ||
+    (opponentAnalysing && !isUserPly(unanalysedNode.ply))
+  )
+  const unanalysedPanel = unanalysedNode && (
+    <div className="move-coach">
+      <span className="eyebrow small">{t('game.moveCoachEyebrow')}</span>
+      <p className="move-coach-target">
+        {t('game.selectedMove')}: <b>{moveNumberLabel(unanalysedNode.ply)} {unanalysedNode.san}</b>
+      </p>
+      {unanalysedWaiting ? (
+        <p className="message system">{t('game.moveAnalysing')}</p>
+      ) : (
+        <>
+          <p className="message system">{t('game.moveNotAnalysed')}</p>
+          <button className="outline-btn move-coach-btn" onClick={() => void analyse(unanalysedNode.id)}>
+            {t('game.analyseMove')}
+          </button>
+        </>
+      )}
+    </div>
+  )
+
+  // The report's way out when part of it is not worked out: the stats could not be computed, or moves were
+  // analysed after them (they can be worked out again with those moves).
+  const reportAnalysedMoves = mainline(tree)
+    .slice(0, game.history().length)
+    .filter(node => node.analysis && (studied || isUserPly(node.ply))).length
+  const statsAnalysedMoves = (stats?.analysed_moves ?? 0) + (studied ? opponentStats?.analysed_moves ?? 0 : 0)
+  const statsOutdated = stats !== null && !statsLoading && reportAnalysedMoves > statsAnalysedMoves
+  const canRetryStats = stats === null && !statsLoading && importProgress === null && reportArgs !== null
+  const reportActions = (canRetryStats || statsOutdated) && (
+    <div className="report-error">
+      {statsOutdated && <p>{t('game.statsOutdated')}</p>}
+      <div>
+        <button className="outline-btn" onClick={() => void retryReport()}>
+          {t(statsOutdated ? 'game.updateStats' : 'game.retryStats')}
+        </button>
+      </div>
+    </div>
   )
 
   // The coached game's panel: the comment on the latest opponent move up to the move shown (navigating back
@@ -683,6 +885,12 @@ export default function GameBoard({
             )}
 
             {moveCoach}
+            {!moveCoach && unanalysedPanel}
+
+            {gameFinished && restored !== null && (
+              <p className="message system">{t('game.savedAnalysisLoaded', { count: restored })}</p>
+            )}
+            {gameArchive.saveFailed && <p className="message system">{t('game.analysisSaveFailed')}</p>}
 
             {gameFinished && !importProgress && (
               <div ref={reportSlideRef}>
@@ -709,6 +917,7 @@ export default function GameBoard({
                     />
                   )}
                   message={reportMessage}
+                  actions={reportActions}
                   onSelectMoment={(_fen, ply) => {
                     const node = mainline(tree).find(move => move.ply === ply)
                     if (node) selectMove(node.id)

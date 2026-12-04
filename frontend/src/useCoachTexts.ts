@@ -38,7 +38,11 @@ const EMPTY: CoachTextState = { texts: {}, loading: null, failed: null, error: n
 // asking again (another language, or after the settings change) never reuses settings no longer in force.
 export type CoachWriter = (llm: LLMConfig | null) => Promise<string>
 
-export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
+// Told of each text the coach writes (an answer or a translation), so a screen can save it; never of the texts
+// it was given back with `seed`, nor of prompts (the prompt-only provider), which are no analysis.
+export type CoachTextListener = (key: string, language: Language, text: string) => void
+
+export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false, onText?: CoachTextListener) {
   // Re-renders the screen when the language changes.
   useTranslation()
   const language = currentLanguage()
@@ -54,8 +58,12 @@ export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
   // How each text was asked for, to ask again in another language when the texts are prompts.
   const writersRef = useRef(new Map<string, CoachWriter>())
   const llmConfigRef = useRef(llmConfig)
+  const onTextRef = useRef(onText)
+  const promptOnlyRef = useRef(promptOnly)
   useLayoutEffect(() => {
     llmConfigRef.current = llmConfig
+    onTextRef.current = onText
+    promptOnlyRef.current = promptOnly
   })
 
   const update = useCallback(
@@ -64,6 +72,26 @@ export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
     []
   )
 
+  // Keeps a text the coach has just written, in `language`, and tells the listener.
+  const store = useCallback(
+    (key: string, language: Language, text: string) => {
+      update(key, state => ({ ...state, texts: { ...state.texts, [language]: text }, loading: null }))
+      if (!promptOnlyRef.current) onTextRef.current?.(key, language, text)
+    },
+    [update]
+  )
+
+  // Texts written before (saved with the game), shown as if just written; asking again replaces them.
+  const seed = useCallback((saved: Record<string, Partial<Record<Language, string>>>) => {
+    setEntries(prev => {
+      const next = { ...prev }
+      for (const [key, texts] of Object.entries(saved)) {
+        next[key] = { ...(next[key] ?? EMPTY), texts: { ...texts, ...next[key]?.texts } }
+      }
+      return next
+    })
+  }, [])
+
   // Asks the coach for a text in the current language; the answer is kept in the language it was asked in.
   // `llm` overrides the settings for a caller that has just changed them (the screen has not re-rendered yet).
   const request = useCallback((key: string, write: CoachWriter, llm: LLMConfig | null = llmConfigRef.current) => {
@@ -71,12 +99,12 @@ export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
     const asked = currentLanguage()
     update(key, state => ({ ...state, loading: 'answer', failed: null, error: null }))
     write(llm)
-      .then(text => update(key, state => ({ ...state, texts: { ...state.texts, [asked]: text }, loading: null })))
+      .then(text => store(key, asked, text))
       .catch(err => {
         console.error('Coach error:', err)
         update(key, state => ({ ...state, loading: null, failed: 'answer', error: errorText(err) }))
       })
-  }, [update])
+  }, [update, store])
 
   // Translates a text written in another language into the current one.
   const translate = useCallback(
@@ -94,14 +122,14 @@ export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
       inFlightRef.current.add(flight)
       update(key, current => ({ ...current, loading: 'translation', failed: null, error: null }))
       fetchCoachTranslation(source, llmConfig)
-        .then(text => update(key, current => ({ ...current, texts: { ...current.texts, [target]: text }, loading: null })))
+        .then(text => store(key, target, text))
         .catch(err => {
           console.error('Coach translation error:', err)
           update(key, current => ({ ...current, loading: null, failed: 'translation', error: errorText(err) }))
         })
         .finally(() => inFlightRef.current.delete(flight))
     },
-    [llmConfig, promptOnly, request, update]
+    [llmConfig, promptOnly, request, update, store]
   )
 
   // When the LLM settings change (e.g. the user configures one after the coach said none was set), the texts
@@ -131,7 +159,10 @@ export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
     }
   }
 
-  return { view, request, translate }
+  // Every text written so far, by key and language (to save the texts asked for before the game had a record).
+  const all = () => Object.fromEntries(Object.entries(entriesRef.current).map(([key, state]) => [key, state.texts]))
+
+  return { view, request, translate, seed, all }
 }
 
 export type CoachTexts = ReturnType<typeof useCoachTexts>

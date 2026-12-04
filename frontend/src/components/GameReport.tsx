@@ -100,6 +100,8 @@ interface GameReportProps {
   // The coach's narrative (a CoachTextView), shown under the stats once they are in.
   coach: ReactNode
   message: string | null
+  // Under the message: a way to work out what is missing (stats that failed or are out of date).
+  actions?: ReactNode
   onSelectMoment: (fen: string, ply: number) => void
 }
 
@@ -110,6 +112,7 @@ export default function GameReport({
   statsLoading,
   coach,
   message,
+  actions,
   onSelectMoment
 }: GameReportProps) {
   const { t } = useTranslation()
@@ -126,6 +129,7 @@ export default function GameReport({
       <h2 className="report-result">{result}</h2>
 
       {message && <p className="message system">{message}</p>}
+      {actions}
 
       {statsLoading && !stats && (
         <p className="message system" style={{ color: '#d0af68' }}>

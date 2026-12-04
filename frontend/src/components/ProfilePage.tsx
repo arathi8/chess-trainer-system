@@ -15,6 +15,8 @@ import { categoryLabel, colorLabel } from '../i18n/labels'
 import { fetchRating } from '../api/learningPath'
 import type { Rating } from '../api/learningPath'
 import LanguageSwitcher from './LanguageSwitcher'
+import SavedAnalyses from './SavedAnalyses'
+import type { AnalysisSummary } from '../api/analyses'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
 const formatDate = (iso: string, language: string) =>
@@ -33,6 +35,8 @@ interface ProfilePageProps {
   onPhotoChange: (photo: Blob | null) => void
   // Opens one of the history's games for analysis (the learning path counts it).
   onReviewGame: (game: SavedGame) => void
+  // Opens an imported or famous game analysed before, with what was worked out on it.
+  onRevisitAnalysis: (analysis: AnalysisSummary) => void
   // Opens the repertoire trainer on an opening the user has trained.
   onTrainRepertoire: (selection: RepertoireSelection) => void
   onOpenPlan: () => void
@@ -49,6 +53,7 @@ export default function ProfilePage({
   onUserChange,
   onPhotoChange,
   onReviewGame,
+  onRevisitAnalysis,
   onTrainRepertoire,
   onOpenPlan,
   onLogout,
@@ -436,6 +441,7 @@ export default function ProfilePage({
                       {date(game.created_at)}
                       {game.result ? ` · ${game.result}` : ''}
                       {game.opening ? ` · ${t('profile.repertoireGame', { eco: game.eco ?? '', name: game.opening })}` : ''}
+                      {game.has_analysis ? ` · ${t('profile.analysisSaved')}` : ''}
                     </small>
                   </span>
                   <button className="outline-btn" onClick={() => onReviewGame(game)}>{t('profile.review')}</button>
@@ -444,6 +450,12 @@ export default function ProfilePage({
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="profile-section">
+          <span className="eyebrow small">{t('savedAnalyses.eyebrow')}</span>
+          <h2>{t('savedAnalyses.title')}</h2>
+          <SavedAnalyses onOpen={onRevisitAnalysis} />
         </section>
       </div>
     </main>

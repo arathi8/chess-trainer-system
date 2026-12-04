@@ -33,12 +33,14 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
   const tipRef = useRef(tipId)
   const [engineThinking, setEngineThinking] = useState(false)
   const [engineFailed, setEngineFailed] = useState(false)
+  // The moves Stockfish is analysing right now: a move without analysis outside it was not worked out (or failed).
+  const [analysingIds, setAnalysingIds] = useState<ReadonlySet<string>>(() => new Set())
 
   // Bumped when a game starts: replies and analyses of an earlier game are dropped.
   const runRef = useRef(0)
   // Set when the game ends: a reply still on its way is dropped, analyses are still kept.
   const stoppedRef = useRef(false)
-  const pendingRef = useRef(new Set<Promise<void>>())
+  const pendingRef = useRef(new Set<Promise<boolean>>())
   // Plies of the user's moves the engine deliberately did not punish (training leniency).
   const lenientPliesRef = useRef<number[]>([])
   const onGameOverRef = useRef(onGameOver)
@@ -60,18 +62,32 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
 
   const isUserPly = (ply: number) => isPlyOf(ply, userColor)
 
-  // Classifies one move; the returned promise is also tracked, so the end of the game can wait for it.
+  // Classifies one move; the returned promise (whether it worked) is also tracked, so the end of the game can
+  // wait for it.
   const analyse = useCallback(
-    (nodeId: string): Promise<void> => {
+    (nodeId: string): Promise<boolean> => {
       const run = runRef.current
       const node = treeRef.current.nodes[nodeId]
+      setAnalysingIds(prev => new Set(prev).add(nodeId))
       const task = fetchMoveAnalysis(node.fenBefore, node.uci)
         .then(analysis => {
-          if (runRef.current === run) updateTree(current => setAnalysis(current, nodeId, analysis))
+          if (runRef.current !== run) return false
+          updateTree(current => setAnalysis(current, nodeId, analysis))
+          return true
         })
-        .catch(err => console.error('Move analysis error:', err))
+        .catch(err => {
+          console.error('Move analysis error:', err)
+          return false
+        })
       pendingRef.current.add(task)
-      void task.finally(() => pendingRef.current.delete(task))
+      void task.finally(() => {
+        pendingRef.current.delete(task)
+        setAnalysingIds(prev => {
+          const next = new Set(prev)
+          next.delete(nodeId)
+          return next
+        })
+      })
       return task
     },
     [updateTree]
@@ -189,6 +205,7 @@ export function useEngineGame({ initialGame, userColor, analyse: analysePolicy, 
     updateTree,
     engineThinking,
     engineFailed,
+    analysingIds,
     lenientPlies: lenientPliesRef,
     start,
     stop,

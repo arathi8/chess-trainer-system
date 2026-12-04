@@ -209,6 +209,8 @@ button {
 .loader-card>p{color:#929990;font-size:13px;line-height:1.6;margin:0 auto 27px;max-width:390px}
 .loader-card textarea{width:100%;height:180px;background:#1a1e1a;border:1px solid #394139;border-radius:7px;color:#d7d7cc;padding:16px;resize:vertical;outline:0;font-size:12px;line-height:1.55}
 .loader-card textarea:focus{border-color:#ae8b4e}
+.loader-card.saved-analyses{margin:44px auto 60px;text-align:left}
+.loader-card.saved-analyses>p{margin:8px 0 14px;max-width:none}
 .full{width:100%;padding:15px}
 .back-link{margin-top:20px;background:none;border:0;color:#8b9487;font-size:11px;display:inline-flex;align-items:center;gap:6px}
 

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Iterator, Optional
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -160,6 +161,7 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan", uselist=False
     )
     path_skips: Mapped[list["PathSkip"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    analyses: Mapped[list["GameAnalysis"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     @property
     def has_photo(self) -> bool:
@@ -368,3 +370,67 @@ class PathSkip(Base):
 
     user: Mapped[User] = relationship(back_populates="path_skips")
 
+
+
+class GameAnalysis(Base):
+    """What was worked out on a game the user analysed, so that opening it again shows it without asking Stockfish
+    or the LLM again: each move's engine analysis (the game's and the variations the user explored), the report's
+    stats and what the report was written from. Its coach texts are in GameAnalysisText.
+
+    `source` says which game it is: "own" (ref: the id of the game in the history, also kept in game_id so deleting
+    the game deletes its analysis), "famous" (ref: the famous game's id) or "imported" (ref: a hash of the PGN's
+    moves and headers, so loading the same PGN again finds it). The point of view is part of the key: the same game
+    seen from the other side, or studied instead of played, has stats and texts of its own.
+    """
+
+    __tablename__ = "game_analyses"
+    __table_args__ = (
+        UniqueConstraint("user_id", "source", "ref", "user_color", "study", name="uq_game_analyses_game"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(10))
+    ref: Mapped[str] = mapped_column(String(64))
+    game_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    user_color: Mapped[str] = mapped_column(String(5))
+    study: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The game analysed: the moves' paths are read against it.
+    pgn: Mapped[str] = mapped_column(Text)
+    # JSON list of {"path": UCI moves from the start, space-separated, "analysis": MoveAnalysis}.
+    moves: Mapped[str] = mapped_column(Text, default="[]")
+    # JSON of /api/report/stats for user_color's side (and, in a studied game, the other side), and of what the
+    # report needs besides them (result, termination, lenient plies, imported). None until worked out.
+    stats: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    opponent_stats: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    report_context: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="analyses")
+    texts: Mapped[list["GameAnalysisText"]] = relationship(
+        back_populates="analysis", cascade="all, delete-orphan", order_by=lambda: GameAnalysisText.id
+    )
+
+
+class GameAnalysisText(Base):
+    """A text the coach wrote on an analysed game, in one language: the report, a move's explanation or the
+    comment on a position of a coached game. `target` is the move's path (UCI moves from the start), "" for the
+    report."""
+
+    __tablename__ = "game_analysis_texts"
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "kind", "target", "language", name="uq_game_analysis_texts_text"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("game_analyses.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    target: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(5))
+    text: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    analysis: Mapped[GameAnalysis] = relationship(back_populates="texts")

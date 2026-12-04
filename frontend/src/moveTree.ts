@@ -1,4 +1,5 @@
-import type { Chess, Move } from 'chess.js'
+import { Chess } from 'chess.js'
+import type { Move } from 'chess.js'
 import type { MoveAnalysis } from './api/types'
 import { moveNumberLabel, plyFromFen } from './chess/utils'
 
@@ -138,6 +139,32 @@ export function keepLine(tree: MoveTree, id: string): MoveTree {
     children[node.id] = i + 1 < line.length ? [line[i + 1].id] : []
   })
   return { ...tree, nodes, children }
+}
+
+// A move's path: the UCI moves from the start to it, space-separated. Unlike its id, which depends on the order
+// the moves were added, it names the same move whenever the game is opened, so saved analyses use it.
+export const pathOf = (tree: MoveTree, id: string): string => lineTo(tree, id).map(node => node.uci).join(' ')
+
+// The move at `path`, adding the moves missing along it (a variation explored when the game was analysed
+// before) as variations. Null when one of them is not legal there (a path saved for another game).
+export function nodeAtPath(tree: MoveTree, path: string): { tree: MoveTree; id: string } | null {
+  let current = tree
+  let id = ROOT
+  for (const uci of path.split(' ')) {
+    const existing = (current.children[id] ?? []).find(child => current.nodes[child].uci === uci)
+    if (existing) {
+      id = existing
+      continue
+    }
+    let move: Move
+    try {
+      move = new Chess(fenAt(current, id)).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    } catch {
+      return null
+    }
+    ;({ tree: current, id } = addMove(current, id, move))
+  }
+  return id === ROOT ? null : { tree: current, id }
 }
 
 export function mainline(tree: MoveTree): MoveNode[] {

@@ -66,6 +66,8 @@ export interface SavedGame {
   // Set on the repertoire's play-outs.
   opening: string | null
   eco: string | null
+  // Whether what was worked out on the game is saved (/users/me/analyses).
+  has_analysis: boolean
 }
 
 export interface RegisterData {

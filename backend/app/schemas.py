@@ -306,6 +306,44 @@ class RepertoireNode(BaseModel):
     children: list["RepertoireNode"]
 
 
+Platform = Literal["fide", "lichess", "chesscom_rapid", "chesscom_blitz"]
+Category = Literal["beginner", "intermediate", "advanced", "expert"]
+
+
+class RatingOut(BaseModel):
+    """The user's estimated rating (FIDE-like scale) and its category; both None before any estimate."""
+
+    rating: Optional[int]
+    category: Optional[Category]
+    assessments: int
+    reported_platform: Optional[Platform] = None
+    reported_rating: Optional[int] = None
+
+
+class ReportedRatingRequest(BaseModel):
+    """A rating the user has on another platform, which seeds the estimate."""
+
+    platform: Platform
+    rating: int = Field(ge=100, le=3500)
+
+
+class AssessmentRequest(BaseModel):
+    """The statistics of an assessment game, as /api/report/stats returned them."""
+
+    stats: dict
+
+
+class AssessmentOut(BaseModel):
+    id: int
+    accuracy: float
+    analysed_moves: int
+    blunders: int
+    performance: int
+    rating_before: Optional[int]
+    rating_after: int
+    created_at: datetime
+
+
 class RepertoireLineRequest(BaseModel):
     """A line the user completed (POST /api/users/me/repertoire-progress/lines)."""
 

@@ -149,6 +149,12 @@ class User(Base):
     repertoire_progress: Mapped[list["RepertoireProgress"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    rating: Mapped[Optional["PlayerRating"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
+    assessments: Mapped[list["Assessment"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", order_by=lambda: Assessment.id
+    )
 
     @property
     def has_photo(self) -> bool:
@@ -274,3 +280,39 @@ class RepertoireProgress(Base):
     completed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="repertoire_progress")
+
+
+class PlayerRating(Base):
+    """The user's estimated rating on a FIDE-like scale (rating_service), and the rating they reported from
+    another platform, which seeds it."""
+
+    __tablename__ = "player_ratings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # None until an assessment or a reported rating gives one.
+    rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    assessments: Mapped[int] = mapped_column(Integer, default=0)
+    reported_platform: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    reported_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="rating")
+
+
+class Assessment(Base):
+    """An assessment game: how the user played and how it moved their rating."""
+
+    __tablename__ = "assessments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    accuracy: Mapped[float] = mapped_column()
+    analysed_moves: Mapped[int] = mapped_column(Integer)
+    blunders: Mapped[int] = mapped_column(Integer)
+    performance: Mapped[int] = mapped_column(Integer)
+    rating_before: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rating_after: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="assessments")
+

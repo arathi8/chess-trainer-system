@@ -422,6 +422,7 @@ export const en: Messages = {
     no_analysed_moves: 'There are no analysed moves for the report.',
     invalid_move_data: 'The data of the analysed moves is invalid.',
     invalid_game_stats: 'The game statistics are incomplete.',
+    assessment_too_short: 'The game was too short to measure your level: at least {{minimum}} of your moves must be analysed.',
     unknown_opening: 'Unknown opening: {{name}}.',
     not_in_theory: 'That move is not part of this opening\'s theory.',
     not_a_line: "That sequence is not a line of this opening's theory.",

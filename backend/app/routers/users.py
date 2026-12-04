@@ -7,9 +7,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.database import FriendRequest, Game, RepertoireProgress, User, UserLLMSettings, UserPhoto, UserPreferences
+from app.database import (
+    Assessment,
+    FriendRequest,
+    Game,
+    PlayerRating,
+    RepertoireProgress,
+    User,
+    UserLLMSettings,
+    UserPhoto,
+    UserPreferences,
+)
 from app.routers.errors import ApiError
 from app.schemas import (
+    AssessmentOut,
+    AssessmentRequest,
     Color,
     FriendAddRequest,
     FriendOut,
@@ -23,6 +35,8 @@ from app.schemas import (
     RepertoireLineRequest,
     RepertoireLinesOut,
     RepertoireProgressOut,
+    RatingOut,
+    ReportedRatingRequest,
     UserProfile,
     UserPublic,
 )
@@ -31,6 +45,7 @@ from app.services.auth_service import get_current_user
 from app.services.game_service import InvalidPGNError, read_headers, validate_pgn
 from app.services.llm_service import get_provider_options
 from app.services.photo_service import MAX_PHOTO_BYTES, detect_image_type
+from app.services import rating_service
 from app.services.repertoire_service import UnknownOpeningError, line_keys, opening_entry
 
 router = APIRouter(prefix="/api/users/me", tags=["users"])
@@ -221,6 +236,81 @@ def complete_line(payload: RepertoireLineRequest, user: User = Depends(get_curre
         except IntegrityError:
             db.rollback()  # the same line, recorded by another request in the meantime
     return Response(status_code=204)
+
+
+# --- Rating and assessments ---
+
+
+def _rating_row(db: Session, user: User) -> PlayerRating:
+    if user.rating is None:
+        user.rating = PlayerRating(assessments=0)
+        db.flush()
+    return user.rating
+
+
+def _rating_out(row: Optional[PlayerRating]) -> RatingOut:
+    if row is None:
+        return RatingOut(rating=None, category=None, assessments=0)
+    return RatingOut(
+        rating=row.rating,
+        category=rating_service.category(row.rating),
+        assessments=row.assessments,
+        reported_platform=row.reported_platform,
+        reported_rating=row.reported_rating,
+    )
+
+
+@router.get("/rating", response_model=RatingOut)
+def get_rating(user: User = Depends(get_current_user)):
+    """The user's estimated rating (FIDE-like scale) and its category."""
+    return _rating_out(user.rating)
+
+
+@router.put("/rating", response_model=RatingOut)
+def report_rating(payload: ReportedRatingRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records a rating the user has on another platform. Before any assessment it becomes the estimate (on the
+    FIDE-like scale); afterwards the assessments lead, and it is only kept for reference."""
+    row = _rating_row(db, user)
+    row.reported_platform, row.reported_rating = payload.platform, payload.rating
+    if row.assessments == 0:
+        row.rating = rating_service.reported_to_fide(payload.platform, payload.rating)
+    db.commit()
+    return _rating_out(row)
+
+
+@router.post("/assessments", response_model=AssessmentOut, status_code=201)
+def add_assessment(payload: AssessmentRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Records an assessment game from its statistics (/api/report/stats) and updates the rating."""
+    stats = payload.stats
+    try:
+        accuracy = float(stats["accuracy"])
+        analysed = int(stats["analysed_moves"])
+        blunders = int(stats["classification_counts"].get("Blunder", 0))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise ApiError(400, "invalid_game_stats", "Invalid game stats: accuracy, analysed_moves and classification_counts are needed.")
+    if analysed < rating_service.MIN_ASSESSMENT_MOVES:
+        raise ApiError(
+            400, "assessment_too_short", "Too few analysed moves for an assessment.",
+            minimum=rating_service.MIN_ASSESSMENT_MOVES,
+        )
+    row = _rating_row(db, user)
+    performance = rating_service.performance_rating(accuracy, analysed, blunders)
+    before = row.rating
+    row.rating = rating_service.updated_rating(before, performance, row.assessments)
+    row.assessments += 1
+    assessment = Assessment(
+        user_id=user.id, accuracy=accuracy, analysed_moves=analysed, blunders=blunders,
+        performance=performance, rating_before=before, rating_after=row.rating,
+    )
+    db.add(assessment)
+    db.commit()
+    return AssessmentOut.model_validate(assessment, from_attributes=True)
+
+
+@router.get("/assessments", response_model=list[AssessmentOut])
+def list_assessments(user: User = Depends(get_current_user)):
+    """The user's assessments, oldest first: the rating's history."""
+    return [AssessmentOut.model_validate(a, from_attributes=True) for a in user.assessments]
 
 
 # --- Friends ---

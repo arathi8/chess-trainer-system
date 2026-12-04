@@ -2,6 +2,13 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-04 — synced up to `302bd87` (branch `feat/learning-path`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `cb8b3e2` | "Prompt only": every coach panel shows only the prompt; texts are asked again on a language change instead of translated, and failed ones again when the LLM settings change | 01 (F10), 02 (`useCoachTexts`) — in the same commit |
+| `302bd87` | A loaded game opens on its starting position; the user's side is read from the PGN headers (`recognisedSide`); a study mode for games the user did not play, always used for famous games (`StudiedGame`, `study` in `/coach/move` and `/coach/report`) | 01 (F2, F5, F7, F20), 02 (API, modules), 03 (3.5, 3.6), 04, 06, README; HTML |
+
 ## 2026-12-04 — synced up to `dee785b` (branch `feat/learning-path`)
 
 | Commit(s) | Change in the code | Documents updated |

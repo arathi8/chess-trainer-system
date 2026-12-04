@@ -492,20 +492,29 @@ sequenceDiagram
     U->>LP: pastes text or uploads a file
     LP->>LP: chess.js loadPgn (validation)
     LP->>App: onPGNLoaded(pgn)
-    App->>CS: "Which pieces did you play?"
-    U->>CS: picks a side
-    CS->>App: onSelectColor
-    App->>App: loads the PGN into a Chess
-    App->>GB: mode=review (GameBoard builds the tree with treeFromGame)
-    loop user's moves (queue, 2 workers)
+    App->>App: loads the PGN into a Chess<br/>recognisedSide(headers, username)
+    alt the headers tell the user's side
+        App->>GB: mode=review, userColor = that side
+    else they do not
+        App->>CS: "Which pieces did you play?" (with the players' names)
+        alt picks a side
+            CS->>App: onSelectColor
+            App->>GB: mode=review, userColor = that side
+        else "I did not play this game"
+            CS->>App: onStudy
+            App->>GB: mode=review, study, userColor = the winner's side
+        end
+    end
+    Note over GB: opens on the starting position
+    loop moves of userColor (queue, 2 workers)
         GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
-        GB-->>U: "Analysing your moves: X of Y"
+        GB-->>U: "Analysing your moves: X of Y" (in a study: the player's)
     end
-    GB-)API: opponent's moves in the background
-    GB->>API: POST /report/stats {user's moves, pgn}
+    GB-)API: the other side's moves in the background
+    GB->>API: POST /report/stats {moves of userColor, pgn}
     API-->>GB: {stats}
-    GB->>API: POST /coach/report {stats, imported:true, result from the header}
+    GB->>API: POST /coach/report {stats, imported:true, result from the header, study?}
     API-->>GB: {text}
 </script>
 
@@ -522,9 +531,9 @@ sequenceDiagram
     GB->>GB: highlights the squares; coach panel above the report
     U->>GB: "Evaluate selected move"
     GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
-    GB->>API: POST /coach/move {move_analysis, mover, LLM}
+    GB->>API: POST /coach/move {move_analysis, mover, study?, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover)
+    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover, or names the player in a study)
     LS->>LLM: chat.completions
     LLM-->>LS: explanation
     API-->>GB: {text}

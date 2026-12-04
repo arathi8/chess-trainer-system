@@ -79,7 +79,7 @@ mindmap
 ## F2. Colour choice
 
 - A modal reused by both flows ([ColorSelector.tsx](../frontend/src/components/ColorSelector.tsx)).
-- In a **free game** (and the coached and assessment games): "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report.
+- In a **free game** (and the coached and assessment games): "which colour do you want to play". In an **imported PGN**: "which pieces did you play" — it decides which moves are the user's and get analysed in the report. It is only asked when the headers do not tell (F5); it names the players beside each side and offers **"I did not play this game"**, which opens the game as a study (F5).
 - The board is oriented according to the chosen colour.
 
 ## F3. Training game against Stockfish
@@ -127,7 +127,9 @@ The classifications of both sides colour the moves in the history (with the clas
 [LoadPGNPage.tsx](../frontend/src/components/LoadPGNPage.tsx), [App.tsx](../frontend/src/App.tsx), [GameBoard.tsx](../frontend/src/components/GameBoard.tsx) (`review` mode).
 
 - PGN pasted as text or loaded from a `.pgn`/`.txt` file; validated with `chess.js` before going on.
-- The history is rebuilt move by move; the players' names come from the `White`/`Black` headers.
+- The history is rebuilt move by move; the players' names come from the `White`/`Black` headers. The board opens on the **starting position**, to be followed from the first move.
+- **The user's side is recognised** from the headers when it can be (`recognisedSide` in [gameHistory.ts](../frontend/src/gameHistory.ts)): the signed-in user's name (any case), or, in a game of this platform (its `Event`, as the history writes it), the side that is not Stockfish. Then no colour is asked; games opened from the history use the same rule.
+- **Studying other players' games** (`302bd87`): a thin layer over the same analysis, for a game the user did not play: chosen with "I did not play this game", and always used for the platform's famous games. The game is analysed from the winner's side (White on a draw), and the coach requests carry the players' names (`study` in `/coach/move` and `/coach/report`): the prompts speak of the players by name or colour and teach the user from their game ("Lessons for the user") instead of assessing the user. The board, the report ("Morphy's accuracy", "Morphy left theory…"), the per-move coach and a notice name the players too.
 - The game starts as "finished": all the user's moves are analysed automatically with **concurrency 2** and a progress bar ("Analysing your moves: X of Y"), then the report is generated (`imported: true`), and the opponent's moves are classified alongside.
 
 ## F6. Post-game report
@@ -168,6 +170,7 @@ Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([prompts.py](../ba
 - It changes with who played the move (`mover`):
   - `user`: compares the move played with the best move.
   - `opponent`: explains the opponent's idea and tells the user how to punish the mistake or defend against the threat.
+  - In a studied game (F5), the player who moved is named from the position, and the other one is told how to answer it.
 
 ## F8. Navigation and variations
 
@@ -303,7 +306,7 @@ The training plan is the main path through the app (`a210f78` … this sync): th
 - **The coach's language follows the level** (`9a178ea`): every coach prompt ends with a level guidance line (`LEVEL_GUIDANCE` in [prompts.py](../backend/app/prompts.py)): few concepts and no jargon for beginners, structures and long-term plans for experts. The level comes from the request or, signed in, from the profile's category.
 - **The cycle** ([learning_path_service.py](../backend/app/services/learning_path_service.py)): assessment → **repertoire** (3/4/5/6 opening lines by category) → **coached games** (2) → **analysis** (one of the user's own games and one famous game) → **reassessment**, which starts the next cycle. It is not stored: it is worked out on each request from what the user did since the last assessment (lines completed, games in the history with the coached `Event`, reviews recorded). The repertoire, coached and analysis stages can be skipped.
 - **Recommendations**, deterministic: the opening family the user left early in the assessment (`stats.opening.deviation`), then a curated list per category and colour (checked against the catalog by a test), or the user's own **focus openings**; the latest own game not yet analysed; the famous game closest to the user's category not yet analysed.
-- **Famous games** (`777e4a2`): ten public-domain classics in [famous_games.pgn](../backend/app/resources/famous_games.pgn), each with an `Id`, the `Level` it suits and its `Theme`; `GET /api/repertoire/famous-games`. Studied from the winner's side.
+- **Famous games** (`777e4a2`): ten public-domain classics in [famous_games.pgn](../backend/app/resources/famous_games.pgn), each with an `Id`, the `Level` it suits and its `Theme`; `GET /api/repertoire/famous-games`. Opened at once as a study (F5), from the winner's side.
 - **Three touchpoints** in the interface:
   1. After the login, a user with no assessment is **invited to take it** ([AssessmentInvite.tsx](../frontend/src/components/AssessmentInvite.tsx)), optionally entering a rating from another platform; put off, it waits for the next session.
   2. The **"Training plan" screen** ([TrainingPlan.tsx](../frontend/src/components/TrainingPlan.tsx)), from every screen's header and the home: rating and category, the cycle's stages with the next action and "skip for now", the recommendations as buttons, the assessment history, and the customisation (focus openings, the coached game's default comment mode).

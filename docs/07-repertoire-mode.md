@@ -17,7 +17,7 @@ The approved plan, status and implementation decisions of the feature, developed
 
 ## Goal and product decisions
 
-- **Repertoire source:** the Lichess catalog (`backend/resources/openings.tsv`). An own repertoire through PGN is left for later.
+- **Repertoire source:** the Lichess catalog (`backend/app/resources/openings.tsv`). An own repertoire through PGN is left for later.
 - **Mechanics:** a drill of lines (the system plays the theory replies, the player finds the repertoire's moves) and, at the end of the line, a game against Stockfish from the position.
 - **Leaving theory:** when the player makes a move outside theory, the system **asks first** whether they want to leave theory. Yes → the move is kept and the game against Stockfish starts from there. No → the move is undone and the system guides them back to theory (a hint highlighting the piece; then an arrow with the main move).
 - **Progress:** no persistence in the MVP; the state lasts for the session only. *Later:* saved in the profile when signed in (`d353fba`).

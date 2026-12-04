@@ -20,8 +20,8 @@ A web chess trainer (MC857A, UNICAMP 2026/2): React + TypeScript (`frontend/`), 
 
 ## Conventions
 
-- **Portuguese and English**: no interface text written in a component; everything in `frontend/src/i18n/locales/` (`pt.ts` defines the keys, `en.ts` is typed with the same shape). LLM prompts written once, in English, in `backend/app/services/` (`llm_service.py`, `report_service.py`), each one saying which language to answer in (`services/language.py`: the request's language). Backend errors are `ApiError` with a code, translated in the frontend. Code, comments, commits and documentation in English.
+- **Portuguese and English**: no interface text written in a component; everything in `frontend/src/i18n/locales/` (`pt.ts` defines the keys, `en.ts` is typed with the same shape). LLM prompts written once, in English, all in `backend/app/prompts.py`, each one saying which language to answer in (`answer_language`: the request's language). Backend errors are `ApiError` with a code, translated in the frontend. Code, comments, commits and documentation in English.
 - Commits: Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `chore:`), imperative, with a body explaining why.
-- Backend: `cd backend && python -m app.main` (the app lives in `backend/app/`; local data in `backend/data/`, the project's files in `backend/resources/`, paths only in `app/paths.py`).
+- Backend: `cd backend && python -m app.main` (the app lives in `backend/app/`; local data in `backend/data/`, the app's own files in `backend/app/resources/`, paths only in `app/paths.py`, database connection and tables in `app/database.py`, every prompt in `app/prompts.py`).
 - Tests: `cd backend && python -m pytest tests -q` (dependencies in `requirements-dev.txt`; engine tests are skipped without Stockfish; `conftest.py` uses a temporary database).
 - Frontend: `cd frontend && yarn dev` (Yarn, not npm).

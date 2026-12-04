@@ -150,7 +150,7 @@ The key moments are clickable and take the board to the position before the mist
 
 ## F7. Move explanation by the coach
 
-Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([llm_service.py](../backend/app/services/llm_service.py)). The panel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) is the same as the repertoire's "why this move?"; only the question changes.
+Endpoint `POST /api/coach/move`; prompt in `generate_prompt` ([prompts.py](../backend/app/prompts.py)). The panel ([MoveCoachPanel.tsx](../frontend/src/components/MoveCoachPanel.tsx)) is the same as the repertoire's "why this move?"; only the question changes.
 
 - Available after the game ends. Selecting a classified move (clicking it in the history or navigating to it) shows the coach panel above the report (`5cdcc58`, `9395507`) with **Evaluate selected move**.
 - It works for any move, the user's or the opponent's, including one in a variation created during analysis.
@@ -269,7 +269,7 @@ Since the i18n phase (`bbe934a` … `f4a4098`):
 
 - **The whole interface** exists in both languages, with the **PT | EN** switcher in the header of every screen ([LanguageSwitcher.tsx](../frontend/src/components/LanguageSwitcher.tsx)). The texts live in [i18n/locales/](../frontend/src/i18n/locales) (`react-i18next`); TypeScript rejects a missing key or a missing translation.
 - **Language choice:** the one picked in the browser (kept in `localStorage`) or, without a choice, the browser's own language, with Portuguese as the fallback. Signed in, the choice is kept in the profile (`user_preferences`) and follows the user to other devices.
-- **Coach:** the prompts are written once, in English, and end with the instruction on the answer's language ([language.py](../backend/app/services/language.py)); the frontend sends the language with every request (`Accept-Language`), and the coach answers in it. The prompt's data (classifications, phases, themes, game termination) stays in English; the answer comes in the language asked for.
+- **Coach:** the prompts are written once, in English, and end with the instruction on the answer's language (`answer_language`, [prompts.py](../backend/app/prompts.py)); the frontend sends the language with every request (`Accept-Language`), and the coach answers in it. The prompt's data (classifications, phases, themes, game termination) stays in English; the answer comes in the language asked for.
 - **Errors:** the backend answers with a stable code (`ApiError`), and the frontend shows the message in the interface's language; validation errors say which fields are wrong.
 - **Switching mid-use:** the game's result and the messages that become text are kept as codes and translated when shown, so they change with the language.
 - **Coach texts already generated** (`2cc6e01`, `402e676`): when the language changes, the ones on screen are translated by the LLM (`POST /api/coach/translate`), once each, keeping the Markdown and the PGN moves (the links still work). Each text is kept in both languages, so going back to the previous one makes no new request. While translating, the old text shows with "Translating..."; if it fails, it stays, with "Try again".

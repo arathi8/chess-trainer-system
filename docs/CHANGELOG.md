@@ -2,6 +2,14 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-03 — synced up to `b568288` (branch `integration-layout`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `5d918af` | `openings.tsv` in `backend/app/resources/`, inside the app package (`RESOURCES_DIR` relative to `app/`) | 02, 06, 07, README, `CLAUDE.md` |
+| `4362357` | The tables join the connection and sessions in `database.py` (`models.py` is gone: "model" also means an LLM model here) | 02 (modules, data model, diagram), 06, `CLAUDE.md`; HTML |
+| `b568288` | Every prompt in `app/prompts.py` (from `llm_service`, `report_service` and `services/language.py`), unchanged | 01 (F7, F18), 02, 03 (3.4, 3.6), 04, 05 (D1, D2), 06 (map, conventions), `CLAUDE.md`; HTML |
+
 ## 2026-12-03 — synced up to `7041105` (branch `integration-layout`)
 
 The whole documentation (this folder and `CLAUDE.md`) is now in English, and the files have English names: `02-architecture.md`, `03-flows.md`, `05-technical-notes.md`, `06-ai-guide.md`, `07-repertoire-mode.md`, `architecture.html`. The branch `refactor/backend-layout` was renamed `integration-layout`, carrying every integration phase for a single PR.

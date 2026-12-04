@@ -59,7 +59,7 @@ flowchart LR
         Routers["routers/<br/>engine · coach · report · repertoire<br/>auth · users"]
         Schemas["schemas.py<br/>Pydantic contracts"]
         Svc["services/<br/>engine · llm · report · openings · repertoire<br/>auth · llm_settings · crypto · presence · photo · game"]
-        DBL["database.py · models.py"]
+        DBL["database.py<br/>connection, sessions, tables"]
         PyChess[["python-chess"]]
         OpenAI[["openai SDK"]]
 
@@ -123,8 +123,8 @@ Folders (since the final reorganisation, `33cf9c1` and `f74cf62`), in the layout
 
 ```
 backend/
-  app/                 the application: main.py, paths.py, database.py, models.py, schemas.py, routers/, services/
-  resources/           the project's files (versioned): openings.tsv
+  app/                 the application: main.py, paths.py, database.py, schemas.py, prompts.py, routers/, services/
+    resources/         the app's own files (versioned): openings.tsv
   data/                this machine's state (outside git): chess_trainer.db, encryption.key
   stockfish/           bundled Stockfish binary (optional, outside git)
   cli.py  inputs/      command-line client and its examples
@@ -143,11 +143,11 @@ backend/
 | [routers/repertoire.py](../backend/app/routers/repertoire.py) | `/api/repertoire/*`: catalog and theory tree | `repertoire_service` |
 | [routers/auth.py](../backend/app/routers/auth.py), [routers/users.py](../backend/app/routers/users.py) | Account, login, profile, games, repertoire progress, friends, presence, photo and saved LLM settings | account services, `repertoire_service`, `database` |
 | [schemas.py](../backend/app/schemas.py) | Pydantic contracts of every router (account and profile; engine; report; coach, with the `LLMRequest` base and the single `CoachResponse {text}` answer; repertoire) | — |
-| [database.py](../backend/app/database.py), [models.py](../backend/app/models.py) | SQLAlchemy: database chosen by `DATABASE_URL` (SQLite in `backend/data/` by default), tables created at startup (no migrations) | `sqlalchemy` |
+| [database.py](../backend/app/database.py) | SQLAlchemy, everything about the database: the connection (chosen by `DATABASE_URL`, SQLite in `backend/data/` by default), the sessions and the tables, created at startup (no migrations). Not `models.py`: here "model" also means an LLM model | `sqlalchemy` |
 | [engine_service.py](../backend/app/services/engine_service.py) | Finding Stockfish, validating FEN/UCI, choosing the engine's move (normal, lenient, varied, from the same `scored_candidates`), analysing before/after (`get_move_analysis`) or a single position (`get_position_analysis`), converting cp → Win%, classifying | `python-chess`, Stockfish |
-| [language.py](../backend/app/services/language.py) | The languages the coach answers in (`LANGUAGES`, `DEFAULT_LANGUAGE`) and the language instruction that closes every prompt (`answer_language`); the prompts are written once, in English | — |
-| [llm_service.py](../backend/app/services/llm_service.py) | Provider catalog, OpenAI-compatible client, prompt-only mode, the move and repertoire prompts (in English, with the language instruction), the facades `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation`, `generate_translation` | `openai`, `report_service` |
-| [report_service.py](../backend/app/services/report_service.py) | Pure functions: accuracy, phase, tactical themes, the game's statistics, key moments, the report prompt, the PGN notation rule | `python-chess` |
+| [prompts.py](../backend/app/prompts.py) | Everything sent to the LLM, written once in English: the system prompt, the PGN notation rule, the languages the coach answers in and the instruction that asks for one (`LANGUAGES`, `answer_language`), and one function per prompt that picks and formats its data (`generate_prompt`, `generate_report_prompt`, `generate_opening_intro_prompt`, `generate_theory_move_prompt`, `generate_translation_prompt`) | `report_service` (move helpers) |
+| [llm_service.py](../backend/app/services/llm_service.py) | Provider catalog, OpenAI-compatible client, prompt-only mode, and the facades that take a prompt from `prompts.py` and send it: `generate_move_evaluation`, `generate_game_report`, `generate_opening_intro`, `generate_theory_move_explanation`, `generate_translation` | `openai`, `prompts` |
+| [report_service.py](../backend/app/services/report_service.py) | Pure functions: accuracy, phase, tactical themes, the game's statistics, key moments, and move helpers (`pgn_move`, `played_move`, `format_san_line`) | `python-chess` |
 | [openings_service.py](../backend/app/services/openings_service.py) | Indexes `openings.tsv` only once (`load_openings`: global cache + `threading.Lock`) into an `OpeningsIndex(named, book, lines)`; identifies the opening, where the game left theory and the theory moves | `python-chess`, TSV |
 | [repertoire_service.py](../backend/app/services/repertoire_service.py) | Catalog family → variation with the suggested colour, theory tree (both built once and cached), the presentation's data (`opening_overview`), the context of a theory move (`theory_move_context`), and the lines the progress counts (`line_keys`) | `openings_service`, `python-chess` |
 | [auth_service.py](../backend/app/services/auth_service.py) | Passwords (Argon2), logins by token (only the SHA-256 hash is kept; 30 days), the `get_current_user` and `OptionalUser` dependencies | `argon2`, `database` |
@@ -287,7 +287,7 @@ Formats of the `PositionAnalysis` fields (produced by `stringfy_engine_analysis`
 | `line` | `1. e4 e5 2. Nf3 ...` | Main line in numbered SAN |
 | `move_delta` | `18.42` | Win% lost by the player who moved |
 
-Database ([models.py](../backend/app/models.py)):
+Database ([database.py](../backend/app/database.py)):
 
 ```mermaid
 erDiagram

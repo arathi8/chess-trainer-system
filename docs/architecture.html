@@ -91,7 +91,7 @@
 <header>
   <span class="eyebrow">MC857A · Technical documentation</span>
   <h1>Chess Trainer System — Architecture</h1>
-  <p class="lead">A visual view of the project's current state (branch <code>integration-layout</code>, synced with commit <code>7041105</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
+  <p class="lead">A visual view of the project's current state (branch <code>integration-layout</code>, synced with commit <code>b568288</code> on 2026-12-03). The full text is in this folder's Markdown files; this page gathers the rendered diagrams.</p>
   <nav>
     <a href="#principle">Principle</a>
     <a href="#context">Context</a>
@@ -139,7 +139,7 @@
     <div class="card"><h4>GameBoard.tsx</h4><p>Training and PGN analysis: variations, the PGN analysis queue, report and per-move coach.</p></div>
     <div class="card"><h4>RepertoireTrainer.tsx</h4><p>Repertoire mode: presentation, drill, leaving theory, game against Stockfish and summary.</p></div>
     <div class="card"><h4>Shared by the modes</h4><p><code>ChessBoardView</code>, <code>MoveList</code> and <code>BoardControls</code> with <code>useMoveNavigation</code>; <code>MoveCoachPanel</code> and <code>useCoachTexts</code> (the coach's texts per language); <code>useEngineGame</code> (the game against Stockfish of training and the play-out); <code>StatsSummary</code>; helpers in <code>chess/utils.ts</code> and <code>i18n/labels.ts</code>.</p></div>
-    <div class="card"><h4>Portuguese and English</h4><p>Interface texts in <code>src/i18n/locales/</code> (typed), prompts in English with the instruction on the answer's language (<code>services/language.py</code>), coded errors translated in the frontend; the language goes with every request (<code>Accept-Language</code>) and is saved in the profile.</p></div>
+    <div class="card"><h4>Portuguese and English</h4><p>Interface texts in <code>src/i18n/locales/</code> (typed), prompts in English, all in <code>app/prompts.py</code>, with the instruction on the answer's language, coded errors translated in the frontend; the language goes with every request (<code>Accept-Language</code>) and is saved in the profile.</p></div>
     <div class="card"><h4>src/api/</h4><p>The single API client, one module per backend group; only <code>client.ts</code> calls <code>fetch</code>.</p></div>
     <div class="card"><h4>App.tsx</h4><p>Screen machine and global state (colour, mode, starting game, LLM settings, signed-in user); <code>useCoachSettings</code> says where the coach's settings come from.</p></div>
   </div>
@@ -258,7 +258,7 @@
       <tr><td>Typed translation resources</td><td>Frontend</td><td>i18n/locales (en typed with pt's shape)</td></tr>
       <tr><td>State as codes, text at presentation</td><td>Frontend</td><td>outcome, playout.result, statsMessage</td></tr>
       <tr><td>Coded errors</td><td>Backend</td><td>routers/errors.py (ApiError)</td></tr>
-      <tr><td>Single prompt with a language instruction</td><td>Backend</td><td>services/language.py (answer_language)</td></tr>
+      <tr><td>Single prompt with a language instruction</td><td>Backend</td><td>app/prompts.py (answer_language)</td></tr>
       <tr><td>Custom hooks</td><td>Frontend</td><td>useEngineGame, useMoveNavigation, useCoachTexts, useCoachSettings, useFriends, useFitSquare</td></tr>
       <tr><td>Latest ref + idempotency guard</td><td>Frontend</td><td>finishedRef, gameStartedRef</td></tr>
       <tr><td>Fire-and-track</td><td>Frontend</td><td>useEngineGame: analyse + waitForAnalyses</td></tr>
@@ -334,7 +334,7 @@ flowchart LR
         Routers["routers/<br/>engine · coach · report · repertoire<br/>auth · users"]
         Schemas["schemas.py<br/>Pydantic contracts"]
         Svc["services/<br/>engine · llm · report · openings · repertoire<br/>auth · llm_settings · crypto · presence · photo · game"]
-        DBL["database.py · models.py"]
+        DBL["database.py<br/>connection, sessions, tables"]
         PyChess[["python-chess"]]
         OpenAI[["openai SDK"]]
 
@@ -445,7 +445,7 @@ sequenceDiagram
     Note over GB,LLM: Step 2 — the coach's narrative
     GB->>API: POST /coach/report {stats, result, termination, pgn, lenient_plies, imported, LLM}
     API->>LS: generate_game_report(stats, ...)
-    LS->>RS: generate_report_prompt(stats)
+    LS->>LS: generate_report_prompt(stats) (prompts.py)
     alt provider = "prompt"
         LS-->>API: formatted prompt
     else LLM provider
@@ -507,7 +507,7 @@ sequenceDiagram
     GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
     GB->>API: POST /coach/move {move_analysis, mover, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt (instruction depends on the mover)
+    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover)
     LS->>LLM: chat.completions
     LLM-->>LS: explanation
     API-->>GB: {text}

@@ -5,12 +5,12 @@ Technical documentation of the project's current state, taken directly from read
 | Sync | |
 |---|---|
 | Branch | `integration-layout` (all the integration phases on top of `develop`) |
-| Last commit covered | `7041105` — *perf: build the repertoire catalog and theory trees once* |
+| Last commit covered | `b568288` — *refactor: keep every prompt in app/prompts.py* |
 | Date | 2026-12-03 |
 | Uncommitted changes considered | none |
-| Status | The three modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/`, `resources/` × `data/`). Every phase of the integration plan is done; the documentation is in English |
+| Status | The three modes share the board, the navigation and the coach panel; training and the repertoire play-out share the game against Stockfish (debt C10 closed). The coach's texts are translated when the language changes. Signed in, repertoire play-outs go to the history and line progress is saved in the profile. The backend follows the layout FastAPI expects (`backend/app/` with its `resources/`, apart from the local `data/`), with every prompt in `app/prompts.py`. Every phase of the integration plan is done; the documentation is in English |
 
-To see what changed in the code since this documentation: `git log --oneline 7041105..HEAD` and `git diff 7041105 HEAD --stat`.
+To see what changed in the code since this documentation: `git log --oneline b568288..HEAD` and `git diff b568288 HEAD --stat`.
 
 ## Core principle
 
@@ -54,7 +54,7 @@ The diagrams are in [Mermaid](https://mermaid.js.org/): they render on GitHub, i
 | Database | SQLAlchemy; SQLite in `backend/data/` by default (`DATABASE_URL` for another one) | Accounts, logins, game history, repertoire progress, friends, presence, photo and saved LLM settings (encrypted key) |
 | Engine | Stockfish over the UCI protocol (`python-chess`) | Playing and evaluating positions (depth 20) |
 | LLM | Any OpenAI-compatible API (Gemini configured by default) — the user's own key (BYOK), from the tab or saved in the profile | Move explanation, post-game report, opening presentation and "why this move?" |
-| Data | `backend/resources/openings.tsv` (Lichess chess-openings, CC0) | Opening identification and leaving theory |
+| Data | `backend/app/resources/openings.tsv` (Lichess chess-openings, CC0) | Opening identification and leaving theory |
 
 Entry points:
 

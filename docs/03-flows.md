@@ -131,7 +131,7 @@ sequenceDiagram
     Note over GB,LLM: Step 2 — the coach's narrative
     GB->>API: POST /coach/report {stats, result, termination, pgn, lenient_plies, imported, LLM}
     API->>LS: generate_game_report(stats, ...)
-    LS->>RS: generate_report_prompt(stats)
+    LS->>LS: generate_report_prompt(stats) (prompts.py)
     alt provider = "prompt"
         LS-->>API: formatted prompt
     else LLM provider
@@ -199,7 +199,7 @@ sequenceDiagram
     GB->>GB: move_analysis = the analysis kept in the node<br/>mover = user | opponent
     GB->>API: POST /coach/move {move_analysis, mover, LLM}
     API->>LS: generate_move_evaluation
-    LS->>LS: generate_prompt (instruction depends on the mover)
+    LS->>LS: generate_prompt, prompts.py (instruction depends on the mover)
     LS->>LLM: chat.completions
     LLM-->>LS: explanation
     API-->>GB: {text}

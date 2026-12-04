@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchLLMSettings } from './api/account'
 import type { LLMSettings, UserProfile } from './api/account'
+import { PROMPT_ONLY_PROVIDER } from './llmConfig'
 import type { LLMConfig } from './llmConfig'
 
 // Where the coach's LLM settings come from: this tab's own settings (sent with each request, they win),
@@ -11,6 +12,8 @@ export interface CoachSettings {
   source: CoachSource
   // The user has settings saved in their profile (in use unless this tab has its own).
   profileSaved: boolean
+  // The settings in use are the prompt-only provider: the coach's texts are prompts, not answers.
+  promptOnly: boolean
 }
 
 // The user's saved LLM settings (never the key itself: only whether one is saved) and what the coach uses.
@@ -46,9 +49,11 @@ export function useCoachSettings(user: UserProfile | null, llmConfig: LLMConfig 
     [userId]
   )
 
+  const provider = llmConfig ? llmConfig.provider : saved?.provider
   const coach: CoachSettings = {
     source: llmConfig ? 'session' : saved ? 'profile' : null,
-    profileSaved: Boolean(saved)
+    profileSaved: Boolean(saved),
+    promptOnly: provider === PROMPT_ONLY_PROVIDER
   }
 
   return { saved, setSaved, coach }

@@ -164,7 +164,7 @@ export default function GameBoard({
   const { cursorId, goTo } = navigation
 
   // The coach's texts: each move's explanation (move:<id>) and the report, kept per language.
-  const coachTexts = useCoachTexts(llmConfig)
+  const coachTexts = useCoachTexts(llmConfig, coach.promptOnly)
 
   // The moves of the game itself: the start of the mainline. After the game, moves played past its
   // end extend the mainline for analysis, but take no part in the report.
@@ -226,14 +226,14 @@ export default function GameBoard({
   const commentPosition = (nodeId: string) => {
     const node = treeRef.current.nodes[nodeId]
     if (!node) return
-    coachTexts.request(`position:${nodeId}`, () => fetchCoachPosition(node.fen, userColor, node.san, llmConfig))
+    coachTexts.request(`position:${nodeId}`, llm => fetchCoachPosition(node.fen, userColor, node.san, llm))
   }
 
   // The coach explains one analysed move (either side's), anchored on its engine analysis.
   const explainMove = (node: MoveNode) => {
     if (!isAnalysed(node)) return
-    coachTexts.request(`move:${node.id}`, () =>
-      fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llmConfig)
+    coachTexts.request(`move:${node.id}`, llm =>
+      fetchCoachMove(node.analysis, isUserPly(node.ply) ? 'user' : 'opponent', llm)
     )
   }
 
@@ -255,7 +255,7 @@ export default function GameBoard({
   const requestCoachReport = () => {
     const context = reportContextRef.current
     if (!context) return
-    coachTexts.request('report', () => fetchCoachReport(context, llmConfig))
+    coachTexts.request('report', llm => fetchCoachReport(context, llm))
   }
 
   const submitReport = async (finalGame: Chess, result: string, termination: string, imported: boolean): Promise<GameStats | null> => {

@@ -161,7 +161,7 @@ export default function RepertoireTrainer({
 
   const [phase, setPhase] = useState<Phase>('intro')
   // The coach's texts: the opening's presentation (intro) and each "why this move?" (theory:<moves>), per language.
-  const coachTexts = useCoachTexts(llmConfig)
+  const coachTexts = useCoachTexts(llmConfig, coach.promptOnly)
   const intro = coachTexts.view('intro')
   const introIdle = !intro.text && !intro.loading && !intro.error
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
@@ -210,7 +210,7 @@ export default function RepertoireTrainer({
   // Coach (LLM) presentation of the opening. Asked automatically when the screen opens with a LLM
   // configured, or right after one is configured in the settings dialog.
   const requestIntro = (config: LLMConfig | null = llmConfig) => {
-    coachTexts.request('intro', () => fetchCoachOpeningIntro(opening.name, color, referenceFen, config))
+    coachTexts.request('intro', llm => fetchCoachOpeningIntro(opening.name, color, referenceFen, llm), config)
   }
 
   // Runs once per screen (App remounts it for another opening or colour). The `active` flag drops the
@@ -256,7 +256,7 @@ export default function RepertoireTrainer({
 
   const requestExplanation = () => {
     if (!explainedUcis || !explanationKey) return
-    coachTexts.request(explanationKey, () => fetchCoachTheoryMove(opening.name, color, explainedUcis, llmConfig))
+    coachTexts.request(explanationKey, llm => fetchCoachTheoryMove(opening.name, color, explainedUcis, llm))
   }
 
   const node = path[path.length - 1] as RepertoireNode | undefined

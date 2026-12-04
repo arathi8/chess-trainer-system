@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchCoachTranslation } from './api/coach'
 import { errorText } from './api/client'
@@ -32,8 +32,13 @@ const EMPTY: CoachTextState = { texts: {}, loading: null, failed: null, error: n
 
 // The coach's texts of a screen. `request` asks for one in the current language; a panel showing a text that
 // exists only in another language calls `translate` (see CoachTextView), so only what is on screen is
-// translated, once per language.
-export function useCoachTexts(llmConfig: LLMConfig | null) {
+// translated, once per language. With the prompt-only provider (`promptOnly`) the texts are prompts: they are
+// not translated but asked for again, which gives the same prompt asking for an answer in the new language.
+// A text is written by a function of the LLM settings, called with the current ones each time it is asked, so
+// asking again (another language, or after the settings change) never reuses settings no longer in force.
+export type CoachWriter = (llm: LLMConfig | null) => Promise<string>
+
+export function useCoachTexts(llmConfig: LLMConfig | null, promptOnly = false) {
   // Re-renders the screen when the language changes.
   useTranslation()
   const language = currentLanguage()
@@ -46,6 +51,12 @@ export function useCoachTexts(llmConfig: LLMConfig | null) {
   // Translations under way, per text and language: a panel rendering again before the answer must not
   // ask twice.
   const inFlightRef = useRef(new Set<string>())
+  // How each text was asked for, to ask again in another language when the texts are prompts.
+  const writersRef = useRef(new Map<string, CoachWriter>())
+  const llmConfigRef = useRef(llmConfig)
+  useLayoutEffect(() => {
+    llmConfigRef.current = llmConfig
+  })
 
   const update = useCallback(
     (key: string, change: (state: CoachTextState) => CoachTextState) =>
@@ -54,16 +65,18 @@ export function useCoachTexts(llmConfig: LLMConfig | null) {
   )
 
   // Asks the coach for a text in the current language; the answer is kept in the language it was asked in.
-  const request = (key: string, write: () => Promise<string>) => {
+  // `llm` overrides the settings for a caller that has just changed them (the screen has not re-rendered yet).
+  const request = useCallback((key: string, write: CoachWriter, llm: LLMConfig | null = llmConfigRef.current) => {
+    writersRef.current.set(key, write)
     const asked = currentLanguage()
     update(key, state => ({ ...state, loading: 'answer', failed: null, error: null }))
-    write()
+    write(llm)
       .then(text => update(key, state => ({ ...state, texts: { ...state.texts, [asked]: text }, loading: null })))
       .catch(err => {
         console.error('Coach error:', err)
         update(key, state => ({ ...state, loading: null, failed: 'answer', error: errorText(err) }))
       })
-  }
+  }, [update])
 
   // Translates a text written in another language into the current one.
   const translate = useCallback(
@@ -73,6 +86,10 @@ export function useCoachTexts(llmConfig: LLMConfig | null) {
       const source = LANGUAGES.map(other => state.texts[other]).find(Boolean)
       const flight = `${key}|${target}`
       if (!source || state.texts[target] || state.loading || inFlightRef.current.has(flight)) return
+
+      // A prompt is not translated: the prompt in the new language is asked for.
+      const write = writersRef.current.get(key)
+      if (promptOnly && write) return request(key, write)
 
       inFlightRef.current.add(flight)
       update(key, current => ({ ...current, loading: 'translation', failed: null, error: null }))
@@ -84,8 +101,21 @@ export function useCoachTexts(llmConfig: LLMConfig | null) {
         })
         .finally(() => inFlightRef.current.delete(flight))
     },
-    [llmConfig, update]
+    [llmConfig, promptOnly, request, update]
   )
+
+  // When the LLM settings change (e.g. the user configures one after the coach said none was set), the texts
+  // that failed are asked for again with the new ones.
+  const settings = JSON.stringify([llmConfig, promptOnly])
+  const settingsRef = useRef(settings)
+  useEffect(() => {
+    if (settingsRef.current === settings) return
+    settingsRef.current = settings
+    for (const [key, state] of Object.entries(entriesRef.current)) {
+      const write = writersRef.current.get(key)
+      if (state.failed === 'answer' && !state.loading && write) request(key, write, llmConfig)
+    }
+  }, [settings, llmConfig, request])
 
   const view = (key: string): CoachTextView => {
     const state = entries[key] ?? EMPTY

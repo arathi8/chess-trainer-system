@@ -195,6 +195,8 @@ Since `enhance-board-navigation` (PR #5), in [GameBoard.tsx](../frontend/src/com
 
 Provider `prompt`: no LLM is called and the answer is the full prompt (system + user) in a code block. Useful for debugging and tuning the prompts and for using the app without a key.
 
+Every coach panel shows only the prompt in this mode: the move explanation, the report, the coached game's position comment, the opening's presentation and "why this move?". Switching the language asks for the prompt again in the new language instead of translating it (a translation would show the translation prompt wrapped around the old one), and configuring this provider (or any other) after the coach said none was set asks again for the texts that failed (`useCoachTexts`, with `coach.promptOnly` from `useCoachSettings`).
+
 ## F11. Analysis CLI
 
 [cli.py](../backend/cli.py) (`python backend/cli.py`, from any folder; dependencies in `requirements-dev.txt`)

@@ -3,6 +3,7 @@ import { classificationOf } from '../chess/classifications'
 import type { Category, Color } from '../api/types'
 import type { LearningPath, PathStage } from '../api/learningPath'
 import { pt } from './locales/pt'
+import { PROMPT_ONLY_PROVIDER } from '../llmConfig'
 
 // Translations of the codes the backend sends (colours, classifications, phases, error themes, evaluations). A code
 // the interface does not know is shown as it came.
@@ -33,7 +34,7 @@ export function evaluationLabel(t: TFunction, evaluation: string): string {
 // The name of an LLM provider: the backend's (a brand, e.g. "Gemini"), except the prompt-only one, which is
 // described in the interface's language.
 export function providerLabel(t: TFunction, id: string, label: string): string {
-  return id === 'prompt' ? t('llm.promptOnlyProvider') : label
+  return id === PROMPT_ONLY_PROVIDER ? t('llm.promptOnlyProvider') : label
 }
 
 export function categoryLabel(t: TFunction, category: Category): string {

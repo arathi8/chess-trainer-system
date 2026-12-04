@@ -168,6 +168,23 @@ def get_move_classification(
 
 # --- orchestator calls ---
 
+def scored_candidates(
+    board: chess.Board, candidates: list[chess.engine.InfoDict]
+) -> list[Tuple[chess.Move, chess.engine.Score, float]]:
+    """
+    Each candidate's move, score and win% from the engine's (the side to move) point of view, best first.
+    Raises ValueError when the engine gave none.
+    """
+    scored = [
+        (info["pv"][0], info["score"].pov(board.turn), cp_to_win_percent(extract_cp(info["score"], board.turn)))
+        for info in candidates
+        if info.get("pv") and "score" in info
+    ]
+    if not scored:
+        raise ValueError("Engine returned no candidate moves")
+    return scored
+
+
 def choose_lenient_move(board: chess.Board, candidates: list[chess.engine.InfoDict]) -> Tuple[chess.Move, bool]:
     """
     Picks the strongest candidate whose win% (engine's POV) stays within [GRACE_WIN_FLOOR, GRACE_WIN_CAP].
@@ -176,13 +193,7 @@ def choose_lenient_move(board: chess.Board, candidates: list[chess.engine.InfoDi
     sound candidate exceeds it, the lowest-scoring sound one.
     Returns the move and whether it differs from the engine's best move.
     """
-    scored = [
-        (info["pv"][0], cp_to_win_percent(extract_cp(info["score"], board.turn)))
-        for info in candidates
-        if info.get("pv") and "score" in info
-    ]
-    if not scored:
-        raise ValueError("Engine returned no candidate moves")
+    scored = [(move, win) for move, _, win in scored_candidates(board, candidates)]
 
     best_move, best_win = scored[0]
     if best_win <= GRACE_WIN_CAP:
@@ -203,13 +214,7 @@ def choose_varied_move(
     A forced mate for the engine is always played.
     """
     rng = rng or random
-    scored = [
-        (info["pv"][0], info["score"].pov(board.turn), cp_to_win_percent(extract_cp(info["score"], board.turn)))
-        for info in candidates
-        if info.get("pv") and "score" in info
-    ]
-    if not scored:
-        raise ValueError("Engine returned no candidate moves")
+    scored = scored_candidates(board, candidates)
 
     best_move, best_score, best_win = scored[0]
     if best_score.is_mate() and (best_score.mate() or 0) > 0:

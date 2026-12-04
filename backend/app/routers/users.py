@@ -138,6 +138,15 @@ def delete_game(game_id: int, user: User = Depends(get_current_user), db: Sessio
 # --- Repertoire progress ---
 
 
+def _progress_of(user: User, opening: str, color: str):
+    """The query filter for one opening and colour of the user's repertoire progress."""
+    return (
+        RepertoireProgress.user_id == user.id,
+        RepertoireProgress.opening == opening,
+        RepertoireProgress.color == color,
+    )
+
+
 def _opening_lines(opening: str) -> frozenset[str]:
     try:
         return line_keys(opening)
@@ -160,13 +169,7 @@ def list_repertoire_progress(user: User = Depends(get_current_user), db: Session
             lines = line_keys(opening)
         except UnknownOpeningError:
             continue  # no longer in the dataset
-        done = db.scalars(
-            select(RepertoireProgress.line_key).where(
-                RepertoireProgress.user_id == user.id,
-                RepertoireProgress.opening == opening,
-                RepertoireProgress.color == color,
-            )
-        )
+        done = db.scalars(select(RepertoireProgress.line_key).where(*_progress_of(user, opening, color)))
         progress.append(
             RepertoireProgressOut(
                 opening=opening_entry(opening),
@@ -188,13 +191,7 @@ def list_completed_lines(
 ):
     """The lines of one opening and colour the user has completed (the drill's keys)."""
     lines = _opening_lines(opening)
-    done = db.scalars(
-        select(RepertoireProgress.line_key).where(
-            RepertoireProgress.user_id == user.id,
-            RepertoireProgress.opening == opening,
-            RepertoireProgress.color == color,
-        )
-    )
+    done = db.scalars(select(RepertoireProgress.line_key).where(*_progress_of(user, opening, color)))
     return RepertoireLinesOut(lines=sorted(lines.intersection(done)))
 
 
@@ -205,10 +202,7 @@ def complete_line(payload: RepertoireLineRequest, user: User = Depends(get_curre
         raise ApiError(400, "not_a_line", "Not a line of this opening's theory.")
     exists = db.scalar(
         select(RepertoireProgress.id).where(
-            RepertoireProgress.user_id == user.id,
-            RepertoireProgress.opening == payload.opening,
-            RepertoireProgress.color == payload.color,
-            RepertoireProgress.line_key == payload.line_key,
+            *_progress_of(user, payload.opening, payload.color), RepertoireProgress.line_key == payload.line_key
         )
     )
     if exists is None:

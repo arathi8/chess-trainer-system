@@ -99,9 +99,7 @@ def build_repertoire_tree(opening_name: str) -> Dict[str, Any]:
     node; a node without children is the end of a line.
     """
     index = load_openings()
-    lines = [line for line in index.lines if belongs_to(line.name, opening_name)]
-    if not lines:
-        raise UnknownOpeningError(f"Unknown opening: {opening_name}")
+    lines = opening_lines_of(opening_name)
 
     start = chess.Board()
     root: Dict[str, Any] = {

@@ -74,7 +74,7 @@ Condensed context for a new session (Claude or another generative AI) to start w
 - The repertoire tree node's format (`repertoire_service.build_repertoire_tree` ↔ `RepertoireNode` in `schemas.py` ↔ `api/repertoire.ts`).
 - The format of `stats` (`report_service.compute_game_stats` + `opening` ↔ `GameStats` in `api/report.ts` ↔ `generate_report_prompt`, which reads the keys back).
 - Coach answers: always `{text}` (`CoachResponse`).
-- A studied game's players: `StudiedGame` (`schemas.py`, optional `study` of `CoachMoveRequest` and `CoachReportRequest`) ↔ `StudiedGame` in `api/coach.ts`, filled by `importedPlayers` (`gameHistory.ts`).
+- A studied game's players: `StudiedGame` (`schemas.py`, optional `study` of `CoachMoveRequest` and `CoachReportRequest`, with `opponent_stats` in the latter) ↔ `StudiedGame` and `ReportContext` in `api/coach.ts`, filled by `importedPlayers` (`gameHistory.ts`); `generate_study_report_prompt` reads both sides' `stats`.
 - Classification codes (`"Best Move"`, …) ↔ [chess/classifications.ts](../frontend/src/chess/classifications.ts); themes (`"hung_piece"`, …), phases and terminations ↔ translation keys (`tag`, `phase`, `outcome`) and `TAG_DESCRIPTIONS`.
 - Error codes (`ApiError`) ↔ `errors.<code>` keys in both language files.
 - The learning path's shapes: `LearningPathOut`, `RatingOut`, `AssessmentOut` in `schemas.py` ↔ `api/learningPath.ts`; `Category` (`schemas.py` = `CATEGORY_NAMES` in `rating_service`, a test checks it) ↔ `Category` in `api/types.ts` and `path.category.*`; the history's `Event` of coached games (`GAME_EVENTS` in `gameHistory.ts` ↔ `COACHED_EVENT` in `learning_path_service`).

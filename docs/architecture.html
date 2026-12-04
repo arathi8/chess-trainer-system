@@ -506,15 +506,15 @@ sequenceDiagram
         end
     end
     Note over GB: opens on the starting position
-    loop moves of userColor (queue, 2 workers)
+    loop moves of userColor (in a study: all the moves; queue, 2 workers)
         GB->>API: POST /engine/analysis
         API-->>GB: MoveAnalysis
         GB-->>U: "Analysing your moves: X of Y" (in a study: the player's)
     end
     GB-)API: the other side's moves in the background
-    GB->>API: POST /report/stats {moves of userColor, pgn}
+    GB->>API: POST /report/stats {moves of userColor, pgn} (in a study: also the other side's)
     API-->>GB: {stats}
-    GB->>API: POST /coach/report {stats, imported:true, result from the header, study?}
+    GB->>API: POST /coach/report {stats, imported:true, result from the header, study?, opponent_stats?}
     API-->>GB: {text}
 </script>
 

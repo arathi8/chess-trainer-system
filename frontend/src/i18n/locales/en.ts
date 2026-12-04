@@ -281,7 +281,6 @@ export const en: Messages = {
     }
   },
   report: {
-    evalGraph: 'Evaluation over the game',
     evalGraphLabel: "Graph of Stockfish's evaluation move by move; use the arrows to move along it and Enter to see the position",
     evalGraphStart: 'Starting position',
     evalGraphMissing: 'No evaluation',
@@ -293,7 +292,14 @@ export const en: Messages = {
     analysed: '{{analysed}} of {{total}} moves analysed',
     phase: 'Phase',
     moves: 'Moves',
-    keyMoments: 'KEY MOMENTS',
+    sections: {
+      graph: 'Evaluation over the game',
+      comparison: 'The players compared',
+      classifications: 'Moves by classification',
+      phases: 'Performance by phase',
+      keyMoments: 'Key moments',
+      coach: "Coach's analysis"
+    },
     keyMomentTitle: 'Show the position before the move',
     keyMomentLoss: '−{{loss}}% · best: {{best}}',
     generating: "🤔 Writing the coach's report...",

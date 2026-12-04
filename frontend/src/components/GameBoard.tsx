@@ -932,7 +932,11 @@ export default function GameBoard({
                   )}
                   message={reportMessage}
                   actions={reportActions}
-                  graph={<EvalGraph points={graphPoints} currentPly={graphCurrentPly} onSelect={selectGamePly} />}
+                  graph={
+                    graphPoints.filter(point => point.evaluation).length >= 2 && (
+                      <EvalGraph points={graphPoints} currentPly={graphCurrentPly} onSelect={selectGamePly} />
+                    )
+                  }
                   onSelectMoment={(_fen, ply) => selectGamePly(ply)}
                 />
                 {assessment && (

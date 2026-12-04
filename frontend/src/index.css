@@ -212,7 +212,19 @@ button {
 .report-phases th{text-align:left;font-weight:500;color:#767e74;font-size:10px;padding:4px 4px 6px;border-bottom:1px solid #2a2e2a}
 .report-phases td{padding:6px 4px;border-bottom:1px solid #222621}
 .report-moments{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
-.report-moments .eyebrow{margin-bottom:4px}
+/* The report's sections that open and close (GameReport's ReportSection, a native <details>). */
+.report-section{border-top:1px solid #2a2e2a}
+.report-section:last-child{border-bottom:1px solid #2a2e2a}
+.report-section>summary{display:flex;align-items:center;gap:8px;padding:11px 2px;cursor:pointer;list-style:none;font-size:12px;font-weight:600;color:#d7d7cc;user-select:none}
+.report-section>summary::-webkit-details-marker{display:none}
+.report-section>summary:hover{color:#ecece4}
+.report-section>summary:focus-visible{outline:2px solid #b8955780;outline-offset:2px;border-radius:4px}
+.report-section>summary small{background:#2a2e2a;color:#9ca59a;border-radius:9px;padding:1px 7px;font-size:10px;font-weight:600}
+.report-section>summary svg{margin-left:auto;color:#767e74;transition:transform .2s ease}
+.report-section[open]>summary svg{transform:rotate(180deg)}
+.report-section-body{padding:2px 2px 14px}
+.report-section-body .eval-graph{margin:0}
+.report-section-body .report-phases,.report-section-body .report-moments{margin-bottom:0}
 .report-moments button{text-align:left;background:#202520;border:1px solid #30372e;border-radius:5px;padding:9px 11px;color:#c1c5bd;display:flex;flex-direction:column;gap:3px;cursor:pointer}
 .report-moments button:hover{border-color:#5a4c33}
 .report-moments b{font-size:12px;font-weight:600}

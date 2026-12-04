@@ -280,7 +280,6 @@ export const pt = {
     }
   },
   report: {
-    evalGraph: 'Avaliação ao longo da partida',
     evalGraphLabel: 'Gráfico da avaliação do Stockfish lance a lance; use as setas para percorrer e Enter para ver a posição',
     evalGraphStart: 'Posição inicial',
     evalGraphMissing: 'Sem avaliação',
@@ -292,7 +291,15 @@ export const pt = {
     analysed: '{{analysed}} de {{total}} lances analisados',
     phase: 'Fase',
     moves: 'Lances',
-    keyMoments: 'MOMENTOS-CHAVE',
+    // The report's sections that open and close (GameReport).
+    sections: {
+      graph: 'Avaliação ao longo da partida',
+      comparison: 'Comparação entre os jogadores',
+      classifications: 'Lances por classificação',
+      phases: 'Desempenho por fase',
+      keyMoments: 'Momentos-chave',
+      coach: 'Análise do treinador'
+    },
     keyMomentTitle: 'Ver a posição antes do lance',
     keyMomentLoss: '−{{loss}}% · melhor: {{best}}',
     generating: '🤔 Gerando relatório do treinador...',

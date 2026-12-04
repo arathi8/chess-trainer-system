@@ -3,6 +3,7 @@ import type { GameStats, KeyMoment, OpeningInfo } from '../api/report'
 import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
+import { ChevronDown } from './icons'
 import { CLASSIFICATIONS } from '../chess/classifications'
 import { phaseLabel, tagLabel } from '../i18n/labels'
 
@@ -37,13 +38,27 @@ function OpeningCard({ opening, study }: { opening: OpeningInfo; study?: StudyRe
   )
 }
 
+// A part of the report that opens and closes (a native <details>, so the keyboard and screen readers handle it),
+// with an optional count beside its title. Only the summary stays always in view; the rest is one click away.
+function ReportSection({ title, count, open = false, children }: { title: string; count?: number; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="report-section" open={open}>
+      <summary>
+        <span>{title}</span>
+        {count !== undefined && <small>{count}</small>}
+        <ChevronDown />
+      </summary>
+      <div className="report-section-body">{children}</div>
+    </details>
+  )
+}
+
 // The key moments, each with the player who made it when the report is on both (a studied game).
 function KeyMoments({ moments, onSelectMoment }: { moments: (KeyMoment & { player?: string })[]; onSelectMoment: (fen: string, ply: number) => void }) {
   const { t } = useTranslation()
   if (moments.length === 0) return null
   return (
     <div className="report-moments">
-      <span className="eyebrow small">{t('report.keyMoments')}</span>
       {moments.map(km => (
         <button key={km.ply} onClick={() => onSelectMoment(km.fen, km.ply)} title={t('report.keyMomentTitle')}>
           <b>{km.move_number} {km.san}{km.player && <small className="report-moment-player"> · {km.player}</small>}</b>
@@ -102,7 +117,7 @@ interface GameReportProps {
   message: string | null
   // Under the message: a way to work out what is missing (stats that failed or are out of date).
   actions?: ReactNode
-  // The evaluation graph (EvalGraph), at the top: it shows as soon as moves are analysed, before the stats.
+  // The evaluation graph (EvalGraph): it shows as soon as moves are analysed, before the stats; null without enough.
   graph?: ReactNode
   onSelectMoment: (fen: string, ply: number) => void
 }
@@ -133,7 +148,6 @@ export default function GameReport({
 
       {message && <p className="message system">{message}</p>}
       {actions}
-      {graph}
 
       {statsLoading && !stats && (
         <p className="message system" style={{ color: '#d0af68' }}>
@@ -141,53 +155,77 @@ export default function GameReport({
         </p>
       )}
 
+      {/* The summary, always in view: the accuracy (one player's game) and the opening. */}
+      {stats && !study && (
+        <AccuracyCard
+          label={t('report.accuracy')}
+          accuracy={stats.accuracy}
+          note={
+            stats.analysed_moves < stats.total_user_moves
+              ? t('report.analysed', { analysed: stats.analysed_moves, total: stats.total_user_moves })
+              : undefined
+          }
+        />
+      )}
+      {stats?.opening && <OpeningCard opening={stats.opening} study={study || undefined} />}
+
+      {graph && (
+        <ReportSection title={t('report.sections.graph')} open>
+          {graph}
+        </ReportSection>
+      )}
+
       {stats && study && studyMoments && (
         <>
-          {stats.opening && <OpeningCard opening={stats.opening} study={study} />}
-          <StudyComparison stats={stats} study={study} />
-          <KeyMoments moments={studyMoments} onSelectMoment={onSelectMoment} />
-          {coach}
+          <ReportSection title={t('report.sections.comparison')} open>
+            <StudyComparison stats={stats} study={study} />
+          </ReportSection>
+          {studyMoments.length > 0 && (
+            <ReportSection title={t('report.sections.keyMoments')} count={studyMoments.length}>
+              <KeyMoments moments={studyMoments} onSelectMoment={onSelectMoment} />
+            </ReportSection>
+          )}
         </>
       )}
 
       {stats && !study && (
         <>
-          <AccuracyCard
-            label={t('report.accuracy')}
-            accuracy={stats.accuracy}
-            note={
-              stats.analysed_moves < stats.total_user_moves
-                ? t('report.analysed', { analysed: stats.analysed_moves, total: stats.total_user_moves })
-                : undefined
-            }
-          />
-
-          {stats.opening && <OpeningCard opening={stats.opening} />}
-
-          <ClassificationCounts counts={stats.classification_counts} />
+          <ReportSection title={t('report.sections.classifications')}>
+            <ClassificationCounts counts={stats.classification_counts} />
+          </ReportSection>
 
           {Object.keys(stats.phases).length > 0 && (
-            <table className="report-phases">
-              <thead>
-                <tr><th>{t('report.phase')}</th><th>{t('report.moves')}</th><th>{t('report.accuracy')}</th><th>?! / ? / ??</th></tr>
-              </thead>
-              <tbody>
-                {Object.entries(stats.phases).map(([phase, p]) => (
-                  <tr key={phase}>
-                    <td>{phaseLabel(t, phase)}</td>
-                    <td>{p.moves}</td>
-                    <td>{p.accuracy}%</td>
-                    <td>{p.inaccuracies} / {p.mistakes} / {p.blunders}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ReportSection title={t('report.sections.phases')}>
+              <table className="report-phases">
+                <thead>
+                  <tr><th>{t('report.phase')}</th><th>{t('report.moves')}</th><th>{t('report.accuracy')}</th><th>?! / ? / ??</th></tr>
+                </thead>
+                <tbody>
+                  {Object.entries(stats.phases).map(([phase, p]) => (
+                    <tr key={phase}>
+                      <td>{phaseLabel(t, phase)}</td>
+                      <td>{p.moves}</td>
+                      <td>{p.accuracy}%</td>
+                      <td>{p.inaccuracies} / {p.mistakes} / {p.blunders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ReportSection>
           )}
 
-          <KeyMoments moments={stats.key_moments} onSelectMoment={onSelectMoment} />
-
-          {coach}
+          {stats.key_moments.length > 0 && (
+            <ReportSection title={t('report.sections.keyMoments')} count={stats.key_moments.length}>
+              <KeyMoments moments={stats.key_moments} onSelectMoment={onSelectMoment} />
+            </ReportSection>
+          )}
         </>
+      )}
+
+      {stats && coach && (
+        <ReportSection title={t('report.sections.coach')} open>
+          {coach}
+        </ReportSection>
       )}
     </div>
   )

@@ -101,7 +101,6 @@ export default function EvalGraph({ points, currentPly, onSelect }: EvalGraphPro
 
   return (
     <div className="eval-graph">
-      <span className="eyebrow small">{t('report.evalGraph')}</span>
       <div
         className="eval-graph-plot"
         tabIndex={0}

@@ -62,3 +62,25 @@ def test_progress_is_private_and_needs_a_login(api):
     )
     assert api.get("/api/users/me/repertoire-progress", headers=other).json() == []
     assert api.get("/api/users/me/repertoire-progress").status_code == 401
+
+
+def test_the_summary_lists_each_opening_and_colour_latest_first(api):
+    headers = register(api, "student")
+    alekhine = sorted(line_keys(OPENING))
+    ruy = sorted(line_keys("Ruy Lopez"))
+    for opening, color, line in (
+        (OPENING, "black", alekhine[0]),
+        (OPENING, "black", alekhine[1]),
+        ("Ruy Lopez", "white", ruy[0]),
+        (OPENING, "white", alekhine[0]),
+    ):
+        body = {"opening": opening, "color": color, "line_key": line}
+        assert api.post("/api/users/me/repertoire-progress/lines", json=body, headers=headers).status_code == 204
+
+    summary = api.get("/api/users/me/repertoire-progress", headers=headers).json()
+    assert [(item["opening"]["name"], item["color"], item["completed"]) for item in summary] == [
+        (OPENING, "white", 1),
+        ("Ruy Lopez", "white", 1),
+        (OPENING, "black", 2),
+    ]
+    assert summary[1]["total"] == len(ruy)

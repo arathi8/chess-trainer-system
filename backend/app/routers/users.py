@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -157,19 +158,27 @@ def _opening_lines(opening: str) -> frozenset[str]:
 @router.get("/repertoire-progress", response_model=list[RepertoireProgressOut])
 def list_repertoire_progress(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Each opening and colour the user has trained, with completed lines out of the total, latest first."""
-    groups = db.execute(
-        select(RepertoireProgress.opening, RepertoireProgress.color, func.max(RepertoireProgress.completed_at))
-        .where(RepertoireProgress.user_id == user.id)
-        .group_by(RepertoireProgress.opening, RepertoireProgress.color)
-        .order_by(func.max(RepertoireProgress.completed_at).desc())
+    # All the user's rows in one query, grouped here: completed lines and latest date per opening and colour.
+    rows = db.execute(
+        select(
+            RepertoireProgress.opening,
+            RepertoireProgress.color,
+            RepertoireProgress.line_key,
+            RepertoireProgress.completed_at,
+        ).where(RepertoireProgress.user_id == user.id)
     ).all()
+    groups: dict[tuple[str, str], tuple[set[str], datetime]] = {}
+    for opening, color, line_key, completed_at in rows:
+        done, latest = groups.get((opening, color), (set(), completed_at))
+        done.add(line_key)
+        groups[(opening, color)] = (done, max(latest, completed_at))
+
     progress = []
-    for opening, color, updated_at in groups:
+    for (opening, color), (done, updated_at) in sorted(groups.items(), key=lambda item: item[1][1], reverse=True):
         try:
             lines = line_keys(opening)
         except UnknownOpeningError:
             continue  # no longer in the dataset
-        done = db.scalars(select(RepertoireProgress.line_key).where(*_progress_of(user, opening, color)))
         progress.append(
             RepertoireProgressOut(
                 opening=opening_entry(opening),

@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import CoachTextView from './CoachTextView'
-import { ChevronDown } from './icons'
+import Collapsible from './Collapsible'
 import type { PgnPlayable } from './CoachMarkdown'
 import type { PgnMoveRef } from '../pgnLinks'
 import type { CoachTexts } from '../useCoachTexts'
@@ -70,13 +70,9 @@ export default function MoveCoachPanel({
       )}
       {notice}
       {expandable && view.text ? (
-        <details className="report-section coach-panel-text" open>
-          <summary>
-            <span>{expandable}</span>
-            <ChevronDown />
-          </summary>
-          <div className="report-section-body">{coachText}</div>
-        </details>
+        <Collapsible title={expandable} open className="coach-panel-text">
+          {coachText}
+        </Collapsible>
       ) : (
         coachText
       )}

@@ -15,7 +15,9 @@ import { categoryLabel, colorLabel } from '../i18n/labels'
 import { fetchRating } from '../api/learningPath'
 import type { Rating } from '../api/learningPath'
 import LanguageSwitcher from './LanguageSwitcher'
-import SavedAnalyses from './SavedAnalyses'
+import { SavedAnalysisList } from './SavedAnalyses'
+import Collapsible from './Collapsible'
+import { useSavedAnalyses } from '../useSavedAnalyses'
 import type { AnalysisSummary } from '../api/analyses'
 
 // In the interface's language: 03/12/2026 in Portuguese, 12/03/2026 in English.
@@ -80,6 +82,8 @@ export default function ProfilePage({
   const hasPendingRequests = (requests?.received.length ?? 0) + (requests?.sent.length ?? 0) > 0
   const [friendError, setFriendError] = useState<string | null>(null)
   const [games, setGames] = useState<SavedGame[] | null>(null)
+  // The famous and imported games analysed (the games against Stockfish are the history above).
+  const { analyses, error: analysesError, remove: removeAnalysis } = useSavedAnalyses(['famous', 'imported'])
   const [gamesError, setGamesError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -422,40 +426,60 @@ export default function ProfilePage({
           )}
         </section>
 
-        <section className="profile-section">
-          <span className="eyebrow small">{t('profile.historyEyebrow')}</span>
-          <h2>{t('profile.historyTitle')}</h2>
+        <section className="profile-section saved-games">
+          <span className="eyebrow small">{t('profile.savedGamesEyebrow')}</span>
+          <h2>{t('profile.savedGamesTitle')}</h2>
           {gamesError && <div className="form-error" role="alert">{gamesError}</div>}
+          {analysesError && <div className="form-error" role="alert">{analysesError}</div>}
 
-          {games === null ? (
-            <p className="message system">{t('common.loading')}</p>
-          ) : games.length === 0 ? (
-            <p className="message system">{t('profile.noGames')}</p>
-          ) : (
-            <ul className="profile-list">
-              {games.map(game => (
-                <li key={game.id}>
-                  <span className="grow">
-                    {gameTitle(game)}
-                    <small>
-                      {date(game.created_at)}
-                      {game.result ? ` · ${game.result}` : ''}
-                      {game.opening ? ` · ${t('profile.repertoireGame', { eco: game.eco ?? '', name: game.opening })}` : ''}
-                      {game.has_analysis ? ` · ${t('profile.analysisSaved')}` : ''}
-                    </small>
-                  </span>
-                  <button className="outline-btn" onClick={() => onReviewGame(game)}>{t('profile.review')}</button>
-                  <button className="outline-btn" onClick={() => handleDeleteGame(game)}>{t('profile.deleteGame')}</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <Collapsible title={t('profile.againstStockfish')} count={games?.length} open>
+            {games === null ? (
+              <p className="message system">{t('common.loading')}</p>
+            ) : games.length === 0 ? (
+              <p className="message system">{t('profile.noGames')}</p>
+            ) : (
+              <ul className="profile-list">
+                {games.map(game => (
+                  <li key={game.id}>
+                    <span className="grow">
+                      {gameTitle(game)}
+                      <small>
+                        {date(game.created_at)}
+                        {game.result ? ` · ${game.result}` : ''}
+                        {game.opening ? ` · ${t('profile.repertoireGame', { eco: game.eco ?? '', name: game.opening })}` : ''}
+                        {game.has_analysis ? ` · ${t('profile.analysisSaved')}` : ''}
+                      </small>
+                    </span>
+                    <button className="outline-btn" onClick={() => onReviewGame(game)}>{t('profile.review')}</button>
+                    <button className="outline-btn" onClick={() => handleDeleteGame(game)}>{t('profile.deleteGame')}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Collapsible>
 
-        <section className="profile-section">
-          <span className="eyebrow small">{t('savedAnalyses.eyebrow')}</span>
-          <h2>{t('savedAnalyses.title')}</h2>
-          <SavedAnalyses onOpen={onRevisitAnalysis} />
+          {(['famous', 'imported'] as const).map(source => {
+            const list = analyses?.filter(analysis => analysis.source === source)
+            return (
+              <Collapsible
+                key={source}
+                title={t(source === 'famous' ? 'profile.famousGames' : 'profile.importedGames')}
+                count={list?.length}
+              >
+                {list === undefined ? (
+                  !analysesError && <p className="message system">{t('common.loading')}</p>
+                ) : (
+                  <SavedAnalysisList
+                    analyses={list}
+                    onOpen={onRevisitAnalysis}
+                    onDelete={analysis => void removeAnalysis(analysis)}
+                    empty={t(source === 'famous' ? 'profile.noFamousGames' : 'profile.noImportedGames')}
+                    showSource={false}
+                  />
+                )}
+              </Collapsible>
+            )
+          })}
         </section>
       </div>
     </main>

@@ -384,8 +384,6 @@ export const pt = {
       opponentThinking: 'O oponente está escolhendo uma resposta teórica...'
     },
     lineComplete: {
-      endOfTheory: 'Você chegou ao fim da teoria conhecida. Como quer continuar?',
-      endOfTheoryOf: 'Você chegou ao fim da teoria conhecida de <b>{{name}}</b>. Como quer continuar?',
       playFromHere: 'Jogar a partir daqui contra o Stockfish',
       nextLine: 'Próxima linha',
       repeatLine: 'Repetir esta linha',

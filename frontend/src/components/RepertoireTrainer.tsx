@@ -819,13 +819,10 @@ export default function RepertoireTrainer({
                     </div>
                   </div>
                 )}
+                {/* Only the choices: the title, the line on the left and the panel already say the line is over, and
+                    every line of text here is taken from the board's height. */}
                 {phase === 'line-complete' && atTip && (
-                  <div className="repertoire-continue">
-                    <p>
-                      {reached
-                        ? <Trans i18nKey="repertoire.lineComplete.endOfTheoryOf" values={{ name: reached.name }} components={{ b: <b /> }} />
-                        : t('repertoire.lineComplete.endOfTheory')}
-                    </p>
+                  <div className="repertoire-continue choices">
                     <div>
                       <button className="primary-action" onClick={playFromHere}>{t('repertoire.lineComplete.playFromHere')}</button>
                       <button className="outline-btn" onClick={() => startLine(null)}>{t('repertoire.lineComplete.nextLine')}</button>

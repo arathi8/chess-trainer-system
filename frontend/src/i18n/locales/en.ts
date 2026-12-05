@@ -384,8 +384,6 @@ export const en: Messages = {
       opponentThinking: 'The opponent is choosing a theoretical reply...'
     },
     lineComplete: {
-      endOfTheory: 'You reached the end of known theory. How do you want to go on?',
-      endOfTheoryOf: 'You reached the end of known theory of <b>{{name}}</b>. How do you want to go on?',
       playFromHere: 'Play against Stockfish from here',
       nextLine: 'Next line',
       repeatLine: 'Repeat this line',

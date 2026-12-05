@@ -3,7 +3,7 @@ import type { GameStats, KeyMoment, OpeningInfo } from '../api/report'
 import type { Color } from '../api/types'
 import { useTranslation } from 'react-i18next'
 import { AccuracyCard, ClassificationCounts } from './StatsSummary'
-import { ChevronDown } from './icons'
+import Collapsible from './Collapsible'
 import { CLASSIFICATIONS } from '../chess/classifications'
 import { phaseLabel, tagLabel } from '../i18n/labels'
 
@@ -35,21 +35,6 @@ function OpeningCard({ opening, study }: { opening: OpeningInfo; study?: StudyRe
       <b>{opening.name}</b>
       <small>{theoryNote}</small>
     </div>
-  )
-}
-
-// A part of the report that opens and closes (a native <details>, so the keyboard and screen readers handle it),
-// with an optional count beside its title. Only the summary stays always in view; the rest is one click away.
-function ReportSection({ title, count, open = false, children }: { title: string; count?: number; open?: boolean; children: ReactNode }) {
-  return (
-    <details className="report-section" open={open}>
-      <summary>
-        <span>{title}</span>
-        {count !== undefined && <small>{count}</small>}
-        <ChevronDown />
-      </summary>
-      <div className="report-section-body">{children}</div>
-    </details>
   )
 }
 
@@ -170,32 +155,32 @@ export default function GameReport({
       {stats?.opening && <OpeningCard opening={stats.opening} study={study || undefined} />}
 
       {graph && (
-        <ReportSection title={t('report.sections.graph')} open>
+        <Collapsible title={t('report.sections.graph')} open>
           {graph}
-        </ReportSection>
+        </Collapsible>
       )}
 
       {stats && study && studyMoments && (
         <>
-          <ReportSection title={t('report.sections.comparison')} open>
+          <Collapsible title={t('report.sections.comparison')} open>
             <StudyComparison stats={stats} study={study} />
-          </ReportSection>
+          </Collapsible>
           {studyMoments.length > 0 && (
-            <ReportSection title={t('report.sections.keyMoments')} count={studyMoments.length}>
+            <Collapsible title={t('report.sections.keyMoments')} count={studyMoments.length}>
               <KeyMoments moments={studyMoments} onSelectMoment={onSelectMoment} />
-            </ReportSection>
+            </Collapsible>
           )}
         </>
       )}
 
       {stats && !study && (
         <>
-          <ReportSection title={t('report.sections.classifications')}>
+          <Collapsible title={t('report.sections.classifications')}>
             <ClassificationCounts counts={stats.classification_counts} />
-          </ReportSection>
+          </Collapsible>
 
           {Object.keys(stats.phases).length > 0 && (
-            <ReportSection title={t('report.sections.phases')}>
+            <Collapsible title={t('report.sections.phases')}>
               <table className="report-phases">
                 <thead>
                   <tr><th>{t('report.phase')}</th><th>{t('report.moves')}</th><th>{t('report.accuracy')}</th><th>?! / ? / ??</th></tr>
@@ -211,21 +196,21 @@ export default function GameReport({
                   ))}
                 </tbody>
               </table>
-            </ReportSection>
+            </Collapsible>
           )}
 
           {stats.key_moments.length > 0 && (
-            <ReportSection title={t('report.sections.keyMoments')} count={stats.key_moments.length}>
+            <Collapsible title={t('report.sections.keyMoments')} count={stats.key_moments.length}>
               <KeyMoments moments={stats.key_moments} onSelectMoment={onSelectMoment} />
-            </ReportSection>
+            </Collapsible>
           )}
         </>
       )}
 
       {stats && coach && (
-        <ReportSection title={t('report.sections.coach')} open>
+        <Collapsible title={t('report.sections.coach')} open>
           {coach}
-        </ReportSection>
+        </Collapsible>
       )}
     </div>
   )

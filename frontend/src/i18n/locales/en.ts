@@ -384,8 +384,6 @@ export const en: Messages = {
       opponentThinking: 'The opponent is choosing a theoretical reply...'
     },
     lineComplete: {
-      endOfTheory: 'You reached the end of known theory. How do you want to go on?',
-      endOfTheoryOf: 'You reached the end of known theory of <b>{{name}}</b>. How do you want to go on?',
       playFromHere: 'Play against Stockfish from here',
       nextLine: 'Next line',
       repeatLine: 'Repeat this line',
@@ -477,8 +475,13 @@ export const en: Messages = {
     noRepertoire: 'The openings you train in Learn repertoire show up here, with the lines you completed.',
     repertoireProgress: 'As {{side}} · {{completed}} of {{total}} lines ({{percent}}%) · last trained on {{date}}',
     trainRepertoire: 'Train',
-    historyEyebrow: 'HISTORY',
-    historyTitle: 'Your games',
+    savedGamesEyebrow: 'HISTORY',
+    savedGamesTitle: 'Saved games',
+    againstStockfish: 'Against Stockfish',
+    famousGames: 'Famous games',
+    importedGames: 'Imported',
+    noFamousGames: 'The famous games you study show here, with their saved analysis.',
+    noImportedGames: 'The PGNs you import and analyse show here, with their saved analysis.',
     noGames: 'Your games against Stockfish show up here when they end.',
     repertoireGame: 'Repertoire: {{eco}} {{name}}',
     review: 'Review',
@@ -488,7 +491,6 @@ export const en: Messages = {
   },
   savedAnalyses: {
     eyebrow: 'SAVED ANALYSES',
-    title: 'Imported and famous games',
     description: 'Games you have analysed: open them again with everything already worked out.',
     empty: 'The games you import or study show up here, with their analysis saved.',
     famous: 'Famous game',

@@ -384,8 +384,6 @@ export const pt = {
       opponentThinking: 'O oponente está escolhendo uma resposta teórica...'
     },
     lineComplete: {
-      endOfTheory: 'Você chegou ao fim da teoria conhecida. Como quer continuar?',
-      endOfTheoryOf: 'Você chegou ao fim da teoria conhecida de <b>{{name}}</b>. Como quer continuar?',
       playFromHere: 'Jogar a partir daqui contra o Stockfish',
       nextLine: 'Próxima linha',
       repeatLine: 'Repetir esta linha',
@@ -477,8 +475,15 @@ export const pt = {
     noRepertoire: 'As aberturas que você treinar no modo Aprender repertório aparecem aqui, com as linhas concluídas.',
     repertoireProgress: 'Com as {{side}} · {{completed}} de {{total}} linhas ({{percent}}%) · último treino em {{date}}',
     trainRepertoire: 'Treinar',
-    historyEyebrow: 'HISTÓRICO',
-    historyTitle: 'Suas partidas',
+    savedGamesEyebrow: 'HISTÓRICO',
+    savedGamesTitle: 'Partidas salvas',
+    // Its parts, each opening and closing: the games against Stockfish (the history), and the famous and imported
+    // games analysed (with their saved analysis).
+    againstStockfish: 'Contra o Stockfish',
+    famousGames: 'Históricas',
+    importedGames: 'Importadas',
+    noFamousGames: 'As partidas históricas que você estudar aparecem aqui, com a análise salva.',
+    noImportedGames: 'Os PGNs que você importar e analisar aparecem aqui, com a análise salva.',
     noGames: 'Suas partidas contra o Stockfish aparecem aqui quando terminam.',
     repertoireGame: 'Repertório: {{eco}} {{name}}',
     review: 'Revisar',
@@ -488,7 +493,6 @@ export const pt = {
   },
   savedAnalyses: {
     eyebrow: 'ANÁLISES SALVAS',
-    title: 'Partidas importadas e históricas',
     description: 'Partidas que você já analisou: abra de novo com tudo o que foi calculado.',
     empty: 'As partidas que você importar ou estudar aparecem aqui, com a análise salva.',
     famous: 'Partida histórica',

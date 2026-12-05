@@ -125,7 +125,7 @@ Difference from the original plan: the API client went into `frontend/src/repert
 - The user's moves after theory are classified in the background (`fetchMoveAnalysis`). The move that left theory reuses the evaluation already shown in the dialog, if it arrived.
 - End: checkmate, draw, or the **End game** button. The pending analyses are awaited and `fetchGameStats` (`/api/game-stats`) returns the accuracy and the counts per classification **of the moves outside theory only**.
 - In the move list, those after theory are gold. The session summary includes the result and the accuracy.
-- At the end of a line, the options (play, next line, repeat) show **below the board**, not only in the side panel, to make clear how to go on.
+- At the end of a line, the options (play, next line, repeat) show **below the board**, not only in the side panel, to make clear how to go on. Only the buttons, as wide as the centre rather than the board (`fe57a53`): with the board's width they stacked on a narrow board and the taller card made `useFitSquare` shrink the board further.
 - Concurrency: `playoutRunRef` (the game's id) drops replies and analyses of an abandoned game; `finishedRunRef` stops an engine reply arriving after "End game" from touching the board. (Both now live in `useEngineGame`, `b7cc78f`.)
 
 **Verified:** lint, `tsc` and build; end-to-end calls against the real backend (Stockfish's reply from a Najdorf position, analysis of the move outside theory, `/game-stats` with accuracy, opening and deviation). The manual browser test was still missing then.

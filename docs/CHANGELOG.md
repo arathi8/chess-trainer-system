@@ -2,6 +2,12 @@
 
 Each entry records one sync of this folder with the code. The most recent is at the top. File names are given as they are today (the files were renamed to English in the 2026-12-03 sync up to `7041105`).
 
+## 2026-12-04 — synced up to `fe57a53` (branch `feat/saved-game-analysis`)
+
+| Commit(s) | Change in the code | Documents updated |
+|---|---|---|
+| `fe57a53` | The repertoire's end-of-line card holds only the choices and takes the centre's width, so the board keeps its size when a line ends | 07 (Phase 5) |
+
 ## 2026-12-04 — synced up to `8423fd4` (branch `feat/saved-game-analysis`)
 
 | Commit(s) | Change in the code | Documents updated |
